@@ -452,7 +452,6 @@ function QwertyApp({user}){
           <h1>{selected.name}</h1>
           <div className="q-meta"><span><Star size={14} fill="currentColor"/> {selected.rating}</span><i/>{selected.year}<i/>{selected.mediaType==='tv'?'TV Series':'Movie'}<i/>{(selected.genres||[]).slice(0,2).join(' · ')}</div>
           <p>{selected.overview}</p>
-          <div className="q-detail-actions"><button className="q-primary" onClick={()=>document.getElementById('q-player')?.scrollIntoView({behavior:'smooth'})}><Play size={17} fill="currentColor"/> Play now</button><button className="q-secondary" onClick={()=>toggleSaved(selected)}>{isTitleSaved(selected,saved)?<Check size={16}/>:<Plus size={16}/>} My List</button></div>
         </div>
         {selected.poster&&<div className="q-detail-poster"><img src={selected.poster} alt={`${selected.name} poster`}/></div>}
       </section>

@@ -4,9 +4,19 @@ const URL = process.env.SUPABASE_URL;
 const KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!URL || !KEY) throw new Error('Missing Supabase server environment variables');
 
+// Keep this client exclusively for privileged database operations.
+// Never use its Auth methods to sign users in or refresh their sessions.
 export const supabase = createClient(URL, KEY, {
   auth: { autoRefreshToken: false, persistSession: false }
 });
+
+// Auth operations get an isolated client per request so a user's session
+// can never replace the service-role authorization on the database client.
+export function createAuthClient() {
+  return createClient(URL, KEY, {
+    auth: { autoRefreshToken: false, persistSession: false }
+  });
+}
 
 export function send(res, status, body, headers = {}) {
   res.setHeader('Cache-Control', 'no-store');
@@ -39,10 +49,11 @@ export function clearSessionCookies(res) {
 export async function sessionFor(req, res) {
   const cookies = parseCookies(req);
   if (!cookies.qwerty_at) return null;
-  let { data: { user }, error } = await supabase.auth.getUser(cookies.qwerty_at);
+  const authClient = createAuthClient();
+  let { data: { user }, error } = await authClient.auth.getUser(cookies.qwerty_at);
   if (!error && user) return { user, accessToken: cookies.qwerty_at };
   if (!cookies.qwerty_rt) return null;
-  const { data, error: refreshError } = await supabase.auth.refreshSession({ refresh_token: cookies.qwerty_rt });
+  const { data, error: refreshError } = await authClient.auth.refreshSession({ refresh_token: cookies.qwerty_rt });
   if (refreshError || !data.session) return null;
   setSessionCookies(res, data.session);
   return { user: data.user, accessToken: data.session.access_token };

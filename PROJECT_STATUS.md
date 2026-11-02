@@ -74,3 +74,23 @@ Implemented in this source snapshot:
 Deployment setup is still required: create a Supabase project, run `supabase/schema.sql`, bootstrap the owner account, configure the two Vercel environment variables, install dependencies and deploy. Authentication cannot work until those external credentials and database setup exist.
 
 Important limitation: this login gate controls access to QWERTY's own pages. It does not make a third-party Nxsha iframe or its media URLs private after a user has access to them.
+
+
+## Takeover increment 4 — TMDb catalogue search and detail lookup
+
+Implemented on the current `main` branch:
+
+- Added `api/tmdb.js`, a server-side TMDb API proxy. It uses `TMDB_BEARER_TOKEN` only on the server and allows a narrow set of search, discover, and detail paths.
+- The proxy requires a valid active PRISM session and does not expose the bearer token to browser code.
+- Added TMDb movie and TV search requests to the Search results view.
+- Added on-demand metadata lookup for direct numeric TMDb movie and TV detail routes.
+- Kept the existing Cinemeta browse shelves, Supabase authentication, access-rule checks, watchlist, and Nxsha player integration.
+- Updated README setup instructions for the Vercel environment variable.
+
+Important scope: this makes TMDb's catalogue searchable on demand; it does not download every TMDb record into PRISM, and it does not imply every TMDb title is available through Nxsha. The search UI currently requests the first TMDb result page for each media type. Full multi-page search/discover browsing and filters remain future work.
+
+Verification still required after deployment:
+- Confirm `TMDB_BEARER_TOKEN` is present for the Vercel Production environment (and Preview if needed).
+- Confirm Vercel created a successful deployment for the latest `main` commit.
+- Test logged-in movie search, TV search, direct numeric TMDb detail routes, and viewer permission restrictions.
+- Run `npm run check` in a local checkout with dependencies installed. No test/build pass is claimed from the GitHub file edits alone.

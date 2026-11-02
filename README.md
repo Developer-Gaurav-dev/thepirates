@@ -1,6 +1,6 @@
 # PRISM — Netflix-style discovery + Nxsha embeds
 
-React + Vite movie, TV and anime discovery app with route-based detail pages, a local watchlist, a Cinemeta catalogue cache and documented Nxsha iframe embeds.
+React + Vite movie, TV and anime discovery app with route-based detail pages, a local watchlist, TMDb-powered search and title details, a Cinemeta discovery cache and documented Nxsha iframe embeds.
 
 ## Requirements
 
@@ -33,7 +33,7 @@ IDs may be numeric TMDb IDs or valid IMDb IDs (`tt...`). Movie and TV identities
 
 ## Catalogue data
 
-The app starts with a small curated list and fetches up to 100 movie and 100 series metadata entries from the public Cinemeta catalogue. Data is cached in localStorage. This is not a complete copy of Nxsha's catalogue. The Nxsha embed documentation provides player URL formats, but no official catalogue/search API or bulk export has been confirmed.
+The app starts with curated titles and uses Cinemeta for its initial browse shelves. Search queries are sent to TMDb for both movies and TV shows, and direct numeric TMDb detail URLs are resolved on demand. TMDb results are paginated by the upstream API (the current UI requests the first page for each media type). This makes the TMDb catalogue searchable; it does not download or mirror the entire catalogue into PRISM or prove that every title is playable through Nxsha. The Nxsha embed integration remains a playback URL integration, not a catalogue API.
 
 ## Nxsha playback
 
@@ -87,3 +87,8 @@ Log in using the owner ID and password. Open **Manage access** to create friend 
 - This protects access to the PRISM website. It cannot prevent a user from sharing a third-party player URL or bypassing Nxsha directly; the upstream media provider controls that content.
 - This initial version does not yet include automated brute-force throttling beyond Supabase Auth's own protections. Add edge/WAF rate limits before opening access beyond a small trusted group.
 - Local Vite preview alone does not provide the `/api` serverless functions; deploy to Vercel for end-to-end authentication testing.
+
+
+## TMDb integration
+
+PRISM proxies TMDb requests through `/api/tmdb`. The Vercel function requires an active PRISM login and reads `TMDB_BEARER_TOKEN` only on the server. The token must never be placed in browser code, a `VITE_` variable, or committed to Git. Search currently queries TMDb movie and TV endpoints; numeric TMDb detail routes are resolved from the matching detail endpoint. TMDb discovery/search is on-demand and does not bulk-import the entire database. Review and comply with [TMDb API terms](https://www.themoviedb.org/api-terms-of-use).

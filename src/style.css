@@ -53,3 +53,38 @@
 .q-admin-member b{color:#eee;font-size:12px}.q-admin-member small{color:#888;font-size:9px;text-transform:capitalize}
 .q-admin-member button{white-space:nowrap}
 @media(max-width:650px){.q-auth-card{padding:27px 22px}.q-admin-create{grid-template-columns:1fr}.q-admin-head{align-items:flex-start}.q-session-bar{font-size:9px}.q-session-bar button{padding:6px 8px}}
+
+
+/* Refined login screen: subtle grid, warm red ambience, and password visibility control. */
+.q-auth-screen{
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  background:radial-gradient(ellipse at 50% 35%,rgba(105,8,16,.48) 0%,rgba(35,5,8,.32) 38%,transparent 70%),linear-gradient(135deg,#090707 0%,#100707 52%,#080606 100%);
+}
+.q-auth-screen:before{
+  content:'';
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  background-image:linear-gradient(rgba(229,9,20,.13) 1px,transparent 1px),linear-gradient(90deg,rgba(229,9,20,.13) 1px,transparent 1px);
+  background-size:44px 44px;
+  mask-image:linear-gradient(to bottom,rgba(0,0,0,.9),rgba(0,0,0,.55));
+}
+.q-auth-card{
+  position:relative;
+  border-color:rgba(229,9,20,.58);
+  border-radius:18px;
+  background:linear-gradient(145deg,rgba(28,10,11,.97),rgba(12,8,9,.98));
+  box-shadow:0 25px 100px rgba(0,0,0,.72),0 0 55px rgba(229,9,20,.13),inset 0 1px rgba(255,255,255,.035);
+}
+.q-auth-card .q-password-wrap{position:relative;width:100%}
+.q-auth-card .q-password-wrap input{padding-right:48px}
+.q-auth-card .q-password-toggle{
+  position:absolute;top:50%;right:9px;width:32px;height:32px;
+  display:grid;place-items:center;transform:translateY(-50%);
+  border:0;border-radius:5px;background:transparent;color:#aaa;
+}
+.q-auth-card .q-password-toggle:hover{background:#ffffff0c;color:#fff}
+.q-auth-card .q-password-toggle:focus-visible{outline:2px solid #ff7777;outline-offset:1px}

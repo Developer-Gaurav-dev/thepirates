@@ -62,6 +62,26 @@ function normalise(meta, mediaType) {
   };
 }
 
+function normaliseTmdb(meta, mediaType) {
+  if (!meta || !Number.isInteger(Number(meta.id))) return null;
+  const name = mediaType === 'tv' ? meta.name : meta.title;
+  if (!name) return null;
+  const date = mediaType === 'tv' ? meta.first_air_date : meta.release_date;
+  const genres = Array.isArray(meta.genres) ? meta.genres.map(g => g.name).filter(Boolean) : [];
+  const poster = meta.poster_path ? `https://image.tmdb.org/t/p/w500${meta.poster_path}` : '';
+  const backdrop = meta.backdrop_path ? `https://image.tmdb.org/t/p/w1280${meta.backdrop_path}` : poster;
+  return {
+    id: String(meta.id), tmdbId: String(meta.id), imdbId: meta.imdb_id || null,
+    name, year: date ? Number(String(date).slice(0, 4)) || '—' : '—',
+    type: mediaType === 'tv' ? 'TV Show' : 'Movie', mediaType,
+    genres, genre: genres[0] || 'Explore', language: String(meta.original_language || '').toLowerCase(),
+    country: '', rating: meta.vote_average ? Number(meta.vote_average).toFixed(1) : '—',
+    runtime: meta.runtime ? `${meta.runtime} min` : mediaType === 'tv' ? 'Series' : 'Feature film',
+    poster, backdrop, overview: meta.overview || 'Discover this title and explore its details.',
+    tagline: meta.tagline || 'DISCOVER YOUR NEXT FAVOURITE'
+  };
+}
+
 const INITIAL_CATALOG_PROGRESS = readJsonStorage('qwerty-catalog-progress-v1', {});
 const INITIAL_MOVIES = readArrayStorage('qwerty-catalog-movies-v2').filter(item => item && typeof item === 'object' && item.mediaType === 'movie' && typeof item.name === 'string' && titleIdentity(item));
 const INITIAL_SHOWS = readArrayStorage('qwerty-catalog-series-v2').filter(item => item && typeof item === 'object' && item.mediaType === 'tv' && typeof item.name === 'string' && titleIdentity(item));
@@ -94,6 +114,9 @@ function QwertyApp({user}){
   const [seriesHasMore,setSeriesHasMore] = useState(()=>INITIAL_CATALOG_PROGRESS.seriesDone!==true);
   const [loadingMore,setLoadingMore] = useState({movie:false,series:false});
   const [catalogNotice,setCatalogNotice] = useState('');
+  const [tmdbResults,setTmdbResults] = useState([]);
+  const [tmdbDetail,setTmdbDetail] = useState(null);
+  const [tmdbSearchState,setTmdbSearchState] = useState('idle');
   const pageRequests = useRef(new Set());
   const [query,setQuery] = useState('');
   const [saved,setSaved] = useState(INITIAL_WATCHLIST.keys);
@@ -222,6 +245,51 @@ function QwertyApp({user}){
     }
   },[movieOffset,seriesOffset,movies,shows,movieHasMore,seriesHasMore]);
 
+  useEffect(()=>{
+    if(route.kind!=='search' || !(route.query||'').trim()) {
+      setTmdbResults([]);
+      setTmdbSearchState('idle');
+      return;
+    }
+    const controller = new AbortController();
+    const term = (route.query || '').trim();
+    setTmdbSearchState('loading');
+    Promise.all(['movie','tv'].map(async mediaType=>{
+      const params = new URLSearchParams({path:`search/${mediaType}`,query:term,page:'1'});
+      const response = await fetch(`/api/tmdb?${params.toString()}`,{signal:controller.signal});
+      const data = await response.json();
+      if(!response.ok) throw new Error(data.error || 'TMDb search failed.');
+      return (data.results||[]).map(item=>normaliseTmdb(item,mediaType)).filter(Boolean);
+    })).then(groups=>{
+      if(controller.signal.aborted)return;
+      const merged = groups.flat().sort((a,b)=>Number(b.rating)-Number(a.rating));
+      setTmdbResults(merged);
+      setTmdbSearchState('ready');
+    }).catch(error=>{
+      if(controller.signal.aborted)return;
+      console.warn('TMDb search unavailable',error);
+      setTmdbResults([]);
+      setTmdbSearchState('error');
+    });
+    return ()=>controller.abort();
+  },[route.kind,route.query]);
+
+  useEffect(()=>{
+    if(route.kind!=='detail' || !/^\\d+$/.test(String(route.id||'')) ||
+       allTitles.some(t=>titleMatchesRoute(t,route))) {
+      setTmdbDetail(null);
+      return;
+    }
+    const controller = new AbortController();
+    const mediaType = route.mediaType==='tv'?'tv':'movie';
+    const params = new URLSearchParams({path:`${mediaType}/${route.id}`});
+    fetch(`/api/tmdb?${params.toString()}`,{signal:controller.signal})
+      .then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||'TMDb title lookup failed.');return data;})
+      .then(data=>{if(!controller.signal.aborted)setTmdbDetail(normaliseTmdb(data,mediaType));})
+      .catch(error=>{if(!controller.signal.aborted){console.warn('TMDb detail unavailable',error);setTmdbDetail(null);}});
+    return ()=>controller.abort();
+  },[route.kind,route.id,route.mediaType,allTitles]);
+
   const navigate = useCallback((path)=>{
     if(path === -1){
       if(window.history.length > 1) window.history.back();
@@ -241,7 +309,8 @@ function QwertyApp({user}){
   },[allTitles,recentTitles]);
 
   const requestedTitle=resolveTitle(route);
-  const selected=requestedTitle&&allTitles.some(t=>titleIdentity(t)===titleIdentity(requestedTitle))?requestedTitle:null;
+  const remoteDetailAllowed = Boolean(tmdbDetail && (permissions.unrestricted || ((permissions.rules||[]).some(r=>r.effect==='allow' && (r.rule_type==='media_type' && r.rule_value===tmdbDetail.mediaType || r.rule_type==='title' && r.rule_value===`${tmdbDetail.mediaType}:${tmdbDetail.tmdbId}` || r.rule_type==='genre' && (tmdbDetail.genres||[]).some(g=>g.toLowerCase()===String(r.rule_value).toLowerCase()))) && !(permissions.rules||[]).some(r=>r.effect==='deny' && (r.rule_type==='media_type' && r.rule_value===tmdbDetail.mediaType || r.rule_type==='title' && r.rule_value===`${tmdbDetail.mediaType}:${tmdbDetail.tmdbId}` || r.rule_type==='genre' && (tmdbDetail.genres||[]).some(g=>g.toLowerCase()===String(r.rule_value).toLowerCase()))))));
+  const selected=requestedTitle&&allTitles.some(t=>titleIdentity(t)===titleIdentity(requestedTitle))?requestedTitle:(remoteDetailAllowed?tmdbDetail:null);
   const featured=allTitles[heroIndex%Math.max(1,allTitles.length)]||SEED[1];
   const listForRoute = useMemo(()=>{
     if(route.kind==='watchlist'){
@@ -250,10 +319,15 @@ function QwertyApp({user}){
       const snapshots=savedSnapshots.filter(entry=>saved.includes(entry.key)&&!liveKeys.has(entry.key)&&entry.title).map(entry=>entry.title);
       return [...live,...snapshots];
     }
-    if(route.kind==='search')return allTitles.filter(t=>`${t.name} ${(t.genres||[]).join(' ')} ${t.year} ${t.language||''} ${t.country||''}`.toLowerCase().includes((route.query||query).toLowerCase()));
+    if(route.kind==='search'){
+      const local=allTitles.filter(t=>`${t.name} ${(t.genres||[]).join(' ')} ${t.year} ${t.language||''} ${t.country||''}`.toLowerCase().includes((route.query||query).toLowerCase()));
+      const remoteAllowed=tmdbResults.filter(t=>permissions.unrestricted || ((permissions.rules||[]).some(r=>r.effect==='allow' && (r.rule_type==='media_type' && r.rule_value===t.mediaType || r.rule_type==='title' && r.rule_value===`${t.mediaType}:${t.tmdbId}` || r.rule_type==='genre' && (t.genres||[]).some(g=>g.toLowerCase()===String(r.rule_value).toLowerCase()))) && !(permissions.rules||[]).some(r=>r.effect==='deny' && (r.rule_type==='media_type' && r.rule_value===t.mediaType || r.rule_type==='title' && r.rule_value===`${t.mediaType}:${t.tmdbId}` || r.rule_type==='genre' && (t.genres||[]).some(g=>g.toLowerCase()===String(r.rule_value).toLowerCase()))));
+      const seen=new Set(local.map(t=>titleIdentity(t)));
+      return [...local,...remoteAllowed.filter(t=>!seen.has(titleIdentity(t)))];
+    }
     if(route.kind==='catalog')return allTitles.filter(t=>route.section==='Anime'?t.type==='Anime':route.section==='TV Show'?t.mediaType==='tv'&&t.type!=='Anime':t.mediaType==='movie'&&t.type!=='Anime');
     return allTitles;
-  },[allTitles,route,query,saved,savedSnapshots]);
+  },[allTitles,route,query,saved,savedSnapshots,tmdbResults,permissions]);
 
   const toggleSaved=(t)=>{
     const key=titleIdentity(t);
@@ -365,9 +439,9 @@ function QwertyApp({user}){
       </>}
       {route.kind==='notFound'&&<section className="q-results-page q-not-found"><div className="q-empty"><Compass size={30}/><h1>That page isn't here</h1><p>Check the URL or head back to the PRISM homepage.</p><button className="q-primary" onClick={()=>navigate('/')}>Go to home</button></div></section>}
       {(route.kind==='catalog'||route.kind==='watchlist'||route.kind==='search')&&<section className="q-results-page">
-        <div className="q-results-heading"><div><span className="q-eyebrow">PRISM LIBRARY</span><h1>{route.kind==='watchlist'?'My Watchlist':route.kind==='search'?`Search results`:route.section==='TV Show'?'TV Shows':route.section==='Anime'?'Anime':'Movies'}</h1><p>{route.kind==='search'?`Results for “${route.query}”`:route.kind==='watchlist'?'Your saved titles, ready when you are.':'Explore the catalogue and find your next favourite.'}</p></div><span>{listForRoute.length} TITLES</span></div>
+        <div className="q-results-heading"><div><span className="q-eyebrow">PRISM LIBRARY</span><h1>{route.kind==='watchlist'?'My Watchlist':route.kind==='search'?`Search results`:route.section==='TV Show'?'TV Shows':route.section==='Anime'?'Anime':'Movies'}</h1><p>{route.kind==='search'?`Results for “${route.query}” · ${tmdbSearchState==='loading'?'Searching TMDb…':tmdbSearchState==='ready'?'TMDb catalogue search':''}`:route.kind==='watchlist'?'Your saved titles, ready when you are.':'Explore the catalogue and find your next favourite.'}</p></div><span>{listForRoute.length} TITLES</span></div>
         <div className="q-results-grid">{listForRoute.map((item,i)=><PosterCard key={`${item.mediaType}-${item.tmdbId||item.imdbId||item.id}`} item={item} onOpen={openTitle} saved={saved} onSave={toggleSaved}/>)}</div>
-        {!listForRoute.length&&<div className="q-empty">{catalogState==='loading'?<><LoaderCircle className="spin"/><h2>Loading catalogue…</h2></>:<><Compass size={28}/><h2>No titles found</h2><p>Try another search or visit another section.</p></>}</div>}
+        {!listForRoute.length&&<div className="q-empty">{route.kind==='search'&&tmdbSearchState==='loading'?<><LoaderCircle className="spin"/><h2>Searching TMDb…</h2></>:route.kind==='search'&&tmdbSearchState==='error'?<><Compass size={28}/><h2>TMDb search unavailable</h2><p>Check the TMDB_BEARER_TOKEN Vercel setting and redeploy PRISM.</p></>:catalogState==='loading'?<><LoaderCircle className="spin"/><h2>Loading catalogue…</h2></>:<><Compass size={28}/><h2>No titles found</h2><p>Try another search or visit another section.</p></>}</div>}
         {(route.kind==='catalog'||route.kind==='search')&&<div className="q-load-more-wrap">
           {catalogNotice&&<p className="q-load-more-note" role="status">{catalogNotice}</p>}
           {(route.kind==='search'||route.section==='Movie'||route.section==='Anime')&&<button className="q-load-more" onClick={()=>loadMore('movie')} disabled={loadingMore.movie||!movieHasMore||!hasCatalogueCapacity(movies.length)}>{loadingMore.movie?<><LoaderCircle className="spin" size={15}/> Loading movies…</>:movieHasMore?`Load more movies · ${allTitles.filter(t=>t.mediaType==='movie').length.toLocaleString()} loaded / 999,999 target`:'No more movies from this source'}</button>}
@@ -375,7 +449,7 @@ function QwertyApp({user}){
         </div>}
       </section>}
     </main>}
-    <footer className="q-footer"><button className="q-brand" onClick={()=>navigate('/')}><span className="q-mark"><Play size={18} fill="currentColor"/></span><span>PRISM</span></button><span>DISCOVER. COLLECT. ENJOY.</span><small>Metadata via Cinemeta · Player via Nxsha embed</small></footer>
+    <footer className="q-footer"><button className="q-brand" onClick={()=>navigate('/')}><span className="q-mark"><Play size={18} fill="currentColor"/></span><span>PRISM</span></button><span>DISCOVER. COLLECT. ENJOY.</span><small>Metadata via TMDb & Cinemeta · Player via Nxsha embed</small></footer>
   </div>;
 }
 

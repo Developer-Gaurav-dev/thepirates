@@ -242,7 +242,7 @@ html,body,.q-app{background:#100b1d;color:#f4edff}.q-nav{background:linear-gradi
 /* PRISM animated icon rail */
 @media (min-width:761px){
   .q-app{margin-left:76px;}
-  .q-nav{position:fixed;inset:0 auto 0 0;width:76px;height:100vh;box-sizing:border-box;z-index:100;display:flex;flex-direction:column;align-items:stretch;gap:22px;padding:20px 12px;background:rgba(16,11,29,.97);border-right:1px solid rgba(167,123,255,.22);border-bottom:0;box-shadow:8px 0 30px rgba(0,0,0,.24);overflow:hidden;transition:width .28s cubic-bezier(.2,.8,.2,1),padding .28s;}
+  .q-nav{position:fixed;inset:0 auto 0 0;width:76px;height:100vh;box-sizing:border-box;z-index:100;display:flex;flex-direction:column;align-items:stretch;gap:22px;padding:20px 12px;background:rgba(16,11,29,.24);border-right:1px solid rgba(196,165,255,.10);border-bottom:0;box-shadow:4px 0 24px rgba(0,0,0,.10);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);overflow:hidden;transition:width .28s cubic-bezier(.2,.8,.2,1),padding .28s;}
   .q-nav:hover,.q-nav:focus-within{width:224px;padding-left:16px;padding-right:16px;}
   .q-brand{height:44px;min-height:44px;justify-content:flex-start;gap:12px;padding:0 7px;font-size:21px;}
   .q-brand-label,.q-link-label{opacity:0;transform:translateX(-8px);transition:opacity .2s ease,transform .25s ease;white-space:nowrap;}

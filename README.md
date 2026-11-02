@@ -1,4 +1,4 @@
-# QWERTY — Netflix-style discovery + Nxsha embeds
+# PRISM — Netflix-style discovery + Nxsha embeds
 
 React + Vite movie, TV and anime discovery app with route-based detail pages, a local watchlist, a Cinemeta catalogue cache and documented Nxsha iframe embeds.
 
@@ -9,7 +9,7 @@ React + Vite movie, TV and anime discovery app with route-based detail pages, a 
 
 ## Run locally
 
-1. Extract this project and open the `QWERTY-Takeover` folder in VS Code.
+1. Extract this project and open the `PRISM-Takeover` folder in VS Code.
 2. Open Terminal in that folder.
 3. Run `npm install`.
 4. Run `npm run dev`.
@@ -53,14 +53,14 @@ See [`PROJECT_STATUS.md`](./PROJECT_STATUS.md) for completed work, verification 
 
 ## Large catalogue target
 
-QWERTY now has an application catalogue capacity target of **999,999 entries**. This is a ceiling, not a fabricated live count or a guarantee that Cinemeta/Nxsha contains that many titles. The app loads the first catalogue batches and provides on-demand pagination for additional real source results. Each batch is deduplicated using media-type-qualified identity and cached locally. Movies and series can be paginated separately; Anime views can request both types. The source may return fewer titles, stop paging, or be unavailable.
+PRISM now has an application catalogue capacity target of **999,999 entries**. This is a ceiling, not a fabricated live count or a guarantee that Cinemeta/Nxsha contains that many titles. The app loads the first catalogue batches and provides on-demand pagination for additional real source results. Each batch is deduplicated using media-type-qualified identity and cached locally. Movies and series can be paginated separately; Anime views can request both types. The source may return fewer titles, stop paging, or be unavailable.
 
 Current source: Cinemeta's public catalogue endpoint. Nxsha's embed integration remains a playback URL integration, not a full catalogue API. A complete Nxsha catalogue mirror still requires an authorized official feed/API and terms permitting external display.
 
 
 ## Private invite-only access (new)
 
-QWERTY now includes an invite-only login gate and an owner-only access panel. There is no public sign-up route. Authentication and member administration run through Vercel serverless functions backed by Supabase Auth and a private `qwerty_members` table.
+PRISM now includes an invite-only login gate and an owner-only access panel. There is no public sign-up route. Authentication and member administration run through Vercel serverless functions backed by Supabase Auth and a private `qwerty_members` table.
 
 ### One-time setup
 
@@ -80,10 +80,10 @@ Log in using the owner ID and password. Open **Manage access** to create friend 
 ### Security notes
 
 - No public registration endpoint exists.
-- Passwords are handled by Supabase Auth and are not stored in QWERTY's member table.
+- Passwords are handled by Supabase Auth and are not stored in PRISM's member table.
 - Session tokens are stored in `HttpOnly`, `Secure`, `SameSite=Strict` cookies.
 - Admin APIs check the authenticated user's active owner role server-side.
 - The service-role key belongs only in Vercel server environment variables.
-- This protects access to the QWERTY website. It cannot prevent a user from sharing a third-party player URL or bypassing Nxsha directly; the upstream media provider controls that content.
+- This protects access to the PRISM website. It cannot prevent a user from sharing a third-party player URL or bypassing Nxsha directly; the upstream media provider controls that content.
 - This initial version does not yet include automated brute-force throttling beyond Supabase Auth's own protections. Add edge/WAF rate limits before opening access beyond a small trusted group.
 - Local Vite preview alone does not provide the `/api` serverless functions; deploy to Vercel for end-to-end authentication testing.

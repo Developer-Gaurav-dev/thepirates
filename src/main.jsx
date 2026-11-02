@@ -312,10 +312,10 @@ function QwertyApp({user}){
     ].filter(r=>r.items.length);
   },[allTitles]);
 
-  if(!permissionsReady)return <div className="q-auth-screen"><div className="q-auth-card"><span className="q-mark">Q</span><p>Loading your content permissions…</p></div></div>;
+  if(!permissionsReady)return <div className="q-auth-screen"><div className="q-auth-card"><span className="q-mark">P</span><p>Loading your content permissions…</p></div></div>;
   return <div className="q-app">
     <header className="q-nav">
-      <button className="q-brand" onClick={()=>navigate('/')} aria-label="QWERTY home"><span className="q-mark"><Flame size={21} fill="currentColor"/></span><span>QWERTY</span></button>
+      <button className="q-brand" onClick={()=>navigate('/')} aria-label="PRISM home"><span className="q-mark"><Play size={21} fill="currentColor"/></span><span>PRISM</span></button>
       <button className="q-mobile-toggle" onClick={()=>setMenuOpen(v=>!v)} aria-label="Toggle menu">{menuOpen?<X/>:<Menu/>}</button>
       <nav className={menuOpen?'q-links open':'q-links'}>
         {navItems.map(({label,path,icon:Icon})=><button key={path} className={(path==='/'?route.kind==='home':path==='/movies'?route.section==='Movie'&&route.kind==='catalog':path==='/tv'?route.section==='TV Show'&&route.kind==='catalog':path==='/anime'?route.section==='Anime'&&route.kind==='catalog':route.kind==='watchlist')?'active':''} onClick={()=>navigate(path)}><Icon size={15}/>{label}</button>)}
@@ -323,11 +323,11 @@ function QwertyApp({user}){
       <form className="q-search" onSubmit={submitSearch}><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Titles, genres, people..." aria-label="Search catalogue"/><button type="submit">Search</button></form>
     </header>
 
-    {route.kind==='detail'&&!selected ? <main className="q-results-page"><div className="q-empty"><Compass size={30}/><h1>Title not available</h1><p>This title isn't included in your QWERTY access permissions.</p><button className="q-primary" onClick={()=>navigate('/')}>Back to your library</button></div></main> : selected ? <main className="q-detail">
+    {route.kind==='detail'&&!selected ? <main className="q-results-page"><div className="q-empty"><Compass size={30}/><h1>Title not available</h1><p>This title isn't included in your PRISM access permissions.</p><button className="q-primary" onClick={()=>navigate('/')}>Back to your library</button></div></main> : selected ? <main className="q-detail">
       <button className="q-back" onClick={()=>navigate(-1)}><ArrowLeft size={16}/> Back to browse</button>
       <section className="q-detail-hero" style={{'--detail-backdrop':`url(${selected.backdrop||selected.poster||''})`}}>
         <div className="q-detail-content">
-          <span className="q-eyebrow"><span className="q-live-dot"/> QWERTY ORIGINAL EXPERIENCE</span>
+          <span className="q-eyebrow"><span className="q-live-dot"/> PRISM ORIGINAL EXPERIENCE</span>
           <h1>{selected.name}</h1>
           <div className="q-meta"><span><Star size={14} fill="currentColor"/> {selected.rating}</span><i/>{selected.year}<i/>{selected.mediaType==='tv'?'TV Series':'Movie'}<i/>{(selected.genres||[]).slice(0,2).join(' · ')}</div>
           <p>{selected.overview}</p>
@@ -336,7 +336,7 @@ function QwertyApp({user}){
         {selected.poster&&<div className="q-detail-poster"><img src={selected.poster} alt={`${selected.name} poster`}/></div>}
       </section>
       <section className="q-player-area" id="q-player">
-        <div className="q-section-head"><div><span className="q-eyebrow">NOW PLAYING</span><h2>Watch on <em>QWERTY</em></h2></div><span className="q-provider"><i/> NXsha EMBED</span></div>
+        <div className="q-section-head"><div><span className="q-eyebrow">NOW PLAYING</span><h2>Watch on <em>PRISM</em></h2></div><span className="q-provider"><i/> NXsha EMBED</span></div>
         {selected.mediaType==='tv'&&<div className="q-episodes"><span>Choose episode</span><label>Season <input type="number" min="1" max="99" value={season} onChange={e=>updateEpisode('season',e.target.value)}/></label><label>Episode <input type="number" min="1" max="999" value={episode} onChange={e=>updateEpisode('episode',e.target.value)}/></label></div>}
         <div className="q-iframe-wrap"><iframe key={playerUrl} src={playerUrl} title={`Watch ${selected.name}`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin"/></div>
         <p className="q-fineprint"><Info size={13}/> Playback availability depends on Nxsha and its third-party providers. Only embed content you are authorized to access or make available.</p>
@@ -345,16 +345,16 @@ function QwertyApp({user}){
       {route.kind==='home'&&<>
         <section className="q-hero" style={{'--hero-backdrop':`url(${featured.backdrop||featured.poster||''})`}}>
           <div className="q-hero-shade"/><div className="q-hero-copy"><span className="q-eyebrow"><span className="q-live-dot"/> DISCOVER SOMETHING GREAT</span><p className="q-feature-label">FEATURED TITLE</p><h1>{featured.name}</h1><div className="q-meta"><span><Star size={14} fill="currentColor"/> {featured.rating}</span><i/>{featured.year}<i/>{featured.mediaType==='tv'?'Series':'Movie'}<i/>{(featured.genres||[]).slice(0,2).join(' · ')}</div><p className="q-hero-desc">{featured.overview}</p><div className="q-detail-actions"><button className="q-primary" onClick={()=>openTitle(featured)}><Play size={17} fill="currentColor"/> Watch now</button><button className="q-secondary" onClick={()=>toggleSaved(featured)}><Plus size={16}/> My List</button><button className="q-icon-btn" title="Next featured title" onClick={()=>setHeroIndex(i=>(i+1)%allTitles.length)}><ChevronRight size={18}/></button></div></div>
-          <div className="q-hero-bottom"><span>QWERTY · ENTERTAINMENT, YOUR WAY</span><span>{allTitles.length.toLocaleString()} TITLES LOADED · 999,999 TARGET</span></div>
+          <div className="q-hero-bottom"><span>PRISM · ENTERTAINMENT, YOUR WAY</span><span>{allTitles.length.toLocaleString()} TITLES LOADED · 999,999 TARGET</span></div>
         </section>
         <div className="q-catalog-shell">
           <div className="q-statusline">{catalogState==='loading'?<><LoaderCircle className="spin" size={14}/> Loading movie and series catalogues…</>:catalogState==='offline'?'Showing saved titles. Catalogue source unavailable.':catalogState==='cached'?'Showing cached catalogue while refreshing…':`Catalogue updated · ${allTitles.filter(t=>t.mediaType==='movie').length.toLocaleString()} movies · ${allTitles.filter(t=>t.mediaType==='tv').length.toLocaleString()} series · capacity target 999,999`}</div>
           {rows.map((row,i)=><Shelf key={row.title} row={row} onOpen={openTitle} saved={saved} onSave={toggleSaved} index={i}/>) }
         </div>
       </>}
-      {route.kind==='notFound'&&<section className="q-results-page q-not-found"><div className="q-empty"><Compass size={30}/><h1>That page isn't here</h1><p>Check the URL or head back to the QWERTY homepage.</p><button className="q-primary" onClick={()=>navigate('/')}>Go to home</button></div></section>}
+      {route.kind==='notFound'&&<section className="q-results-page q-not-found"><div className="q-empty"><Compass size={30}/><h1>That page isn't here</h1><p>Check the URL or head back to the PRISM homepage.</p><button className="q-primary" onClick={()=>navigate('/')}>Go to home</button></div></section>}
       {(route.kind==='catalog'||route.kind==='watchlist'||route.kind==='search')&&<section className="q-results-page">
-        <div className="q-results-heading"><div><span className="q-eyebrow">QWERTY LIBRARY</span><h1>{route.kind==='watchlist'?'My Watchlist':route.kind==='search'?`Search results`:route.section==='TV Show'?'TV Shows':route.section==='Anime'?'Anime':'Movies'}</h1><p>{route.kind==='search'?`Results for “${route.query}”`:route.kind==='watchlist'?'Your saved titles, ready when you are.':'Explore the catalogue and find your next favourite.'}</p></div><span>{listForRoute.length} TITLES</span></div>
+        <div className="q-results-heading"><div><span className="q-eyebrow">PRISM LIBRARY</span><h1>{route.kind==='watchlist'?'My Watchlist':route.kind==='search'?`Search results`:route.section==='TV Show'?'TV Shows':route.section==='Anime'?'Anime':'Movies'}</h1><p>{route.kind==='search'?`Results for “${route.query}”`:route.kind==='watchlist'?'Your saved titles, ready when you are.':'Explore the catalogue and find your next favourite.'}</p></div><span>{listForRoute.length} TITLES</span></div>
         <div className="q-results-grid">{listForRoute.map((item,i)=><PosterCard key={`${item.mediaType}-${item.tmdbId||item.imdbId||item.id}`} item={item} onOpen={openTitle} saved={saved} onSave={toggleSaved}/>)}</div>
         {!listForRoute.length&&<div className="q-empty">{catalogState==='loading'?<><LoaderCircle className="spin"/><h2>Loading catalogue…</h2></>:<><Compass size={28}/><h2>No titles found</h2><p>Try another search or visit another section.</p></>}</div>}
         {(route.kind==='catalog'||route.kind==='search')&&<div className="q-load-more-wrap">
@@ -364,7 +364,7 @@ function QwertyApp({user}){
         </div>}
       </section>}
     </main>}
-    <footer className="q-footer"><button className="q-brand" onClick={()=>navigate('/')}><span className="q-mark"><Flame size={18} fill="currentColor"/></span><span>QWERTY</span></button><span>DISCOVER. COLLECT. ENJOY.</span><small>Metadata via Cinemeta · Player via Nxsha embed</small></footer>
+    <footer className="q-footer"><button className="q-brand" onClick={()=>navigate('/')}><span className="q-mark"><Play size={18} fill="currentColor"/></span><span>PRISM</span></button><span>DISCOVER. COLLECT. ENJOY.</span><small>Metadata via Cinemeta · Player via Nxsha embed</small></footer>
   </div>;
 }
 
@@ -378,7 +378,7 @@ function Shelf({row,onOpen,saved,onSave}){
 
 function PosterCard({item,onOpen,saved,onSave}){
   const savedItem=isTitleSaved(item,saved);
-  return <article className="q-card"><button className="q-card-poster" onClick={()=>onOpen(item)} title={`Open ${item.name}`}><img src={item.poster||item.art} alt={`${item.name} poster`} loading="lazy" onError={e=>{e.currentTarget.src='https://placehold.co/400x600/171717/eeeeee?text=QWERTY';}}/><span className="q-card-hover"><span className="q-card-play"><Play size={19} fill="currentColor"/></span><b>{item.name}</b><small>{item.year} · {(item.genres||[]).slice(0,1).join('')}</small></span><span className="q-card-rating"><Star size={11} fill="currentColor"/> {item.rating}</span></button><div className="q-card-info"><span>{item.name}</span><button className={savedItem?'q-save saved':'q-save'} onClick={()=>onSave(item)} title={savedItem?'Remove from watchlist':'Add to watchlist'}>{savedItem?<Check size={15}/>:<Plus size={15}/>} </button></div></article>;
+  return <article className="q-card"><button className="q-card-poster" onClick={()=>onOpen(item)} title={`Open ${item.name}`}><img src={item.poster||item.art} alt={`${item.name} poster`} loading="lazy" onError={e=>{e.currentTarget.src='https://placehold.co/400x600/171717/eeeeee?text=PRISM';}}/><span className="q-card-hover"><span className="q-card-play"><Play size={19} fill="currentColor"/></span><b>{item.name}</b><small>{item.year} · {(item.genres||[]).slice(0,1).join('')}</small></span><span className="q-card-rating"><Star size={11} fill="currentColor"/> {item.rating}</span></button><div className="q-card-info"><span>{item.name}</span><button className={savedItem?'q-save saved':'q-save'} onClick={()=>onSave(item)} title={savedItem?'Remove from watchlist':'Add to watchlist'}>{savedItem?<Check size={15}/>:<Plus size={15}/>} </button></div></article>;
 }
 
 
@@ -437,20 +437,20 @@ function AuthGate(){
   const onlineCount=members.filter(isOnline).length;
   const activeCount=members.filter(member=>member.active).length,disabledCount=members.length-activeCount;
 
-  if(checking)return <div className="q-auth-screen"><div className="q-auth-card"><span className="q-mark">Q</span><p>Checking access…</p></div></div>;
+  if(checking)return <div className="q-auth-screen"><div className="q-auth-card"><span className="q-mark">P</span><p>Checking access…</p></div></div>;
   if(!user)return <div className="q-auth-screen"><form className="q-auth-card" onSubmit={login}>
-    <div className="q-auth-brand"><span className="q-mark">Q</span><span>QWERTY</span></div>
+    <div className="q-auth-brand"><span className="q-mark">P</span><span>PRISM</span></div>
     <span className="q-eyebrow">PRIVATE SCREENING ROOM</span><h1>Welcome back</h1><p>Sign in with the access ID and password you were given.</p>
     <label htmlFor="q-login-id">Access ID</label><input id="q-login-id" autoComplete="username" value={id} onChange={e=>setId(e.target.value)} required maxLength={32}/>
     <label htmlFor="q-login-password">Password</label><div className="q-password-wrap"><input id="q-login-password" type={showPassword?'text':'password'} autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/><button className="q-password-toggle" type="button" onClick={()=>setShowPassword(v=>!v)} aria-label={showPassword?'Hide password':'Show password'} aria-pressed={showPassword}>{showPassword?<EyeOff size={18}/>:<Eye size={18}/>}</button></div>
     {error&&<div className="q-auth-error" role="alert">{error}</div>}
     <button className="q-primary q-auth-submit" disabled={busy}>{busy?'Signing in…':'Log in'}</button>
-    <small>Access is issued by the QWERTY owner. Public registration is disabled.</small>
+    <small>Access is issued by the PRISM owner. Public registration is disabled.</small>
   </form></div>;
   return <><div className="q-session-bar"><span>Signed in as <b>{user.id}</b>{user.role==='admin'?' · Owner':''}</span><div>{user.role==='admin'&&<button onClick={()=>setShowAdmin(v=>!v)}>{showAdmin?'Close admin':'Manage access'}</button>}<button onClick={logout}>Log out</button></div></div>
     {showAdmin&&user.role==='admin'&&<section className="q-admin-panel">
-      <div className="q-admin-topline"><div><span className="q-eyebrow">QWERTY CONTROL CENTER</span><h2>Access management</h2><p>Manage invitations, credentials and account access from one place.</p></div><div className="q-admin-top-actions"><span className="q-admin-owner"><span className="q-admin-live-dot"/> OWNER MODE</span><button className="q-admin-refresh" onClick={()=>loadMembers().catch(e=>setAdminError(e.message))} disabled={membersLoading}>{membersLoading?<LoaderCircle className="spin" size={14}/>:<span>↻</span>} Refresh</button></div></div>
-      <div className="q-admin-stats"><article className="q-admin-stat"><span>Total members</span><strong>{members.length}</strong><small>Registered QWERTY accounts</small></article><article className="q-admin-stat"><span>Enabled accounts</span><strong className="q-stat-active">{activeCount}</strong><small>Allowed to sign in</small></article><article className="q-admin-stat"><span>Online now</span><strong className="q-stat-online">{onlineCount}</strong><small>Seen in the last 90 seconds</small></article><article className="q-admin-stat"><span>Disabled accounts</span><strong className="q-stat-disabled">{disabledCount}</strong><small>Access currently blocked</small></article></div>
+      <div className="q-admin-topline"><div><span className="q-eyebrow">PRISM CONTROL CENTER</span><h2>Access management</h2><p>Manage invitations, credentials and account access from one place.</p></div><div className="q-admin-top-actions"><span className="q-admin-owner"><span className="q-admin-live-dot"/> OWNER MODE</span><button className="q-admin-refresh" onClick={()=>loadMembers().catch(e=>setAdminError(e.message))} disabled={membersLoading}>{membersLoading?<LoaderCircle className="spin" size={14}/>:<span>↻</span>} Refresh</button></div></div>
+      <div className="q-admin-stats"><article className="q-admin-stat"><span>Total members</span><strong>{members.length}</strong><small>Registered PRISM accounts</small></article><article className="q-admin-stat"><span>Enabled accounts</span><strong className="q-stat-active">{activeCount}</strong><small>Allowed to sign in</small></article><article className="q-admin-stat"><span>Online now</span><strong className="q-stat-online">{onlineCount}</strong><small>Seen in the last 90 seconds</small></article><article className="q-admin-stat"><span>Disabled accounts</span><strong className="q-stat-disabled">{disabledCount}</strong><small>Access currently blocked</small></article></div>
       <div className="q-admin-workspace">
         <section className="q-admin-create-card"><div className="q-admin-section-title"><span className="q-admin-section-icon">＋</span><div><h3>Create an invitation</h3><p>Issue a new private Access ID.</p></div></div>
           <form className="q-admin-create" onSubmit={createMember}>
@@ -470,7 +470,7 @@ function AuthGate(){
           </article>)}</div>}
         </section>
       </div>
-      <div className="q-admin-footnote"><span>🔒</span> Passwords are managed securely by Supabase Auth. QWERTY never displays existing passwords.</div>
+      <div className="q-admin-footnote"><span>🔒</span> Passwords are managed securely by Supabase Auth. PRISM never displays existing passwords.</div>
     </section>}
     <QwertyApp user={user}/>
   </>;

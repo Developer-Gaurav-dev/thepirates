@@ -12,8 +12,8 @@ export default async function handler(req, res) {
   if (req.method === 'POST') {
     const username = String(req.body?.id || '').trim().toLowerCase();
     const password = String(req.body?.password || '');
-    if (!validUsername(username) || password.length < 12 || password.length > 128)
-      return send(res, 400, { error: 'Use an ID of 3–32 letters/numbers and a password of 12–128 characters.' });
+    if (!validUsername(username) || password.length < 6 || password.length > 128)
+      return send(res, 400, { error: 'Use an ID of 3–32 letters/numbers and a password of 6–128 characters.' });
     const email = `${username.toLowerCase()}@login.qwerty.invalid`;
     const { data: created, error: createError } = await supabase.auth.admin.createUser({
       email, password, email_confirm: true, user_metadata: { qwerty_username: username }
@@ -39,10 +39,10 @@ export default async function handler(req, res) {
     if (typeof active === 'boolean') {
       const { error: updateError } = await supabase.from('qwerty_members').update({ active }).eq('user_id', member.user_id);
       if (updateError) return send(res, 500, { error: 'Could not update account.' });
-    } else if (typeof password === 'string' && password.length >= 12 && password.length <= 128) {
+    } else if (typeof password === 'string' && password.length >= 6 && password.length <= 128) {
       const { error: passwordError } = await supabase.auth.admin.updateUserById(member.user_id, { password });
       if (passwordError) return send(res, 500, { error: 'Could not reset password.' });
-    } else return send(res, 400, { error: 'Provide active or a new password of at least 12 characters.' });
+    } else return send(res, 400, { error: 'Provide active or a new password of at least 6 characters.' });
     return send(res, 200, { ok: true });
   }
   return send(res, 405, { error: 'Method not allowed.' });

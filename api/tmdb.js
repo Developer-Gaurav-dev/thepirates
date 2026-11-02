@@ -5,7 +5,8 @@ const ALLOWED_PATHS = [
   /^search\/(movie|tv)$/,
   /^discover\/(movie|tv)$/,
   /^(movie|tv)\/\d+$/,
-  /^(movie|tv)\/\d+\/credits$/
+  /^(movie|tv)\/\d+\/credits$/,
+  /^tv\/\d+\/season\/\d+$/
 ];
 
 export default async function handler(req, res) {

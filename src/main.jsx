@@ -117,6 +117,9 @@ function QwertyApp({user}){
   const [tmdbResults,setTmdbResults] = useState([]);
   const [tmdbDetail,setTmdbDetail] = useState(null);
   const [tmdbDetailState,setTmdbDetailState] = useState('idle');
+  const [tmdbShowInfo,setTmdbShowInfo] = useState(null);
+  const [tmdbSeasonInfo,setTmdbSeasonInfo] = useState(null);
+  const [tmdbSeasonState,setTmdbSeasonState] = useState('idle');
   const [tmdbSearchState,setTmdbSearchState] = useState('idle');
   const pageRequests = useRef(new Set());
   const [query,setQuery] = useState('');
@@ -276,33 +279,24 @@ function QwertyApp({user}){
   },[route.kind,route.query]);
 
   useEffect(()=>{
-    if(route.kind!=='detail' || !/^\d+$/.test(String(route.id||'')) ||
-       allTitles.some(t=>titleMatchesRoute(t,route))) {
-      setTmdbDetail(null);
-      setTmdbDetailState('idle');
-      return;
-    }
-    const controller = new AbortController();
-    const mediaType = route.mediaType==='tv'?'tv':'movie';
-    const params = new URLSearchParams({path:`${mediaType}/${route.id}`});
-    setTmdbDetailState('loading');
-    fetch(`/api/tmdb?${params.toString()}`,{signal:controller.signal})
-      .then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||'TMDb title lookup failed.');return data;})
-      .then(data=>{
-        if(controller.signal.aborted)return;
-        const detail=normaliseTmdb(data,mediaType);
-        setTmdbDetail(detail);
-        setTmdbDetailState(detail?'ready':'error');
-      })
-      .catch(error=>{
-        if(!controller.signal.aborted){
-          console.warn('TMDb detail unavailable',error);
-          setTmdbDetail(null);
-          setTmdbDetailState('error');
-        }
-      });
+    if(route.kind!=='detail' || route.mediaType!=='tv' || !/^\d+$/.test(String(route.id||''))) { setTmdbShowInfo(null); setTmdbSeasonInfo(null); setTmdbSeasonState('idle'); return; }
+    const controller=new AbortController();
+    fetch(`/api/tmdb?${new URLSearchParams({path:`tv/${route.id}`}).toString()}`,{signal:controller.signal})
+      .then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not load series seasons.');return data;})
+      .then(data=>{if(!controller.signal.aborted)setTmdbShowInfo(data);})
+      .catch(error=>{if(!controller.signal.aborted){console.warn('TMDb series metadata unavailable',error);setTmdbShowInfo(null);}});
     return ()=>controller.abort();
-  },[route.kind,route.id,route.mediaType,allTitles]);
+  },[route.kind,route.id,route.mediaType]);
+
+  useEffect(()=>{
+    if(route.kind!=='detail' || route.mediaType!=='tv' || !/^\d+$/.test(String(route.id||'')) || !Number.isFinite(Number(season))) { setTmdbSeasonInfo(null);setTmdbSeasonState('idle');return; }
+    const controller=new AbortController(); setTmdbSeasonState('loading');
+    fetch(`/api/tmdb?${new URLSearchParams({path:`tv/${route.id}/season/${season}`}).toString()}`,{signal:controller.signal})
+      .then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not load episodes.');return data;})
+      .then(data=>{if(!controller.signal.aborted){setTmdbSeasonInfo(data);setTmdbSeasonState('ready');}})
+      .catch(error=>{if(!controller.signal.aborted){console.warn('TMDb episode list unavailable',error);setTmdbSeasonInfo(null);setTmdbSeasonState('error');}});
+    return ()=>controller.abort();
+  },[route.kind,route.id,route.mediaType,season]);
 
   const navigate = useCallback((path)=>{
     if(path === -1){
@@ -447,7 +441,7 @@ function QwertyApp({user}){
       </section>
       <section className="q-player-area" id="q-player">
         <div className="q-section-head"><div><span className="q-eyebrow">NOW PLAYING</span><h2>Watch on <em>PRISM</em></h2></div><span className="q-provider"><i/> NXsha EMBED</span></div>
-        {selected.mediaType==='tv'&&<div className="q-episodes"><span>Choose episode</span><label>Season <input type="number" min="1" max="99" value={season} onChange={e=>updateEpisode('season',e.target.value)}/></label><label>Episode <input type="number" min="1" max="999" value={episode} onChange={e=>updateEpisode('episode',e.target.value)}/></label><button type="button" className="q-episode-step" onClick={()=>updateEpisode('episode',episode-1)} disabled={season===1&&episode===1}>Previous</button><button type="button" className="q-episode-step" onClick={()=>updateEpisode('episode',episode+1)}>Next episode <ChevronRight size={14}/></button></div>}
+        {selected.mediaType==='tv'&&<div className="q-tv-browser"><div className="q-tv-toolbar"><div className="q-tv-count"><strong>{tmdbShowInfo?.number_of_seasons ?? '—'}</strong><span>Seasons</span><i>·</i><strong>{tmdbSeasonInfo?.episodes?.length ?? '—'}</strong><span>Episodes</span></div><label>Season <select value={season} onChange={e=>updateEpisode('season',e.target.value)}>{(tmdbShowInfo?.seasons||[]).filter(item=>item.season_number>0).map(item=><option key={item.id||item.season_number} value={item.season_number}>Season {item.season_number} · {item.episode_count} episodes</option>)}</select></label><label>Episode <input type="number" min="1" max={tmdbSeasonInfo?.episodes?.length||999} value={episode} onChange={e=>updateEpisode('episode',e.target.value)}/></label><button type="button" className="q-episode-step" onClick={()=>updateEpisode('episode',episode-1)} disabled={episode<=1}>Previous</button><button type="button" className="q-episode-step" onClick={()=>updateEpisode('episode',episode+1)} disabled={Boolean(tmdbSeasonInfo?.episodes?.length&&episode>=tmdbSeasonInfo.episodes.length)}>Next episode <ChevronRight size={14}/></button></div><div className="q-tv-episode-list"><div className="q-tv-list-heading"><strong>Season {season} episodes</strong><span>{tmdbSeasonState==='loading'?'Loading episodes…':tmdbSeasonInfo?.episodes?.length?tmdbSeasonInfo.episodes.length+' episodes':'Episode guide unavailable'}</span></div>{(tmdbSeasonInfo?.episodes||[]).map(item=><button type="button" key={item.id||item.episode_number} className={Number(episode)===item.episode_number?'q-tv-episode active':'q-tv-episode'} onClick={()=>updateEpisode('episode',item.episode_number)}><span className="q-tv-episode-number">{item.episode_number}</span>{item.still_path?<img src={'https://image.tmdb.org/t/p/w300'+item.still_path} alt=""/>:<span className="q-tv-no-still">PRISM</span>}<span className="q-tv-episode-copy"><strong>{item.name||'Episode '+item.episode_number}</strong><small>{item.air_date||'Release date unavailable'}{item.runtime?' · '+item.runtime+' min':''}</small><span>{item.overview||'No episode description available.'}</span></span><span className="q-tv-play"><Play size={15} fill="currentColor"/></span></button>)}</div></div>}
         <div className="q-iframe-wrap"><iframe key={playerUrl} src={playerUrl} title={`Watch ${selected.name}`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin"/></div>
         <p className="q-fineprint"><Info size={13}/> Playback availability depends on Nxsha and its third-party providers. Only embed content you are authorized to access or make available.</p>
       </section>

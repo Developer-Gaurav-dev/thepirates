@@ -212,3 +212,17 @@ body{
 .q-auth-error{border-color:#7135a8;background:#24102f;color:#e2caff}
 :focus-visible{outline-color:#c9a9ff}
 @media(max-width:760px){.q-links{background:#100b1a;border-bottom-color:rgba(167,123,255,.22)}.q-links button.active{border-left-color:#a77bff;background:#211438}}
+
+
+/* PRISM identity refresh — consistent Electric Violet system */
+:root{color-scheme:dark;--red:#8b5cf6;--orange:#c4a5ff;--muted:#a99fba;--line:rgba(196,165,255,.14);--nav:#100b1d;--panel:#211438;font-family:'DM Sans',Arial,sans-serif;color:#f4edff;background:#100b1d}
+html,body,.q-app{background:#100b1d;color:#f4edff}.q-nav{background:linear-gradient(180deg,rgba(16,11,29,.98),rgba(16,11,29,.92));border-bottom-color:rgba(167,123,255,.16)}
+.q-mark{color:#f4edff;background:linear-gradient(145deg,#6136a8,#2a1747);border-color:rgba(167,123,255,.48);box-shadow:0 0 22px rgba(167,123,255,.2)}.q-links button.active{border-bottom-color:#a77bff}.q-search{border-color:#493568;background:#211438}.q-search button{color:#c4a5ff}
+.q-hero:after{background:radial-gradient(ellipse at 80% 42%,rgba(167,123,255,.2),transparent 42%)}.q-eyebrow{color:#c4a5ff}.q-live-dot{background:#a77bff;box-shadow:0 0 12px #a77bff}
+.q-primary{background:#a77bff;color:#170d27}.q-primary:hover{background:#c4a5ff}.q-secondary{background:rgba(55,37,82,.8);border-color:rgba(196,165,255,.24)}.q-icon-btn{border-color:#654b89;background:rgba(33,20,56,.8)}
+.q-card-poster{border-color:#392650;background:#211438}.q-card-rating{color:#d8c5ff}.q-save:hover,.q-save.saved{border-color:#a77bff;color:#c4a5ff}.q-shelf-actions button{border-color:#493568;background:#211438}.q-shelf-actions button:hover{background:#6136a8;border-color:#a77bff}
+.q-load-more{background:#6136a8;border-color:#a77bff}.q-load-more:hover:not(:disabled){background:#7d52c7;border-color:#c4a5ff}.q-load-more.secondary{background:#211438;border-color:#654b89}
+.q-auth-screen{background:radial-gradient(ellipse at 50% 15%,#38205a 0%,#171025 38%,#100b1d 75%)}.q-auth-card{border-color:rgba(167,123,255,.42);background:rgba(25,17,42,.96)}.q-auth-error{border-color:#78445e;background:#2a1834;color:#f0c7e8}
+.q-session-bar{border-color:#392650;background:#171025}.q-admin-panel{border-color:#493568;background:#171025}.q-admin-member,.q-admin-create-card,.q-admin-members-card{border-color:#493568;background:#1b1230}
+.q-episode-step{display:inline-flex;align-items:center;gap:5px;padding:8px 11px;border:1px solid #654b89;border-radius:4px;background:#211438;color:#f4edff;font-size:10px;font-weight:700}.q-episode-step:hover:not(:disabled){border-color:#a77bff;background:#30204b}.q-episode-step:disabled{opacity:.4;cursor:not-allowed}
+.q-footer{border-color:#392650;background:#100b1d}@media(max-width:760px){.q-links{background:#100b1d;border-color:#392650}.q-links button.active{border-left-color:#a77bff;background:#211438}}

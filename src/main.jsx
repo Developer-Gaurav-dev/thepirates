@@ -116,6 +116,7 @@ function QwertyApp({user}){
   const [catalogNotice,setCatalogNotice] = useState('');
   const [tmdbResults,setTmdbResults] = useState([]);
   const [tmdbDetail,setTmdbDetail] = useState(null);
+  const [tmdbDetailState,setTmdbDetailState] = useState('idle');
   const [tmdbSearchState,setTmdbSearchState] = useState('idle');
   const pageRequests = useRef(new Set());
   const [query,setQuery] = useState('');
@@ -278,15 +279,28 @@ function QwertyApp({user}){
     if(route.kind!=='detail' || !/^\d+$/.test(String(route.id||'')) ||
        allTitles.some(t=>titleMatchesRoute(t,route))) {
       setTmdbDetail(null);
+      setTmdbDetailState('idle');
       return;
     }
     const controller = new AbortController();
     const mediaType = route.mediaType==='tv'?'tv':'movie';
     const params = new URLSearchParams({path:`${mediaType}/${route.id}`});
+    setTmdbDetailState('loading');
     fetch(`/api/tmdb?${params.toString()}`,{signal:controller.signal})
       .then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||'TMDb title lookup failed.');return data;})
-      .then(data=>{if(!controller.signal.aborted)setTmdbDetail(normaliseTmdb(data,mediaType));})
-      .catch(error=>{if(!controller.signal.aborted){console.warn('TMDb detail unavailable',error);setTmdbDetail(null);}});
+      .then(data=>{
+        if(controller.signal.aborted)return;
+        const detail=normaliseTmdb(data,mediaType);
+        setTmdbDetail(detail);
+        setTmdbDetailState(detail?'ready':'error');
+      })
+      .catch(error=>{
+        if(!controller.signal.aborted){
+          console.warn('TMDb detail unavailable',error);
+          setTmdbDetail(null);
+          setTmdbDetailState('error');
+        }
+      });
     return ()=>controller.abort();
   },[route.kind,route.id,route.mediaType,allTitles]);
 
@@ -419,7 +433,7 @@ function QwertyApp({user}){
       <form className="q-search" onSubmit={submitSearch}><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Titles, genres, people..." aria-label="Search catalogue"/><button type="submit">Search</button></form>
     </header>
 
-    {route.kind==='detail'&&!selected ? <main className="q-results-page"><div className="q-empty"><Compass size={30}/><h1>Title not available</h1><p>This title isn't included in your PRISM access permissions.</p><button className="q-primary" onClick={()=>navigate('/')}>Back to your library</button></div></main> : selected ? <main className="q-detail">
+    {route.kind==='detail'&&!selected&&/^\d+$/.test(String(route.id||''))&&!allTitles.some(t=>titleMatchesRoute(t,route))&&tmdbDetailState!=='error' ? <main className="q-results-page"><div className="q-empty"><Compass size={30}/><h1>Loading title…</h1><p>Fetching title details and checking your PRISM access.</p></div></main> : route.kind==='detail'&&!selected ? <main className="q-results-page"><div className="q-empty"><Compass size={30}/><h1>Title not available</h1><p>This title isn't included in your PRISM access permissions.</p><button className="q-primary" onClick={()=>navigate('/')}>Back to your library</button></div></main> : selected ? <main className="q-detail">
       <button className="q-back" onClick={()=>navigate(-1)}><ArrowLeft size={16}/> Back to browse</button>
       <section className="q-detail-hero" style={{'--detail-backdrop':`url(${selected.backdrop||selected.poster||''})`}}>
         <div className="q-detail-content">

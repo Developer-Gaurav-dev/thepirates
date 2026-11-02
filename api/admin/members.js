@@ -1,0 +1,49 @@
+import { requireAdmin, send, supabase, validUsername } from '../lib/auth.js';
+
+export default async function handler(req, res) {
+  const admin = await requireAdmin(req, res);
+  if (!admin) return;
+  if (req.method === 'GET') {
+    const { data, error } = await supabase.from('qwerty_members')
+      .select('username, role, active, created_at').order('created_at', { ascending: false });
+    if (error) return send(res, 500, { error: 'Could not load accounts.' });
+    return send(res, 200, { members: data });
+  }
+  if (req.method === 'POST') {
+    const username = String(req.body?.id || '').trim().toLowerCase();
+    const password = String(req.body?.password || '');
+    if (!validUsername(username) || password.length < 12 || password.length > 128)
+      return send(res, 400, { error: 'Use an ID of 3–32 letters/numbers and a password of 12–128 characters.' });
+    const email = `${username.toLowerCase()}@login.qwerty.invalid`;
+    const { data: created, error: createError } = await supabase.auth.admin.createUser({
+      email, password, email_confirm: true, user_metadata: { qwerty_username: username }
+    });
+    if (createError || !created.user) return send(res, 409, { error: 'Could not create account. The ID may already exist.' });
+    const { error: insertError } = await supabase.from('qwerty_members').insert({
+      user_id: created.user.id, username, role: 'viewer', active: true
+    });
+    if (insertError) {
+      await supabase.auth.admin.deleteUser(created.user.id);
+      return send(res, 500, { error: 'Account setup failed; no account was kept.' });
+    }
+    return send(res, 201, { member: { username, role: 'viewer', active: true } });
+  }
+  if (req.method === 'PATCH') {
+    const username = String(req.body?.id || '').trim().toLowerCase();
+    const active = req.body?.active;
+    const password = req.body?.password;
+    if (!validUsername(username)) return send(res, 400, { error: 'Invalid account ID.' });
+    const { data: member, error } = await supabase.from('qwerty_members')
+      .select('user_id, username, role').eq('username', username).maybeSingle();
+    if (error || !member || member.role === 'admin') return send(res, 404, { error: 'Account not found.' });
+    if (typeof active === 'boolean') {
+      const { error: updateError } = await supabase.from('qwerty_members').update({ active }).eq('user_id', member.user_id);
+      if (updateError) return send(res, 500, { error: 'Could not update account.' });
+    } else if (typeof password === 'string' && password.length >= 12 && password.length <= 128) {
+      const { error: passwordError } = await supabase.auth.admin.updateUserById(member.user_id, { password });
+      if (passwordError) return send(res, 500, { error: 'Could not reset password.' });
+    } else return send(res, 400, { error: 'Provide active or a new password of at least 12 characters.' });
+    return send(res, 200, { ok: true });
+  }
+  return send(res, 405, { error: 'Method not allowed.' });
+}

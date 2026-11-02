@@ -1,0 +1,450 @@
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {createRoot} from 'react-dom/client';
+import {
+  Search, Play, Plus, Check, ChevronRight, ChevronLeft, Film, Tv,
+  Clapperboard, Menu, X, ArrowLeft, Bookmark, Star, Flame, Info,
+  LoaderCircle, Home, Compass
+} from 'lucide-react';
+import { isTitleSaved, makeTitleSnapshot, migrateWatchlist, titleIdentity, titleMatchesRoute, titleAliases, parseMediaId } from './lib/identity.js';
+import { parseRoute, routeToPath } from './lib/routes.js';
+import { readArrayStorage, readJsonStorage, writeJsonStorage } from './lib/storage.js';
+import { CATALOGUE_TARGET, CATALOGUE_PAGE_SIZE, mergeCatalogPage, nextCatalogOffset, hasCatalogueCapacity } from './lib/catalog.js';
+import './style.css';
+
+const IMAGE = 'https://image.tmdb.org/t/p';
+const SEED = [
+  {tmdbId:550,name:'Fight Club',year:1999,type:'Movie',mediaType:'movie',genres:['Drama'],rating:'8.8',runtime:'2h 19m',poster:`${IMAGE}/w500/pB8BM7pdSp6B6Ih7QZ4DrQ3PmJK.jpg`,backdrop:`${IMAGE}/w1280/hZkgoQYus5vegHoetLkCJzb17zJ.jpg`,overview:'An insomniac office worker and a devil-may-care soap maker form an underground fight club that evolves into something much more.',tagline:'Mischief. Mayhem. Soap.'},
+  {tmdbId:693134,name:'Dune: Part Two',year:2024,type:'Movie',mediaType:'movie',genres:['Science Fiction','Adventure'],rating:'8.5',runtime:'2h 46m',poster:`${IMAGE}/w500/1pdfLvkbY9ohJlCjQH2CZjjYVvJ.jpg`,backdrop:`${IMAGE}/w1280/xOMo8BRK7PfcJv9JCouxYnbulNu.jpg`,overview:'Paul Atreides unites with Chani and the Fremen while seeking revenge against the conspirators who destroyed his family.',tagline:'Long live the fighters.'},
+  {tmdbId:414906,name:'The Batman',year:2022,type:'Movie',mediaType:'movie',genres:['Crime','Drama'],rating:'7.8',runtime:'2h 56m',poster:`${IMAGE}/w500/74xTEgt7R36Fpooo50r9T25onhq.jpg`,backdrop:`${IMAGE}/w1280/b0PlSFdDwbyK0cf5RxwDpaange.jpg`,overview:'Batman ventures into Gotham City’s underworld when a sadistic killer leaves behind a trail of cryptic clues.',tagline:'Unmask the truth.'},
+  {tmdbId:157336,name:'Interstellar',year:2014,type:'Movie',mediaType:'movie',genres:['Science Fiction','Drama'],rating:'8.7',runtime:'2h 49m',poster:`${IMAGE}/w500/gEU2QniE6E77NI6lCU6MisdW2hV.jpg`,backdrop:`${IMAGE}/w1280/xJHokMbljvjADYdit5fK5VYsXTs.jpg`,overview:'A team of explorers travels beyond this galaxy to discover whether mankind has a future among the stars.',tagline:'Mankind was born on Earth. It was never meant to die here.'},
+  {tmdbId:569094,name:'Spider-Man: Across the Spider-Verse',year:2023,type:'Movie',mediaType:'movie',genres:['Animation','Action'],rating:'8.6',runtime:'2h 20m',poster:`${IMAGE}/w500/8Vt6mWEReuy4Of61Lnj5Xj704m8.jpg`,backdrop:`${IMAGE}/w1280/4HodYYKEIsGOdinkGi2Ucz6X9i0.jpg`,overview:'Miles Morales catapults across the Multiverse, where he encounters a team of Spider-People.',tagline:'Destiny is written in the stars.'},
+  {tmdbId:872585,name:'Oppenheimer',year:2023,type:'Movie',mediaType:'movie',genres:['Drama','History'],rating:'8.1',runtime:'3h 0m',poster:`${IMAGE}/w500/ptpr0kGAckfQkJeJIt8st5dglvd.jpg`,backdrop:`${IMAGE}/w1280/rLb2cwF3Pazuxaj0sRXQ037tGI1.jpg`,overview:'The story of J. Robert Oppenheimer and his role in the development of the atomic bomb.',tagline:'The world forever changes.'},
+  {tmdbId:299534,name:'Avengers: Endgame',year:2019,type:'Movie',mediaType:'movie',genres:['Adventure','Science Fiction'],rating:'8.2',runtime:'3h 1m',poster:`${IMAGE}/w500/or06FN3Dka5tukK1e9sl16pB3iy.jpg`,backdrop:`${IMAGE}/w1280/7RyBsGBg0z8q2Qd4Z4o7G2WZJg5.jpg`,overview:'After the devastating events of Infinity War, the Avengers assemble once more to reverse the damage.',tagline:'Part of the journey is the end.'},
+  {tmdbId:94605,name:'Arcane',year:2021,type:'Anime',mediaType:'tv',genres:['Animation','Drama','Fantasy'],rating:'9.0',runtime:'2 Seasons',poster:`${IMAGE}/w500/fqldf2t8ztc9aiwn3k6mlX3tvRT.jpg`,backdrop:`${IMAGE}/w1280/abf8tHzNHG6aPGH3H0h8fE2C7g4.jpg`,overview:'Set in utopian Piltover and the oppressed underground of Zaun, two sisters fight on opposing sides of a conflict.',tagline:'Every legend has a price.'},
+  {tmdbId:100088,name:'The Last of Us',year:2023,type:'TV Show',mediaType:'tv',genres:['Drama','Action'],rating:'8.6',runtime:'2 Seasons',poster:`${IMAGE}/w500/uKvVjHNqB5r8DH6lz4NrcFTdKE6.jpg`,backdrop:`${IMAGE}/w1280/2KGxQFV9Wp1MshPBf8BuqW9va4.jpg`,overview:'Joel and Ellie traverse a post-apocalyptic world and form an unlikely bond.',tagline:'When you are lost in the darkness, look for the light.'},
+  {tmdbId:372058,name:'Your Name.',year:2016,type:'Anime',mediaType:'movie',genres:['Animation','Romance'],rating:'8.5',runtime:'1h 46m',poster:`${IMAGE}/w500/q719jXXEzOoYaps6babgKnONONX.jpg`,backdrop:`${IMAGE}/w1280/8GJsy7w7frGquw1cy9chaszB1k.jpg`,overview:'Two teenagers share a profound, magical connection upon discovering they are swapping bodies.',tagline:'A story that transcends time.'},
+  {tmdbId:916224,name:'Suzume',year:2022,type:'Anime',mediaType:'movie',genres:['Animation','Adventure'],rating:'7.7',runtime:'2h 2m',poster:`${IMAGE}/w500/vIeu8WysZrTSFb2uhPVi3YVv8N.jpg`,backdrop:`${IMAGE}/w1280/8GJsy7w7frGquw1cy9chaszB1k.jpg`,overview:'A young woman travels across Japan closing mysterious doors that unleash disasters.',tagline:'Doors are closing. Time to say goodbye.'},
+];
+
+const navItems = [
+  {label:'Home',path:'/',icon:Home},
+  {label:'Movies',path:'/movies',icon:Film},
+  {label:'TV Shows',path:'/tv',icon:Tv},
+  {label:'Anime',path:'/anime',icon:Clapperboard},
+  {label:'Watchlist',path:'/watchlist',icon:Bookmark},
+];
+
+function normalise(meta, mediaType) {
+  if (!meta || typeof meta !== 'object' || typeof meta.name !== 'string' || !meta.name.trim()) return null;
+  const imdbCandidate = meta.imdb_id || (String(meta.id || '').startsWith('tt') ? meta.id : null);
+  const tmdbCandidate = meta.moviedb_id || meta.tmdb_id || null;
+  const parsedImdb = parseMediaId(imdbCandidate);
+  const parsedTmdb = parseMediaId(tmdbCandidate);
+  const imdbId = parsedImdb?.kind === 'imdb' ? parsedImdb.value : null;
+  const tmdbId = parsedTmdb?.kind === 'tmdb' ? parsedTmdb.value : null;
+  if (!imdbId && !tmdbId) return null;
+  const genres = Array.isArray(meta.genres) ? meta.genres : (Array.isArray(meta.genre) ? meta.genre : []);
+  const language = String(meta.language || meta.original_language || '').toLowerCase();
+  const anime = genres.some(g => /anime/i.test(g)) || (language === 'ja' && genres.some(g => /animation/i.test(g)));
+  const id = tmdbId || imdbId;
+  const poster = meta.poster || (imdbId ? `https://images.metahub.space/poster/medium/${imdbId}/img` : '');
+  return {
+    id, tmdbId, imdbId, name:meta.name,
+    year:Number(meta.year || String(meta.releaseInfo || '').slice(0,4)) || '—',
+    type:anime ? 'Anime' : (mediaType === 'series' ? 'TV Show' : 'Movie'),
+    mediaType:mediaType === 'series' ? 'tv' : 'movie',
+    genres, genre:genres[0] || (anime ? 'Anime' : 'Drama'), language:String(meta.language || meta.original_language || '').toLowerCase(), country:String(meta.country || '').toLowerCase(),
+    rating:meta.imdbRating && meta.imdbRating !== 'N/A' ? String(meta.imdbRating) : '—',
+    runtime:meta.runtime || (mediaType === 'series' ? 'Series' : 'Feature film'),
+    poster, backdrop:meta.background || poster,
+    overview:meta.description || 'Discover this title and explore its details.',
+    tagline:'DISCOVER YOUR NEXT FAVOURITE'
+  };
+}
+
+const INITIAL_CATALOG_PROGRESS = readJsonStorage('qwerty-catalog-progress-v1', {});
+const INITIAL_MOVIES = readArrayStorage('qwerty-catalog-movies-v2').filter(item => item && typeof item === 'object' && item.mediaType === 'movie' && typeof item.name === 'string' && titleIdentity(item));
+const INITIAL_SHOWS = readArrayStorage('qwerty-catalog-series-v2').filter(item => item && typeof item === 'object' && item.mediaType === 'tv' && typeof item.name === 'string' && titleIdentity(item));
+const STORED_WATCHLIST_V4 = readJsonStorage('qwerty-watchlist-v4', null);
+const INITIAL_WATCHLIST = Array.isArray(STORED_WATCHLIST_V4)
+  ? { keys: STORED_WATCHLIST_V4.filter(value => typeof value === 'string'), snapshots: readArrayStorage('qwerty-watchlist-snapshots-v1').filter(entry => entry && typeof entry.key === 'string' && entry.title && typeof entry.title === 'object') }
+  : migrateWatchlist(readArrayStorage('qwerty-watchlist-v3'), [...SEED, ...INITIAL_MOVIES, ...INITIAL_SHOWS]);
+
+function QwertyApp(){
+  const [route,setRoute] = useState(()=>parseRoute(window.location.pathname, window.location.search));
+  const [movies,setMovies] = useState(INITIAL_MOVIES);
+  const [shows,setShows] = useState(INITIAL_SHOWS);
+  const [catalogState,setCatalogState] = useState('loading');
+  const [movieOffset,setMovieOffset] = useState(()=>Math.max(CATALOGUE_PAGE_SIZE*5, Number(INITIAL_CATALOG_PROGRESS.movies)||0));
+  const [seriesOffset,setSeriesOffset] = useState(()=>Math.max(CATALOGUE_PAGE_SIZE*5, Number(INITIAL_CATALOG_PROGRESS.series)||0));
+  const [movieHasMore,setMovieHasMore] = useState(()=>INITIAL_CATALOG_PROGRESS.moviesDone!==true);
+  const [seriesHasMore,setSeriesHasMore] = useState(()=>INITIAL_CATALOG_PROGRESS.seriesDone!==true);
+  const [loadingMore,setLoadingMore] = useState({movie:false,series:false});
+  const [catalogNotice,setCatalogNotice] = useState('');
+  const pageRequests = useRef(new Set());
+  const [query,setQuery] = useState('');
+  const [saved,setSaved] = useState(INITIAL_WATCHLIST.keys);
+  const [savedSnapshots,setSavedSnapshots] = useState(INITIAL_WATCHLIST.snapshots);
+  const [menuOpen,setMenuOpen] = useState(false);
+  const [season,setSeason] = useState(route.season||1);
+  const [episode,setEpisode] = useState(route.episode||1);
+  const [heroIndex,setHeroIndex] = useState(1);
+
+  const allTitles = useMemo(()=>{
+    const map = new Map();
+    [...SEED,...movies,...shows].forEach(t=>map.set(titleIdentity(t) || `${t.mediaType||'movie'}-${t.tmdbId||t.imdbId||t.id}`,t));
+    return [...map.values()];
+  },[movies,shows]);
+
+  useEffect(()=>{writeJsonStorage('qwerty-catalog-movies-v2',movies);},[movies]);
+  useEffect(()=>{writeJsonStorage('qwerty-catalog-series-v2',shows);},[shows]);
+  useEffect(()=>{writeJsonStorage('qwerty-watchlist-v4',saved);},[saved]);
+  useEffect(()=>{writeJsonStorage('qwerty-watchlist-snapshots-v1',savedSnapshots);},[savedSnapshots]);
+
+  useEffect(()=>{
+    const onPop=()=>{setRoute(parseRoute(window.location.pathname, window.location.search));setMenuOpen(false);};
+    window.addEventListener('popstate',onPop);
+    return ()=>window.removeEventListener('popstate',onPop);
+  },[]);
+  useEffect(()=>{
+    if(route.kind==='search') setQuery(route.query||'');
+    if(route.kind==='detail'){setSeason(route.season||1);setEpisode(route.episode||1);}
+  },[route]);
+
+  useEffect(()=>{
+    let cancelled=false;
+    const load=async()=>{
+      const cachedMovies=(()=>{try{return JSON.parse(localStorage.getItem('qwerty-catalog-movies-v2')||'[]')}catch{return []}})();
+      const cachedShows=(()=>{try{return JSON.parse(localStorage.getItem('qwerty-catalog-series-v2')||'[]')}catch{return []}})();
+      if(cachedMovies.length||cachedShows.length){setCatalogState('cached');}
+      try{
+        const offsets=[0,20,40,60,80];
+        const requests=[];
+        for(const kind of ['movie','series']) for(const skip of offsets){
+          const suffix=skip?`/skip=${skip}`:'';
+          requests.push(fetch(`https://v3-cinemeta.strem.io/catalog/${kind}/top${suffix}.json`).then(r=>{if(!r.ok)throw new Error(`Catalog ${r.status}`);return r.json();}).then(data=>({kind,data})));
+        }
+        const results=await Promise.allSettled(requests);
+        const nextMovies=new Map(); const nextShows=new Map();
+        for(const result of results){
+          if(result.status!=='fulfilled') continue;
+          const {kind,data}=result.value;
+          for(const raw of (data.metas||[])){
+            const item=normalise(raw,kind);
+            if(!item) continue;
+            const key=item.tmdbId||item.imdbId;
+            (kind==='movie'?nextMovies:nextShows).set(String(key),item);
+          }
+        }
+        if(cancelled)return;
+        if(nextMovies.size)setMovies(previous=>mergeCatalogPage(previous,[...nextMovies.values()],CATALOGUE_TARGET));
+        if(nextShows.size)setShows(previous=>mergeCatalogPage(previous,[...nextShows.values()],CATALOGUE_TARGET));
+        setCatalogState(nextMovies.size||nextShows.size?'ready':'offline');
+      }catch(err){console.warn('Catalogue unavailable',err);if(!cancelled)setCatalogState('offline');}
+    };
+    load(); return ()=>{cancelled=true;};
+  },[]);
+
+  const loadMore = useCallback(async(kind)=>{
+    if(kind!=='movie' && kind!=='series') return;
+    if(pageRequests.current.has(kind)) return;
+    const isMovie=kind==='movie';
+    const currentOffset=isMovie?movieOffset:seriesOffset;
+    const existingCount=isMovie?movies.length:shows.length;
+    const hasMore=isMovie?movieHasMore:seriesHasMore;
+    if(!hasMore || !hasCatalogueCapacity(existingCount)) {
+      if(isMovie)setMovieHasMore(false); else setSeriesHasMore(false);
+      return;
+    }
+    pageRequests.current.add(kind);
+    setLoadingMore(previous=>({...previous,[kind]:true}));
+    setCatalogNotice('');
+    try{
+      const url=`https://v3-cinemeta.strem.io/catalog/${kind}/top/skip=${currentOffset}.json`;
+      const response=await fetch(url);
+      if(!response.ok) throw new Error(`Catalogue request failed (${response.status})`);
+      const data=await response.json();
+      const metas=Array.isArray(data.metas)?data.metas:[];
+      const incoming=metas.map(raw=>normalise(raw,kind)).filter(Boolean);
+      const currentItems=isMovie?movies:shows;
+      const mergedItems=mergeCatalogPage(currentItems,incoming,CATALOGUE_TARGET);
+      const cacheKey=isMovie?'qwerty-catalog-movies-v2':'qwerty-catalog-series-v2';
+      const cacheSaved=writeJsonStorage(cacheKey,mergedItems);
+      if(isMovie)setMovies(mergedItems); else setShows(mergedItems);
+      const nextOffset=nextCatalogOffset(currentOffset,metas.length);
+      if(isMovie){
+        setMovieOffset(nextOffset);
+        setMovieHasMore(metas.length===CATALOGUE_PAGE_SIZE && nextOffset<CATALOGUE_TARGET);
+      }else{
+        setSeriesOffset(nextOffset);
+        setSeriesHasMore(metas.length===CATALOGUE_PAGE_SIZE && nextOffset<CATALOGUE_TARGET);
+      }
+      if(cacheSaved){
+        const progress=readJsonStorage('qwerty-catalog-progress-v1',{});
+        writeJsonStorage('qwerty-catalog-progress-v1',{...progress,[isMovie?'movies':'series']:nextOffset,[isMovie?'moviesDone':'seriesDone']:metas.length!==CATALOGUE_PAGE_SIZE});
+      }
+      if(metas.length===0)setCatalogNotice(`The source returned no more ${isMovie?'movies':'series'}.`);
+      else if(!cacheSaved)setCatalogNotice('Loaded this batch for this session, but browser storage is full. Later pages will be fetched again after a refresh.');
+      else if(incoming.length===0)setCatalogNotice('This page contained no new valid titles. You can continue to the next page.');
+      else setCatalogState('ready');
+    }catch(error){
+      console.warn('Could not load another catalogue page',error);
+      setCatalogNotice(`Could not load more ${isMovie?'movies':'series'}. Check your connection and try again.`);
+    }finally{
+      pageRequests.current.delete(kind);
+      setLoadingMore(previous=>({...previous,[kind]:false}));
+    }
+  },[movieOffset,seriesOffset,movies,shows,movieHasMore,seriesHasMore]);
+
+  const navigate = useCallback((path)=>{
+    if(path === -1){
+      if(window.history.length > 1) window.history.back();
+      else { window.history.replaceState({},'', '/'); setRoute(parseRoute('/', '')); }
+      return;
+    }
+    window.history.pushState({},'',path);
+    setRoute(parseRoute(window.location.pathname, window.location.search)); setMenuOpen(false); window.scrollTo({top:0,behavior:'auto'});
+  },[]);
+
+  const resolveTitle = useCallback((r)=>{
+    if(!r || r.kind!=='detail') return null;
+    const found=allTitles.find(t=>titleMatchesRoute(t,r));
+    if(found) return found;
+    const parsedId=parseMediaId(r.id);
+    return {id:r.id,tmdbId:parsedId?.kind==='tmdb'?parsedId.value:null,imdbId:parsedId?.kind==='imdb'?parsedId.value:null,name:`${r.mediaType==='tv'?'Series':'Movie'} ${r.id}`,year:'—',type:r.mediaType==='tv'?'TV Show':'Movie',mediaType:r.mediaType,genres:['Explore'],genre:'Explore',rating:'—',runtime:'',poster:'',backdrop:'',overview:'This title was opened by its catalogue ID. Details may appear when metadata is available.',tagline:'NOW SHOWING'};
+  },[allTitles]);
+
+  const selected=resolveTitle(route);
+  const featured=allTitles[heroIndex%Math.max(1,allTitles.length)]||SEED[1];
+  const listForRoute = useMemo(()=>{
+    if(route.kind==='watchlist'){
+      const live=allTitles.filter(t=>isTitleSaved(t,saved));
+      const liveKeys=new Set(live.map(titleIdentity));
+      const snapshots=savedSnapshots.filter(entry=>saved.includes(entry.key)&&!liveKeys.has(entry.key)&&entry.title).map(entry=>entry.title);
+      return [...live,...snapshots];
+    }
+    if(route.kind==='search')return allTitles.filter(t=>`${t.name} ${(t.genres||[]).join(' ')} ${t.year} ${t.language||''} ${t.country||''}`.toLowerCase().includes((route.query||query).toLowerCase()));
+    if(route.kind==='catalog')return allTitles.filter(t=>route.section==='Anime'?t.type==='Anime':route.section==='TV Show'?t.mediaType==='tv'&&t.type!=='Anime':t.mediaType==='movie'&&t.type!=='Anime');
+    return allTitles;
+  },[allTitles,route,query,saved,savedSnapshots]);
+
+  const toggleSaved=(t)=>{
+    const key=titleIdentity(t);
+    if(!key) return;
+    const aliases=titleAliases(t).map(alias=>`legacy:${alias}`);
+    const currentlySaved=isTitleSaved(t,saved);
+    if(currentlySaved){
+      setSaved(previous=>previous.filter(value=>value!==key&&!aliases.includes(value)));
+      setSavedSnapshots(previous=>previous.filter(entry=>entry.key!==key));
+    }else{
+      setSaved(previous=>[...new Set([...previous.filter(value=>!aliases.includes(value)),key])]);
+      const snapshot=makeTitleSnapshot(t);
+      setSavedSnapshots(previous=>[...previous.filter(entry=>entry.key!==key),{key,title:snapshot}]);
+    }
+  };
+  const openTitle=(t)=>{
+    const id=t.tmdbId||t.imdbId||t.id;
+    const type=t.mediaType==='tv'?'tv':'movie';
+    const path=routeToPath(type,id,1,1);
+    if(!path) return;
+    setSeason(1);setEpisode(1);navigate(path);
+  };
+  const playerId=selected?(selected.tmdbId||selected.imdbId||route.id):'';
+  const playerUrl=selected? (selected.mediaType==='tv'
+    ?`https://nxsha.space/embed/tv/${encodeURIComponent(playerId)}/${season}/${episode}?disable_dl_button=true&disable_app_ad=true&color=%23e50914`
+    :`https://nxsha.space/embed/movie/${encodeURIComponent(playerId)}?disable_dl_button=true&disable_app_ad=true&color=%23e50914`):'';
+
+  const submitSearch=(e)=>{e?.preventDefault();navigate(`/search?q=${encodeURIComponent(query.trim())}`);};
+  const updateEpisode=(which,value)=>{
+    const nextSeason=which==='season'?Math.max(1,Math.min(99,Number(value)||1)):season;
+    const nextEpisode=which==='episode'?Math.max(1,Math.min(999,Number(value)||1)):episode;
+    setSeason(nextSeason);setEpisode(nextEpisode);
+    if(selected){const id=selected.tmdbId||selected.imdbId||route.id;const path=routeToPath('tv',id,nextSeason,nextEpisode);if(path){window.history.replaceState({},'',path);setRoute(parseRoute(window.location.pathname,window.location.search));}}
+  };
+  const rows=useMemo(()=>{
+    const movieList=allTitles.filter(t=>t.mediaType==='movie');
+    const showList=allTitles.filter(t=>t.mediaType==='tv');
+    const animeList=allTitles.filter(t=>t.type==='Anime');
+    const high=allTitles.filter(t=>Number(t.rating)>=8).sort((a,b)=>Number(b.rating)-Number(a.rating));
+    const byGenre=(name)=>allTitles.filter(t=>(t.genres||[]).some(g=>g.toLowerCase()===name.toLowerCase()));
+    const india = allTitles.filter(t=>['hi','ta','te','ml','bn','mr','kn'].includes(t.language) || /india/.test(t.country));
+    const korean = allTitles.filter(t=>t.language==='ko' || /korea/.test(t.country));
+    return [
+      {title:'🔥 Trending Movies',items:movieList.slice(0,24)},
+      {title:'Popular TV Shows',items:showList.slice(0,24)},
+      {title:'Anime Universe',items:animeList.slice(0,24)},
+      {title:'💰 Box Office & Fan Favourites',items:movieList.filter(t=>Number(t.rating)>=7.5).slice(0,24)},
+      {title:'🏅 Critically Acclaimed',items:high.slice(0,24)},
+      {title:'🌀 Mind-Bending Stories',items:byGenre('Science Fiction').concat(byGenre('Mystery')).slice(0,24)},
+      {title:'⚔️ Action-Packed',items:byGenre('Action').concat(byGenre('Adventure')).slice(0,24)},
+      {title:'🚀 Sci-Fi & Fantasy',items:byGenre('Science Fiction').concat(byGenre('Fantasy')).slice(0,24)},
+      {title:'👻 Horror & Thrillers',items:byGenre('Horror').concat(byGenre('Thriller')).slice(0,24)},
+      {title:'❤️ Romantic Hits',items:byGenre('Romance').slice(0,24)},
+      {title:'😂 Comedy Time',items:byGenre('Comedy').slice(0,24)},
+      {title:'🔍 Crime & Mystery',items:byGenre('Crime').concat(byGenre('Mystery')).slice(0,24)},
+      {title:'🇮🇳 Indian Cinema',items:india.slice(0,24)},
+      {title:'🎎 Korean Picks',items:korean.slice(0,24)},
+      {title:'🎨 Must-Watch Animation',items:byGenre('Animation').slice(0,24)}
+    ].filter(r=>r.items.length);
+  },[allTitles]);
+
+  return <div className="q-app">
+    <header className="q-nav">
+      <button className="q-brand" onClick={()=>navigate('/')} aria-label="QWERTY home"><span className="q-mark"><Flame size={21} fill="currentColor"/></span><span>QWERTY</span></button>
+      <button className="q-mobile-toggle" onClick={()=>setMenuOpen(v=>!v)} aria-label="Toggle menu">{menuOpen?<X/>:<Menu/>}</button>
+      <nav className={menuOpen?'q-links open':'q-links'}>
+        {navItems.map(({label,path,icon:Icon})=><button key={path} className={(path==='/'?route.kind==='home':path==='/movies'?route.section==='Movie'&&route.kind==='catalog':path==='/tv'?route.section==='TV Show'&&route.kind==='catalog':path==='/anime'?route.section==='Anime'&&route.kind==='catalog':route.kind==='watchlist')?'active':''} onClick={()=>navigate(path)}><Icon size={15}/>{label}</button>)}
+      </nav>
+      <form className="q-search" onSubmit={submitSearch}><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Titles, genres, people..." aria-label="Search catalogue"/><button type="submit">Search</button></form>
+    </header>
+
+    {selected ? <main className="q-detail">
+      <button className="q-back" onClick={()=>navigate(-1)}><ArrowLeft size={16}/> Back to browse</button>
+      <section className="q-detail-hero" style={{'--detail-backdrop':`url(${selected.backdrop||selected.poster||''})`}}>
+        <div className="q-detail-content">
+          <span className="q-eyebrow"><span className="q-live-dot"/> QWERTY ORIGINAL EXPERIENCE</span>
+          <h1>{selected.name}</h1>
+          <div className="q-meta"><span><Star size={14} fill="currentColor"/> {selected.rating}</span><i/>{selected.year}<i/>{selected.mediaType==='tv'?'TV Series':'Movie'}<i/>{(selected.genres||[]).slice(0,2).join(' · ')}</div>
+          <p>{selected.overview}</p>
+          <div className="q-detail-actions"><button className="q-primary" onClick={()=>document.getElementById('q-player')?.scrollIntoView({behavior:'smooth'})}><Play size={17} fill="currentColor"/> Play now</button><button className="q-secondary" onClick={()=>toggleSaved(selected)}>{isTitleSaved(selected,saved)?<Check size={16}/>:<Plus size={16}/>} My List</button></div>
+        </div>
+        {selected.poster&&<div className="q-detail-poster"><img src={selected.poster} alt={`${selected.name} poster`}/></div>}
+      </section>
+      <section className="q-player-area" id="q-player">
+        <div className="q-section-head"><div><span className="q-eyebrow">NOW PLAYING</span><h2>Watch on <em>QWERTY</em></h2></div><span className="q-provider"><i/> NXsha EMBED</span></div>
+        {selected.mediaType==='tv'&&<div className="q-episodes"><span>Choose episode</span><label>Season <input type="number" min="1" max="99" value={season} onChange={e=>updateEpisode('season',e.target.value)}/></label><label>Episode <input type="number" min="1" max="999" value={episode} onChange={e=>updateEpisode('episode',e.target.value)}/></label></div>}
+        <div className="q-iframe-wrap"><iframe key={playerUrl} src={playerUrl} title={`Watch ${selected.name}`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin"/></div>
+        <p className="q-fineprint"><Info size={13}/> Playback availability depends on Nxsha and its third-party providers. Only embed content you are authorized to access or make available.</p>
+      </section>
+    </main> : <main>
+      {route.kind==='home'&&<>
+        <section className="q-hero" style={{'--hero-backdrop':`url(${featured.backdrop||featured.poster||''})`}}>
+          <div className="q-hero-shade"/><div className="q-hero-copy"><span className="q-eyebrow"><span className="q-live-dot"/> DISCOVER SOMETHING GREAT</span><p className="q-feature-label">FEATURED TITLE</p><h1>{featured.name}</h1><div className="q-meta"><span><Star size={14} fill="currentColor"/> {featured.rating}</span><i/>{featured.year}<i/>{featured.mediaType==='tv'?'Series':'Movie'}<i/>{(featured.genres||[]).slice(0,2).join(' · ')}</div><p className="q-hero-desc">{featured.overview}</p><div className="q-detail-actions"><button className="q-primary" onClick={()=>openTitle(featured)}><Play size={17} fill="currentColor"/> Watch now</button><button className="q-secondary" onClick={()=>toggleSaved(featured)}><Plus size={16}/> My List</button><button className="q-icon-btn" title="Next featured title" onClick={()=>setHeroIndex(i=>(i+1)%allTitles.length)}><ChevronRight size={18}/></button></div></div>
+          <div className="q-hero-bottom"><span>QWERTY · ENTERTAINMENT, YOUR WAY</span><span>{allTitles.length.toLocaleString()} TITLES LOADED · 999,999 TARGET</span></div>
+        </section>
+        <div className="q-catalog-shell">
+          <div className="q-statusline">{catalogState==='loading'?<><LoaderCircle className="spin" size={14}/> Loading movie and series catalogues…</>:catalogState==='offline'?'Showing saved titles. Catalogue source unavailable.':catalogState==='cached'?'Showing cached catalogue while refreshing…':`Catalogue updated · ${allTitles.filter(t=>t.mediaType==='movie').length.toLocaleString()} movies · ${allTitles.filter(t=>t.mediaType==='tv').length.toLocaleString()} series · capacity target 999,999`}</div>
+          {rows.map((row,i)=><Shelf key={row.title} row={row} onOpen={openTitle} saved={saved} onSave={toggleSaved} index={i}/>) }
+        </div>
+      </>}
+      {route.kind==='notFound'&&<section className="q-results-page q-not-found"><div className="q-empty"><Compass size={30}/><h1>That page isn't here</h1><p>Check the URL or head back to the QWERTY homepage.</p><button className="q-primary" onClick={()=>navigate('/')}>Go to home</button></div></section>}
+      {(route.kind==='catalog'||route.kind==='watchlist'||route.kind==='search')&&<section className="q-results-page">
+        <div className="q-results-heading"><div><span className="q-eyebrow">QWERTY LIBRARY</span><h1>{route.kind==='watchlist'?'My Watchlist':route.kind==='search'?`Search results`:route.section==='TV Show'?'TV Shows':route.section==='Anime'?'Anime':'Movies'}</h1><p>{route.kind==='search'?`Results for “${route.query}”`:route.kind==='watchlist'?'Your saved titles, ready when you are.':'Explore the catalogue and find your next favourite.'}</p></div><span>{listForRoute.length} TITLES</span></div>
+        <div className="q-results-grid">{listForRoute.map((item,i)=><PosterCard key={`${item.mediaType}-${item.tmdbId||item.imdbId||item.id}`} item={item} onOpen={openTitle} saved={saved} onSave={toggleSaved}/>)}</div>
+        {!listForRoute.length&&<div className="q-empty">{catalogState==='loading'?<><LoaderCircle className="spin"/><h2>Loading catalogue…</h2></>:<><Compass size={28}/><h2>No titles found</h2><p>Try another search or visit another section.</p></>}</div>}
+        {(route.kind==='catalog'||route.kind==='search')&&<div className="q-load-more-wrap">
+          {catalogNotice&&<p className="q-load-more-note" role="status">{catalogNotice}</p>}
+          {(route.kind==='search'||route.section==='Movie'||route.section==='Anime')&&<button className="q-load-more" onClick={()=>loadMore('movie')} disabled={loadingMore.movie||!movieHasMore||!hasCatalogueCapacity(movies.length)}>{loadingMore.movie?<><LoaderCircle className="spin" size={15}/> Loading movies…</>:movieHasMore?`Load more movies · ${allTitles.filter(t=>t.mediaType==='movie').length.toLocaleString()} loaded / 999,999 target`:'No more movies from this source'}</button>}
+          {(route.kind==='search'||route.section==='TV Show'||route.section==='Anime')&&<button className="q-load-more secondary" onClick={()=>loadMore('series')} disabled={loadingMore.series||!seriesHasMore||!hasCatalogueCapacity(shows.length)}>{loadingMore.series?<><LoaderCircle className="spin" size={15}/> Loading series…</>:seriesHasMore?`Load more series · ${allTitles.filter(t=>t.mediaType==='tv').length.toLocaleString()} loaded / 999,999 target`:'No more series from this source'}</button>}
+        </div>}
+      </section>}
+    </main>}
+    <footer className="q-footer"><button className="q-brand" onClick={()=>navigate('/')}><span className="q-mark"><Flame size={18} fill="currentColor"/></span><span>QWERTY</span></button><span>DISCOVER. COLLECT. ENJOY.</span><small>Metadata via Cinemeta · Player via Nxsha embed</small></footer>
+  </div>;
+}
+
+function Shelf({row,onOpen,saved,onSave}){
+  const viewport=useRef(null);
+  return <section className="q-shelf">
+    <div className="q-shelf-head"><h2>{row.title}</h2><div className="q-shelf-actions"><button onClick={()=>viewport.current?.scrollBy({left:-650,behavior:'smooth'})} aria-label="Scroll left"><ChevronLeft size={17}/></button><button onClick={()=>viewport.current?.scrollBy({left:650,behavior:'smooth'})} aria-label="Scroll right"><ChevronRight size={17}/></button></div></div>
+    <div className="q-row-viewport" ref={viewport}><div className="q-row-track">{row.items.map(item=><PosterCard key={`${item.mediaType}-${item.tmdbId||item.imdbId||item.id}`} item={item} onOpen={onOpen} saved={saved} onSave={onSave}/>)}</div></div>
+  </section>;
+}
+
+function PosterCard({item,onOpen,saved,onSave}){
+  const savedItem=isTitleSaved(item,saved);
+  return <article className="q-card"><button className="q-card-poster" onClick={()=>onOpen(item)} title={`Open ${item.name}`}><img src={item.poster||item.art} alt={`${item.name} poster`} loading="lazy" onError={e=>{e.currentTarget.src='https://placehold.co/400x600/171717/eeeeee?text=QWERTY';}}/><span className="q-card-hover"><span className="q-card-play"><Play size={19} fill="currentColor"/></span><b>{item.name}</b><small>{item.year} · {(item.genres||[]).slice(0,1).join('')}</small></span><span className="q-card-rating"><Star size={11} fill="currentColor"/> {item.rating}</span></button><div className="q-card-info"><span>{item.name}</span><button className={savedItem?'q-save saved':'q-save'} onClick={()=>onSave(item)} title={savedItem?'Remove from watchlist':'Add to watchlist'}>{savedItem?<Check size={15}/>:<Plus size={15}/>} </button></div></article>;
+}
+
+
+function AuthGate(){
+  const [user,setUser]=useState(null);
+  const [checking,setChecking]=useState(true);
+  const [id,setId]=useState('');
+  const [password,setPassword]=useState('');
+  const [error,setError]=useState('');
+  const [busy,setBusy]=useState(false);
+  const [members,setMembers]=useState([]);
+  const [newId,setNewId]=useState('');
+  const [newPassword,setNewPassword]=useState('');
+  const [adminError,setAdminError]=useState('');
+  const [adminMessage,setAdminMessage]=useState('');
+  const [showAdmin,setShowAdmin]=useState(false);
+
+  const refreshUser=useCallback(async()=>{
+    try{
+      const response=await fetch('/api/auth/me',{credentials:'same-origin'});
+      const data=await response.json();
+      setUser(response.ok?data.user:null);
+    }catch{setUser(null);}
+    finally{setChecking(false);}
+  },[]);
+  useEffect(()=>{
+    refreshUser();
+    const timer=setInterval(refreshUser,30000);
+    return ()=>clearInterval(timer);
+  },[refreshUser]);
+
+  const login=async(event)=>{
+    event.preventDefault();setBusy(true);setError('');
+    try{
+      const response=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({id,password})});
+      const data=await response.json();
+      if(!response.ok)throw new Error(data.error||'Login failed.');
+      setUser(data.user);setPassword('');
+    }catch(err){setError(err.message||'Unable to log in.');}
+    finally{setBusy(false);}
+  };
+  const logout=async()=>{
+    await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'}).catch(()=>{});
+    setUser(null);setShowAdmin(false);
+  };
+  const loadMembers=async()=>{
+    setAdminError('');
+    const response=await fetch('/api/admin/members',{credentials:'same-origin'});
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error||'Could not load accounts.');
+    setMembers(data.members||[]);
+  };
+  useEffect(()=>{
+    if(user?.role==='admin'&&showAdmin)loadMembers().catch(e=>setAdminError(e.message));
+  },[user,showAdmin]);
+  const createMember=async(event)=>{
+    event.preventDefault();setAdminError('');setAdminMessage('');
+    try{
+      const response=await fetch('/api/admin/members',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({id:newId,password:newPassword})});
+      const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not create account.');
+      setNewId('');setNewPassword('');setAdminMessage(`Account ${data.member.username} created.`);await loadMembers();
+    }catch(e){setAdminError(e.message);}
+  };
+  const updateMember=async(id,payload)=>{
+    setAdminError('');setAdminMessage('');
+    try{
+      const response=await fetch('/api/admin/members',{method:'PATCH',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({id,...payload})});
+      const data=await response.json();if(!response.ok)throw new Error(data.error||'Update failed.');
+      setAdminMessage(`Updated ${id}.`);await loadMembers();
+    }catch(e){setAdminError(e.message);}
+  };
+
+  if(checking)return <div className="q-auth-screen"><div className="q-auth-card"><span className="q-mark">Q</span><p>Checking access…</p></div></div>;
+  if(!user)return <div className="q-auth-screen"><form className="q-auth-card" onSubmit={login}>
+    <div className="q-auth-brand"><span className="q-mark">Q</span><span>QWERTY</span></div>
+    <span className="q-eyebrow">PRIVATE SCREENING ROOM</span><h1>Welcome back</h1><p>Sign in with the access ID and password you were given.</p>
+    <label htmlFor="q-login-id">Access ID</label><input id="q-login-id" autoComplete="username" value={id} onChange={e=>setId(e.target.value)} required maxLength={32}/>
+    <label htmlFor="q-login-password">Password</label><input id="q-login-password" type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/>
+    {error&&<div className="q-auth-error" role="alert">{error}</div>}
+    <button className="q-primary q-auth-submit" disabled={busy}>{busy?'Signing in…':'Log in'}</button>
+    <small>Access is issued by the QWERTY owner. Public registration is disabled.</small>
+  </form></div>;
+  return <><div className="q-session-bar"><span>Signed in as <b>{user.id}</b>{user.role==='admin'?' · Owner':''}</span><div>{user.role==='admin'&&<button onClick={()=>setShowAdmin(v=>!v)}>{showAdmin?'Close admin':'Manage access'}</button>}<button onClick={logout}>Log out</button></div></div>
+    {showAdmin&&user.role==='admin'&&<section className="q-admin-panel"><div className="q-admin-head"><div><span className="q-eyebrow">OWNER CONTROLS</span><h2>Friend access</h2><p>Create accounts and revoke access whenever you want.</p></div><button onClick={()=>loadMembers().catch(e=>setAdminError(e.message))}>Refresh</button></div>
+      <form className="q-admin-create" onSubmit={createMember}><input placeholder="Friend's access ID" value={newId} onChange={e=>setNewId(e.target.value)} minLength={3} maxLength={32} required/><input placeholder="Temporary password (12+ characters)" type="password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} minLength={12} maxLength={128} required/><button className="q-primary">Create account</button></form>
+      {adminError&&<p className="q-auth-error">{adminError}</p>}{adminMessage&&<p className="q-admin-success">{adminMessage}</p>}
+      <div className="q-admin-list">{members.map(member=><div className="q-admin-member" key={member.username}><span><b>{member.username}</b><small>{member.role} · {member.active?'Active':'Disabled'}</small></span>{member.role!=='admin'&&<><button onClick={()=>{const next=window.prompt(`New password for ${member.username} (minimum 12 characters):`);if(next!==null)updateMember(member.username,{password:next});}}>Reset password</button><button onClick={()=>updateMember(member.username,{active:!member.active})}>{member.active?'Revoke access':'Restore access'}</button></>}</div>)}</div>
+    </section>}
+    <QwertyApp/>
+  </>;
+}
+
+createRoot(document.getElementById('root')).render(<AuthGate/>);
+

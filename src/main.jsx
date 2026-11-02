@@ -455,7 +455,7 @@ function QwertyApp({user}){
         </div>
         {selected.poster&&<div className="q-detail-poster"><img src={selected.poster} alt={`${selected.name} poster`}/></div>}
       </section>
-      <section className="q-player-area" id="q-player">
+      <section className="q-player-area" id="q-player" style={{'--detail-backdrop':`url(${selected.backdrop||selected.poster||''})`}}>
         <div className="q-section-head"><div><span className="q-eyebrow">NOW PLAYING</span><h2>Watch on <em>PRISM</em></h2></div><span className="q-provider"><i/> NXsha EMBED</span></div>
 
         <div className="q-iframe-wrap"><iframe key={playerUrl} src={playerUrl} title={`Watch ${selected.name}`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin"/></div>

@@ -152,3 +152,63 @@
 .q-admin-footnote{display:flex;align-items:center;gap:8px;margin-top:15px;color:#777;font-size:9px}
 @media(max-width:900px){.q-admin-workspace{grid-template-columns:1fr}}
 @media(max-width:600px){.q-admin-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.q-admin-topline{flex-direction:column}.q-admin-top-actions{width:100%;justify-content:space-between}.q-admin-stats{gap:7px}.q-admin-stat{min-height:96px;padding:12px}.q-admin-stat strong{font-size:24px}.q-admin-stat>span{font-size:9px}.q-admin-stat small{font-size:8px}.q-admin-create-card,.q-admin-members-card{padding:14px}.q-admin-toolbar{grid-template-columns:1fr 115px}.q-admin-member{align-items:flex-start}.q-admin-member-main{flex-wrap:wrap}.q-admin-member-actions{width:100%;padding-left:44px}.q-admin-reset{padding-left:0;flex-wrap:wrap}.q-admin-reset label{flex-basis:100%}}
+
+
+/* QWERTY v2 — Electric Violet visual system */
+:root{
+  color-scheme:dark;
+  --red:#8b3dff;
+  --orange:#b78aff;
+  --muted:#aaa3b8;
+  --line:rgba(185,145,255,.16);
+  --nav:rgba(10,7,20,.94);
+  --panel:#171023;
+  --q-bg:#0b0714;
+  --q-surface:#171023;
+  --q-surface-raised:#211438;
+  --q-violet:#6136a8;
+  --q-accent:#a77bff;
+  --q-text:#f4edff;
+}
+html,body{background:#0b0714;color:#f4edff}
+body{
+  background-image:
+    linear-gradient(rgba(167,123,255,.055) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(167,123,255,.055) 1px,transparent 1px),
+    radial-gradient(ellipse at 50% -15%,rgba(97,54,168,.22),transparent 55%);
+  background-size:32px 32px,32px 32px,100% 100%;
+  background-attachment:fixed;
+}
+.q-app{background:radial-gradient(ellipse at 50% 0%,rgba(97,54,168,.13),transparent 45%),linear-gradient(180deg,rgba(11,7,20,.94),rgba(11,7,20,.98))}
+.q-nav{background:rgba(10,7,20,.9);border-bottom:1px solid rgba(167,123,255,.16);box-shadow:0 8px 35px rgba(0,0,0,.2)}
+.q-mark{color:#e8d9ff;background:linear-gradient(145deg,#6136a8,#211438);border-color:rgba(167,123,255,.55);box-shadow:0 0 24px rgba(139,61,255,.22)}
+.q-links button.active{border-bottom-color:#a77bff;color:#fff}
+.q-search,.q-shelf-actions button,.q-save,.q-browse-chips button{border-color:rgba(167,123,255,.22);background:rgba(33,20,56,.68)}
+.q-hero{background:#10091c}
+.q-hero:after{background:radial-gradient(ellipse at 80% 42%,rgba(139,61,255,.2),transparent 44%)}
+.q-eyebrow,.q-feature-label{color:#c9a9ff}
+.q-live-dot{background:#a77bff;box-shadow:0 0 12px #a77bff}
+.q-primary{background:linear-gradient(135deg,#6136a8,#8b3dff 58%,#a77bff);color:#fff;box-shadow:0 5px 22px rgba(139,61,255,.25)}
+.q-primary:hover{background:linear-gradient(135deg,#7545c2,#9b5aff 58%,#b995ff)}
+.q-secondary{border-color:rgba(167,123,255,.35);background:rgba(33,20,56,.68)}
+.q-icon-btn{border-color:rgba(167,123,255,.42)}
+.q-shelf-actions button:hover,.q-browse-chips button:hover{background:#6136a8;border-color:#a77bff;color:#fff}
+.q-card-poster{border-color:rgba(167,123,255,.16);background:#171023}
+.q-card-rating{color:#d9c3ff}
+.q-save:hover,.q-save.saved{border-color:#a77bff;color:#c9a9ff}
+.q-detail-hero{border-color:rgba(167,123,255,.18)}
+.q-iframe-wrap{border-color:rgba(167,123,255,.25);box-shadow:0 14px 55px rgba(54,25,94,.22)}
+.q-footer{border-top-color:rgba(167,123,255,.16)}
+.q-auth-screen{background:radial-gradient(ellipse at 50% 20%,rgba(97,54,168,.35),transparent 48%),linear-gradient(135deg,#090610,#10091c 55%,#08050f)}
+.q-auth-screen:before{background-image:linear-gradient(rgba(167,123,255,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(167,123,255,.12) 1px,transparent 1px);background-size:36px 36px}
+.q-auth-card,.q-admin-create-card,.q-admin-members-card{border-color:rgba(167,123,255,.28);background:rgba(18,12,31,.94);box-shadow:0 24px 90px rgba(0,0,0,.48),0 0 45px rgba(97,54,168,.1)}
+.q-auth-card input,.q-admin-create input,.q-admin-toolbar input,.q-admin-toolbar select{border-color:rgba(167,123,255,.25);background:#0d0818}
+.q-auth-card input:focus,.q-admin-create input:focus{border-color:#a77bff}
+.q-auth-submit,.q-admin-create-submit,.q-admin-refresh{border-color:#8b3dff}
+.q-session-bar{background:#100b1a;border-bottom-color:rgba(167,123,255,.18)}
+.q-admin-panel{background:linear-gradient(120deg,#171023,#100b1a);border-bottom-color:rgba(167,123,255,.2)}
+.q-admin-stat,.q-admin-member,.q-admin-create-card,.q-admin-members-card{border-color:rgba(167,123,255,.2);background:rgba(20,13,35,.88)}
+.q-admin-member button,.q-session-bar button{border-color:rgba(167,123,255,.25);background:#211438}
+.q-auth-error{border-color:#7135a8;background:#24102f;color:#e2caff}
+:focus-visible{outline-color:#c9a9ff}
+@media(max-width:760px){.q-links{background:#100b1a;border-bottom-color:rgba(167,123,255,.22)}.q-links button.active{border-left-color:#a77bff;background:#211438}}

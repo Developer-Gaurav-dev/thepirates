@@ -1,3 +1,5 @@
+import { activeProfile, send, sessionFor } from './lib/auth.js';
+
 const TMDB_BASE = 'https://api.themoviedb.org/3';
 const ALLOWED_PATHS = [
   /^search\/(movie|tv)$/,
@@ -11,6 +13,11 @@ export default async function handler(req, res) {
     res.setHeader('Allow', 'GET');
     return res.status(405).json({ error: 'Method not allowed.' });
   }
+
+  const session = await sessionFor(req, res);
+  if (!session) return send(res, 401, { error: 'Please log in.' });
+  const profile = await activeProfile(session.user.id);
+  if (!profile) return send(res, 403, { error: 'Account disabled.' });
 
   const token = process.env.TMDB_BEARER_TOKEN;
   if (!token) return res.status(503).json({ error: 'TMDb is not configured on the server.' });
@@ -40,7 +47,7 @@ export default async function handler(req, res) {
       console.error('TMDb request failed:', upstream.status, payload?.status_message);
       return res.status(upstream.status).json({ error: payload?.status_message || 'TMDb request failed.' });
     }
-    res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600');
+    res.setHeader('Cache-Control', 'private, max-age=300');
     return res.status(200).json(payload);
   } catch (error) {
     console.error('TMDb proxy error:', error);

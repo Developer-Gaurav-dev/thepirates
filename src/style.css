@@ -100,10 +100,10 @@
 .q-admin-live-dot{width:7px;height:7px;border-radius:50%;background:#5bd18a;box-shadow:0 0 10px #5bd18a}
 .q-admin-refresh{display:inline-flex;align-items:center;gap:7px;padding:9px 12px;border:1px solid #393236;border-radius:6px;background:#191517;color:#eee;font-size:10px;font-weight:700}
 .q-admin-refresh:hover{border-color:#a83a43}.q-admin-refresh:disabled{opacity:.55}
-.q-admin-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:17px}
+.q-admin-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:17px}
 .q-admin-stat{display:flex;flex-direction:column;gap:8px;min-height:112px;padding:17px 18px;border:1px solid #302629;border-radius:9px;background:linear-gradient(145deg,#1b1517,#110f10)}
 .q-admin-stat>span{color:#aaa;font-size:10px;font-weight:700}.q-admin-stat strong{font:800 29px/1 'Manrope',sans-serif;color:#fff}.q-admin-stat small{color:#777;font-size:9px}
-.q-admin-stat .q-stat-active{color:#7ce0a1}.q-admin-stat .q-stat-disabled{color:#ff8a8a}
+.q-admin-stat .q-stat-active,.q-admin-stat .q-stat-online{color:#7ce0a1}.q-admin-stat .q-stat-disabled{color:#ff8a8a}
 .q-admin-workspace{display:grid;grid-template-columns:minmax(250px,.78fr) minmax(0,1.65fr);gap:14px;align-items:start}
 .q-admin-create-card,.q-admin-members-card{min-width:0;padding:19px;border:1px solid #302629;border-radius:9px;background:rgba(19,16,17,.94)}
 .q-admin-section-title{display:flex;align-items:center;gap:11px;margin-bottom:19px}
@@ -133,6 +133,9 @@
 .q-admin-status{display:inline-flex;align-items:center;gap:6px;padding:5px 8px;border:1px solid #294936;border-radius:30px;color:#8ee0a9;font-size:9px;font-weight:700;white-space:nowrap}
 .q-admin-status i{width:6px;height:6px;border-radius:50%;background:#5bd18a}
 .q-admin-status.is-disabled{border-color:#593034;color:#ff9999}.q-admin-status.is-disabled i{background:#f06b75}
+.q-admin-presence{display:inline-flex;align-items:center;gap:6px;padding:5px 8px;border:1px solid #38343a;border-radius:30px;color:#999;font-size:9px;font-weight:700;white-space:nowrap}
+.q-admin-presence i{width:6px;height:6px;border-radius:50%;background:#777}
+.q-admin-presence.is-online{border-color:#294936;color:#8ee0a9}.q-admin-presence.is-online i{background:#5bd18a;box-shadow:0 0 8px #5bd18a88}
 .q-admin-member-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .q-admin-member-actions button,.q-admin-reset button{min-height:30px;padding:0 9px;border:1px solid #494044;border-radius:4px;background:#211b1e;color:#ddd;font-size:9px;font-weight:700}
 .q-admin-member-actions button:hover,.q-admin-reset button:hover{border-color:#a64a53;color:#fff}

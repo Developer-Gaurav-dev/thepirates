@@ -1,7 +1,7 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {
-  Search, Play, Plus, Check, ChevronRight, ChevronLeft, Film, Tv,
+  Search, Play, Plus, Check, ChevronRight, ChevronLeft, Film, Tv, Eye, EyeOff,
   Clapperboard, Menu, X, ArrowLeft, Bookmark, Star, Flame, Info,
   LoaderCircle, Home, Compass
 } from 'lucide-react';
@@ -362,6 +362,7 @@ function AuthGate(){
   const [checking,setChecking]=useState(true);
   const [id,setId]=useState('');
   const [password,setPassword]=useState('');
+  const [showPassword,setShowPassword]=useState(false);
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   const [members,setMembers]=useState([]);
@@ -431,7 +432,7 @@ function AuthGate(){
     <div className="q-auth-brand"><span className="q-mark">Q</span><span>QWERTY</span></div>
     <span className="q-eyebrow">PRIVATE SCREENING ROOM</span><h1>Welcome back</h1><p>Sign in with the access ID and password you were given.</p>
     <label htmlFor="q-login-id">Access ID</label><input id="q-login-id" autoComplete="username" value={id} onChange={e=>setId(e.target.value)} required maxLength={32}/>
-    <label htmlFor="q-login-password">Password</label><input id="q-login-password" type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/>
+    <label htmlFor="q-login-password">Password</label><div className="q-password-wrap"><input id="q-login-password" type={showPassword?'text':'password'} autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/><button className="q-password-toggle" type="button" onClick={()=>setShowPassword(v=>!v)} aria-label={showPassword?'Hide password':'Show password'} aria-pressed={showPassword}>{showPassword?<EyeOff size={18}/>:<Eye size={18}/>}</button></div>
     {error&&<div className="q-auth-error" role="alert">{error}</div>}
     <button className="q-primary q-auth-submit" disabled={busy}>{busy?'Signing in…':'Log in'}</button>
     <small>Access is issued by the QWERTY owner. Public registration is disabled.</small>

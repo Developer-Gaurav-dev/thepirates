@@ -275,7 +275,7 @@ function QwertyApp({user}){
   },[route.kind,route.query]);
 
   useEffect(()=>{
-    if(route.kind!=='detail' || !/^\\d+$/.test(String(route.id||'')) ||
+    if(route.kind!=='detail' || !/^\d+$/.test(String(route.id||'')) ||
        allTitles.some(t=>titleMatchesRoute(t,route))) {
       setTmdbDetail(null);
       return;

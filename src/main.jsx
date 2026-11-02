@@ -358,74 +358,52 @@ function PosterCard({item,onOpen,saved,onSave}){
 
 
 function AuthGate(){
-  const [user,setUser]=useState(null);
-  const [checking,setChecking]=useState(true);
-  const [id,setId]=useState('');
-  const [password,setPassword]=useState('');
-  const [showPassword,setShowPassword]=useState(false);
-  const [error,setError]=useState('');
-  const [busy,setBusy]=useState(false);
-  const [members,setMembers]=useState([]);
-  const [newId,setNewId]=useState('');
-  const [newPassword,setNewPassword]=useState('');
-  const [adminError,setAdminError]=useState('');
-  const [adminMessage,setAdminMessage]=useState('');
-  const [showAdmin,setShowAdmin]=useState(false);
+  const [user,setUser]=useState(null),[checking,setChecking]=useState(true);
+  const [id,setId]=useState(''),[password,setPassword]=useState(''),[showPassword,setShowPassword]=useState(false);
+  const [error,setError]=useState(''),[busy,setBusy]=useState(false);
+  const [members,setMembers]=useState([]),[newId,setNewId]=useState(''),[newPassword,setNewPassword]=useState('');
+  const [showNewPassword,setShowNewPassword]=useState(false),[adminError,setAdminError]=useState(''),[adminMessage,setAdminMessage]=useState('');
+  const [showAdmin,setShowAdmin]=useState(false),[membersLoading,setMembersLoading]=useState(false);
+  const [memberSearch,setMemberSearch]=useState(''),[memberFilter,setMemberFilter]=useState('all');
+  const [resetTarget,setResetTarget]=useState(''),[resetPassword,setResetPassword]=useState(''),[busyAction,setBusyAction]=useState('');
 
   const refreshUser=useCallback(async()=>{
-    try{
-      const response=await fetch('/api/auth/me',{credentials:'same-origin'});
-      const data=await response.json();
-      setUser(response.ok?data.user:null);
-    }catch{setUser(null);}
-    finally{setChecking(false);}
+    try{const response=await fetch('/api/auth/me',{credentials:'same-origin'});const data=await response.json();setUser(response.ok?data.user:null);}
+    catch{setUser(null);}finally{setChecking(false);}
   },[]);
-  useEffect(()=>{
-    refreshUser();
-    const timer=setInterval(refreshUser,30000);
-    return ()=>clearInterval(timer);
-  },[refreshUser]);
-
+  useEffect(()=>{refreshUser();const timer=setInterval(refreshUser,30000);return ()=>clearInterval(timer);},[refreshUser]);
   const login=async(event)=>{
     event.preventDefault();setBusy(true);setError('');
-    try{
-      const response=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({id,password})});
-      const data=await response.json();
-      if(!response.ok)throw new Error(data.error||'Login failed.');
-      setUser(data.user);setPassword('');
-    }catch(err){setError(err.message||'Unable to log in.');}
-    finally{setBusy(false);}
+    try{const response=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({id,password})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Login failed.');setUser(data.user);setPassword('');}
+    catch(err){setError(err.message||'Unable to log in.');}finally{setBusy(false);}
   };
-  const logout=async()=>{
-    await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'}).catch(()=>{});
-    setUser(null);setShowAdmin(false);
-  };
+  const logout=async()=>{await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'}).catch(()=>{});setUser(null);setShowAdmin(false);};
   const loadMembers=async()=>{
-    setAdminError('');
-    const response=await fetch('/api/admin/members',{credentials:'same-origin'});
-    const data=await response.json();
-    if(!response.ok)throw new Error(data.error||'Could not load accounts.');
-    setMembers(data.members||[]);
+    setAdminError('');setMembersLoading(true);
+    try{const response=await fetch('/api/admin/members',{credentials:'same-origin'});const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not load accounts.');setMembers(data.members||[]);}
+    finally{setMembersLoading(false);}
   };
-  useEffect(()=>{
-    if(user?.role==='admin'&&showAdmin)loadMembers().catch(e=>setAdminError(e.message));
-  },[user,showAdmin]);
+  useEffect(()=>{if(user?.role==='admin'&&showAdmin)loadMembers().catch(e=>setAdminError(e.message));},[user,showAdmin]);
   const createMember=async(event)=>{
-    event.preventDefault();setAdminError('');setAdminMessage('');
-    try{
-      const response=await fetch('/api/admin/members',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({id:newId,password:newPassword})});
-      const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not create account.');
-      setNewId('');setNewPassword('');setAdminMessage(`Account ${data.member.username} created.`);await loadMembers();
-    }catch(e){setAdminError(e.message);}
+    event.preventDefault();setAdminError('');setAdminMessage('');setBusyAction('create');
+    try{const response=await fetch('/api/admin/members',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({id:newId.trim().toLowerCase(),password:newPassword})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not create account.');setNewId('');setNewPassword('');setShowNewPassword(false);setAdminMessage('Account '+data.member.username+' created successfully.');await loadMembers();}
+    catch(e){setAdminError(e.message);}finally{setBusyAction('');}
   };
   const updateMember=async(id,payload)=>{
-    setAdminError('');setAdminMessage('');
-    try{
-      const response=await fetch('/api/admin/members',{method:'PATCH',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({id,...payload})});
-      const data=await response.json();if(!response.ok)throw new Error(data.error||'Update failed.');
-      setAdminMessage(`Updated ${id}.`);await loadMembers();
-    }catch(e){setAdminError(e.message);}
+    setAdminError('');setAdminMessage('');setBusyAction(id);
+    try{const response=await fetch('/api/admin/members',{method:'PATCH',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({id,...payload})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Update failed.');setAdminMessage(payload.password?'Password updated for '+id+'.':'Access updated for '+id+'.');setResetTarget('');setResetPassword('');await loadMembers();}
+    catch(e){setAdminError(e.message);}finally{setBusyAction('');}
   };
+  const copyAccessId=async(value)=>{
+    try{await navigator.clipboard.writeText(value);setAdminMessage('Access ID '+value+' copied.');setAdminError('');}
+    catch{setAdminError('Clipboard access is unavailable. Select and copy the Access ID manually.');}
+  };
+  const visibleMembers=members.filter(member=>{
+    const matchesSearch=member.username.toLowerCase().includes(memberSearch.trim().toLowerCase());
+    const matchesFilter=memberFilter==='all'||(memberFilter==='active'?member.active:!member.active);
+    return matchesSearch&&matchesFilter;
+  });
+  const activeCount=members.filter(member=>member.active).length,disabledCount=members.length-activeCount;
 
   if(checking)return <div className="q-auth-screen"><div className="q-auth-card"><span className="q-mark">Q</span><p>Checking access…</p></div></div>;
   if(!user)return <div className="q-auth-screen"><form className="q-auth-card" onSubmit={login}>
@@ -438,14 +416,32 @@ function AuthGate(){
     <small>Access is issued by the QWERTY owner. Public registration is disabled.</small>
   </form></div>;
   return <><div className="q-session-bar"><span>Signed in as <b>{user.id}</b>{user.role==='admin'?' · Owner':''}</span><div>{user.role==='admin'&&<button onClick={()=>setShowAdmin(v=>!v)}>{showAdmin?'Close admin':'Manage access'}</button>}<button onClick={logout}>Log out</button></div></div>
-    {showAdmin&&user.role==='admin'&&<section className="q-admin-panel"><div className="q-admin-head"><div><span className="q-eyebrow">OWNER CONTROLS</span><h2>Friend access</h2><p>Create accounts and revoke access whenever you want.</p></div><button onClick={()=>loadMembers().catch(e=>setAdminError(e.message))}>Refresh</button></div>
-      <form className="q-admin-create" onSubmit={createMember}><input placeholder="Friend's access ID" value={newId} onChange={e=>setNewId(e.target.value)} minLength={3} maxLength={32} required/><input placeholder="Temporary password (12+ characters)" type="password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} minLength={12} maxLength={128} required/><button className="q-primary">Create account</button></form>
-      {adminError&&<p className="q-auth-error">{adminError}</p>}{adminMessage&&<p className="q-admin-success">{adminMessage}</p>}
-      <div className="q-admin-list">{members.map(member=><div className="q-admin-member" key={member.username}><span><b>{member.username}</b><small>{member.role} · {member.active?'Active':'Disabled'}</small></span>{member.role!=='admin'&&<><button onClick={()=>{const next=window.prompt(`New password for ${member.username} (minimum 12 characters):`);if(next!==null)updateMember(member.username,{password:next});}}>Reset password</button><button onClick={()=>updateMember(member.username,{active:!member.active})}>{member.active?'Revoke access':'Restore access'}</button></>}</div>)}</div>
+    {showAdmin&&user.role==='admin'&&<section className="q-admin-panel">
+      <div className="q-admin-topline"><div><span className="q-eyebrow">QWERTY CONTROL CENTER</span><h2>Access management</h2><p>Manage invitations, credentials and account access from one place.</p></div><div className="q-admin-top-actions"><span className="q-admin-owner"><span className="q-admin-live-dot"/> OWNER MODE</span><button className="q-admin-refresh" onClick={()=>loadMembers().catch(e=>setAdminError(e.message))} disabled={membersLoading}>{membersLoading?<LoaderCircle className="spin" size={14}/>:<span>↻</span>} Refresh</button></div></div>
+      <div className="q-admin-stats"><article className="q-admin-stat"><span>Total members</span><strong>{members.length}</strong><small>Registered QWERTY accounts</small></article><article className="q-admin-stat"><span>Active accounts</span><strong className="q-stat-active">{activeCount}</strong><small>Can currently sign in</small></article><article className="q-admin-stat"><span>Disabled accounts</span><strong className="q-stat-disabled">{disabledCount}</strong><small>Access currently blocked</small></article></div>
+      <div className="q-admin-workspace">
+        <section className="q-admin-create-card"><div className="q-admin-section-title"><span className="q-admin-section-icon">＋</span><div><h3>Create an invitation</h3><p>Issue a new private Access ID.</p></div></div>
+          <form className="q-admin-create" onSubmit={createMember}>
+            <label>ACCESS ID<input placeholder="e.g. friend_01" value={newId} onChange={e=>setNewId(e.target.value.toLowerCase())} minLength={3} maxLength={32} pattern="[a-zA-Z0-9._-]{3,32}" autoComplete="off" required/><small>3–32 letters, numbers, dots, underscores or hyphens.</small></label>
+            <label>TEMPORARY PASSWORD<div className="q-admin-password-wrap"><input placeholder="At least 12 characters" type={showNewPassword?'text':'password'} value={newPassword} onChange={e=>setNewPassword(e.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required/><button type="button" onClick={()=>setShowNewPassword(v=>!v)} aria-label={showNewPassword?'Hide password':'Show password'}>{showNewPassword?<EyeOff size={16}/>:<Eye size={16}/>}</button></div><small>Share this password privately with the invited person.</small></label>
+            <button className="q-admin-create-submit" disabled={busyAction==='create'}>{busyAction==='create'?<><LoaderCircle className="spin" size={15}/> Creating…</>:<>Create account <Plus size={15}/></>}</button>
+          </form>
+        </section>
+        <section className="q-admin-members-card"><div className="q-admin-members-head"><div><h3>Members</h3><p>{members.length} account{members.length===1?'':'s'} in your private room</p></div><span className="q-admin-count">{visibleMembers.length} shown</span></div>
+          <div className="q-admin-toolbar"><input aria-label="Search members" placeholder="Search by Access ID…" value={memberSearch} onChange={e=>setMemberSearch(e.target.value)}/><select aria-label="Filter members" value={memberFilter} onChange={e=>setMemberFilter(e.target.value)}><option value="all">All accounts</option><option value="active">Active only</option><option value="disabled">Disabled only</option></select></div>
+          {adminError&&<p className="q-auth-error" role="alert">{adminError}</p>}{adminMessage&&<p className="q-admin-success" role="status">{adminMessage}</p>}
+          {membersLoading?<div className="q-admin-empty"><LoaderCircle className="spin" size={22}/>Loading member list…</div>:visibleMembers.length===0?<div className="q-admin-empty"><span>⌕</span><b>No matching accounts</b><small>Try another search or filter.</small></div>:
+          <div className="q-admin-list">{visibleMembers.map(member=><article className="q-admin-member" key={member.username}>
+            <div className="q-admin-member-main"><span className="q-admin-avatar">{member.username.slice(0,1).toUpperCase()}</span><span className="q-admin-member-identity"><b>{member.username}</b><small>{member.role==='admin'?'Administrator':'Viewer'}{member.created_at?' · Added '+new Date(member.created_at).toLocaleDateString():''}</small></span><span className={member.active?'q-admin-status is-active':'q-admin-status is-disabled'}><i/>{member.active?'Active':'Disabled'}</span></div>
+            <div className="q-admin-member-actions"><button className="q-admin-copy" onClick={()=>copyAccessId(member.username)} title="Copy Access ID">Copy ID</button>{member.role!=='admin'&&<><button onClick={()=>setResetTarget(resetTarget===member.username?'':member.username)}>Reset password</button><button className={member.active?'q-admin-danger':'q-admin-enable'} onClick={()=>updateMember(member.username,{active:!member.active})} disabled={busyAction===member.username}>{busyAction===member.username?'Saving…':member.active?'Disable access':'Enable access'}</button></>}</div>
+            {resetTarget===member.username&&member.role!=='admin'&&<form className="q-admin-reset" onSubmit={e=>{e.preventDefault();updateMember(member.username,{password:resetPassword});}}><label>NEW PASSWORD<input type="password" value={resetPassword} onChange={e=>setResetPassword(e.target.value)} minLength={12} maxLength={128} placeholder="At least 12 characters" autoComplete="new-password" required/></label><button disabled={busyAction===member.username||resetPassword.length<12}>{busyAction===member.username?'Saving…':'Save password'}</button><button type="button" className="q-admin-cancel" onClick={()=>{setResetTarget('');setResetPassword('');}}>Cancel</button></form>}
+          </article>)}</div>}
+        </section>
+      </div>
+      <div className="q-admin-footnote"><span>🔒</span> Passwords are managed securely by Supabase Auth. QWERTY never displays existing passwords.</div>
     </section>}
     <QwertyApp/>
   </>;
 }
-
 createRoot(document.getElementById('root')).render(<AuthGate/>);
 

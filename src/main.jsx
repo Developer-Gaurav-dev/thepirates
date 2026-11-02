@@ -381,7 +381,7 @@ function QwertyApp({user}){
   const submitSearch=(e)=>{e?.preventDefault();navigate(`/search?q=${encodeURIComponent(query.trim())}`);};
   const updateEpisode=(which,value)=>{
     const nextSeason=which==='season'?Math.max(1,Math.min(99,Number(value)||1)):season;
-    const nextEpisode=which==='episode'?Math.max(1,Math.min(999,Number(value)||1)):episode;
+    const nextEpisode=which==='season'?1:which==='episode'?Math.max(1,Math.min(999,Number(value)||1)):episode;
     setSeason(nextSeason);setEpisode(nextEpisode);
     if(selected){
       const key=titleIdentity(selected);

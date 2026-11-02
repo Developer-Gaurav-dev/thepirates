@@ -66,6 +66,7 @@ const INITIAL_CATALOG_PROGRESS = readJsonStorage('qwerty-catalog-progress-v1', {
 const INITIAL_MOVIES = readArrayStorage('qwerty-catalog-movies-v2').filter(item => item && typeof item === 'object' && item.mediaType === 'movie' && typeof item.name === 'string' && titleIdentity(item));
 const INITIAL_SHOWS = readArrayStorage('qwerty-catalog-series-v2').filter(item => item && typeof item === 'object' && item.mediaType === 'tv' && typeof item.name === 'string' && titleIdentity(item));
 const STORED_WATCHLIST_V4 = readJsonStorage('qwerty-watchlist-v4', null);
+const INITIAL_RECENT = readArrayStorage('prism-recent-v1').filter(entry => entry && entry.title && typeof entry.title === 'object');
 const INITIAL_WATCHLIST = Array.isArray(STORED_WATCHLIST_V4)
   ? { keys: STORED_WATCHLIST_V4.filter(value => typeof value === 'string'), snapshots: readArrayStorage('qwerty-watchlist-snapshots-v1').filter(entry => entry && typeof entry.key === 'string' && entry.title && typeof entry.title === 'object') }
   : migrateWatchlist(readArrayStorage('qwerty-watchlist-v3'), [...SEED, ...INITIAL_MOVIES, ...INITIAL_SHOWS]);
@@ -97,6 +98,7 @@ function QwertyApp({user}){
   const [query,setQuery] = useState('');
   const [saved,setSaved] = useState(INITIAL_WATCHLIST.keys);
   const [savedSnapshots,setSavedSnapshots] = useState(INITIAL_WATCHLIST.snapshots);
+  const [recentTitles,setRecentTitles] = useState(INITIAL_RECENT);
   const [menuOpen,setMenuOpen] = useState(false);
   const [season,setSeason] = useState(route.season||1);
   const [episode,setEpisode] = useState(route.episode||1);
@@ -123,6 +125,7 @@ function QwertyApp({user}){
   useEffect(()=>{writeJsonStorage('qwerty-catalog-series-v2',shows);},[shows]);
   useEffect(()=>{writeJsonStorage('qwerty-watchlist-v4',saved);},[saved]);
   useEffect(()=>{writeJsonStorage('qwerty-watchlist-snapshots-v1',savedSnapshots);},[savedSnapshots]);
+  useEffect(()=>{writeJsonStorage('prism-recent-v1',recentTitles.slice(0,30));},[recentTitles]);
 
   useEffect(()=>{
     const onPop=()=>{setRoute(parseRoute(window.location.pathname, window.location.search));setMenuOpen(false);};
@@ -235,7 +238,7 @@ function QwertyApp({user}){
     if(found) return found;
     const parsedId=parseMediaId(r.id);
     return {id:r.id,tmdbId:parsedId?.kind==='tmdb'?parsedId.value:null,imdbId:parsedId?.kind==='imdb'?parsedId.value:null,name:`${r.mediaType==='tv'?'Series':'Movie'} ${r.id}`,year:'—',type:r.mediaType==='tv'?'TV Show':'Movie',mediaType:r.mediaType,genres:['Explore'],genre:'Explore',rating:'—',runtime:'',poster:'',backdrop:'',overview:'This title was opened by its catalogue ID. Details may appear when metadata is available.',tagline:'NOW SHOWING'};
-  },[allTitles]);
+  },[allTitles,recentTitles]);
 
   const requestedTitle=resolveTitle(route);
   const selected=requestedTitle&&allTitles.some(t=>titleIdentity(t)===titleIdentity(requestedTitle))?requestedTitle:null;
@@ -269,21 +272,27 @@ function QwertyApp({user}){
   const openTitle=(t)=>{
     const id=t.tmdbId||t.imdbId||t.id;
     const type=t.mediaType==='tv'?'tv':'movie';
-    const path=routeToPath(type,id,1,1);
+    const resumeSeason=t._resumeSeason||1,resumeEpisode=t._resumeEpisode||1;
+    const path=routeToPath(type,id,resumeSeason,resumeEpisode);
     if(!path) return;
-    setSeason(1);setEpisode(1);navigate(path);
+    setSeason(resumeSeason);setEpisode(resumeEpisode);
+    const key=titleIdentity(t);
+    if(key)setRecentTitles(previous=>[{key,title:makeTitleSnapshot(t),watchedAt:Date.now(),season:resumeSeason,episode:resumeEpisode},...previous.filter(entry=>entry.key!==key)].slice(0,30));
+    navigate(path);
   };
   const playerId=selected?(selected.tmdbId||selected.imdbId||route.id):'';
   const playerUrl=selected? (selected.mediaType==='tv'
-    ?`https://nxsha.space/embed/tv/${encodeURIComponent(playerId)}/${season}/${episode}?disable_dl_button=true&disable_app_ad=true&color=%23e50914`
-    :`https://nxsha.space/embed/movie/${encodeURIComponent(playerId)}?disable_dl_button=true&disable_app_ad=true&color=%23e50914`):'';
+    ?`https://nxsha.space/embed/tv/${encodeURIComponent(playerId)}/${season}/${episode}?disable_dl_button=true&disable_app_ad=true&color=%23a77bff`
+    :`https://nxsha.space/embed/movie/${encodeURIComponent(playerId)}?disable_dl_button=true&disable_app_ad=true&color=%23a77bff`):'';
 
   const submitSearch=(e)=>{e?.preventDefault();navigate(`/search?q=${encodeURIComponent(query.trim())}`);};
   const updateEpisode=(which,value)=>{
     const nextSeason=which==='season'?Math.max(1,Math.min(99,Number(value)||1)):season;
     const nextEpisode=which==='episode'?Math.max(1,Math.min(999,Number(value)||1)):episode;
     setSeason(nextSeason);setEpisode(nextEpisode);
-    if(selected){const id=selected.tmdbId||selected.imdbId||route.id;const path=routeToPath('tv',id,nextSeason,nextEpisode);if(path){window.history.replaceState({},'',path);setRoute(parseRoute(window.location.pathname,window.location.search));}}
+    if(selected){
+      const key=titleIdentity(selected);
+      if(key)setRecentTitles(previous=>[{key,title:makeTitleSnapshot(selected),watchedAt:Date.now(),season:nextSeason,episode:nextEpisode},...previous.filter(entry=>entry.key!==key)].slice(0,30));const id=selected.tmdbId||selected.imdbId||route.id;const path=routeToPath('tv',id,nextSeason,nextEpisode);if(path){window.history.replaceState({},'',path);setRoute(parseRoute(window.location.pathname,window.location.search));}}
   };
   const rows=useMemo(()=>{
     const movieList=allTitles.filter(t=>t.mediaType==='movie');
@@ -293,7 +302,9 @@ function QwertyApp({user}){
     const byGenre=(name)=>allTitles.filter(t=>(t.genres||[]).some(g=>g.toLowerCase()===name.toLowerCase()));
     const india = allTitles.filter(t=>['hi','ta','te','ml','bn','mr','kn'].includes(t.language) || /india/.test(t.country));
     const korean = allTitles.filter(t=>t.language==='ko' || /korea/.test(t.country));
+    const continueItems=recentTitles.map(entry=>({...entry.title,_resumeSeason:entry.season||1,_resumeEpisode:entry.episode||1}));
     return [
+      ...(continueItems.length?[{title:'Continue Watching',items:continueItems.slice(0,12)}]:[]),
       {title:'🔥 Trending Movies',items:movieList.slice(0,24)},
       {title:'Popular TV Shows',items:showList.slice(0,24)},
       {title:'Anime Universe',items:animeList.slice(0,24)},
@@ -337,7 +348,7 @@ function QwertyApp({user}){
       </section>
       <section className="q-player-area" id="q-player">
         <div className="q-section-head"><div><span className="q-eyebrow">NOW PLAYING</span><h2>Watch on <em>PRISM</em></h2></div><span className="q-provider"><i/> NXsha EMBED</span></div>
-        {selected.mediaType==='tv'&&<div className="q-episodes"><span>Choose episode</span><label>Season <input type="number" min="1" max="99" value={season} onChange={e=>updateEpisode('season',e.target.value)}/></label><label>Episode <input type="number" min="1" max="999" value={episode} onChange={e=>updateEpisode('episode',e.target.value)}/></label></div>}
+        {selected.mediaType==='tv'&&<div className="q-episodes"><span>Choose episode</span><label>Season <input type="number" min="1" max="99" value={season} onChange={e=>updateEpisode('season',e.target.value)}/></label><label>Episode <input type="number" min="1" max="999" value={episode} onChange={e=>updateEpisode('episode',e.target.value)}/></label><button type="button" className="q-episode-step" onClick={()=>updateEpisode('episode',episode-1)} disabled={season===1&&episode===1}>Previous</button><button type="button" className="q-episode-step" onClick={()=>updateEpisode('episode',episode+1)}>Next episode <ChevronRight size={14}/></button></div>}
         <div className="q-iframe-wrap"><iframe key={playerUrl} src={playerUrl} title={`Watch ${selected.name}`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin"/></div>
         <p className="q-fineprint"><Info size={13}/> Playback availability depends on Nxsha and its third-party providers. Only embed content you are authorized to access or make available.</p>
       </section>

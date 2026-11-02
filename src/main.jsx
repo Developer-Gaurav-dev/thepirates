@@ -316,6 +316,23 @@ function QwertyApp({user}){
     return {id:r.id,tmdbId:parsedId?.kind==='tmdb'?parsedId.value:null,imdbId:parsedId?.kind==='imdb'?parsedId.value:null,name:`${r.mediaType==='tv'?'Series':'Movie'} ${r.id}`,year:'—',type:r.mediaType==='tv'?'TV Show':'Movie',mediaType:r.mediaType,genres:['Explore'],genre:'Explore',rating:'—',runtime:'',poster:'',backdrop:'',overview:'This title was opened by its catalogue ID. Details may appear when metadata is available.',tagline:'NOW SHOWING'};
   },[allTitles,recentTitles]);
 
+  useEffect(()=>{
+    const numericId=/^\\d+$/.test(String(route.id||''));
+    const alreadyKnown=route.kind==='detail' && allTitles.some(t=>titleMatchesRoute(t,route));
+    if(route.kind!=='detail' || !numericId || alreadyKnown){
+      setTmdbDetail(null);setTmdbDetailState('idle');return;
+    }
+    const controller=new AbortController();
+    const mediaType=route.mediaType==='tv'?'tv':'movie';
+    setTmdbDetail(null);setTmdbDetailState('loading');
+    const params=new URLSearchParams({path:mediaType+'/'+route.id});
+    fetch('/api/tmdb?'+params.toString(),{credentials:'same-origin',signal:controller.signal})
+      .then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||'TMDb title lookup failed ('+response.status+').');return data;})
+      .then(data=>{if(controller.signal.aborted)return;const title=normaliseTmdb(data,mediaType);setTmdbDetail(title);setTmdbDetailState(title?'ready':'error');})
+      .catch(error=>{if(!controller.signal.aborted){console.error('PRISM TMDb detail lookup failed:',error);setTmdbDetail(null);setTmdbDetailState('error');}});
+    return ()=>controller.abort();
+  },[route.kind,route.id,route.mediaType,allTitles]);
+
   const requestedTitle=resolveTitle(route);
   const remoteDetailAllowed = Boolean(tmdbDetail && (permissions.unrestricted || ((permissions.rules||[]).some(r=>r.effect==='allow' && (r.rule_type==='media_type' && r.rule_value===tmdbDetail.mediaType || r.rule_type==='title' && r.rule_value===`${tmdbDetail.mediaType}:${tmdbDetail.tmdbId}` || r.rule_type==='genre' && (tmdbDetail.genres||[]).some(g=>g.toLowerCase()===String(r.rule_value).toLowerCase()))) && !(permissions.rules||[]).some(r=>r.effect==='deny' && (r.rule_type==='media_type' && r.rule_value===tmdbDetail.mediaType || r.rule_type==='title' && r.rule_value===`${tmdbDetail.mediaType}:${tmdbDetail.tmdbId}` || r.rule_type==='genre' && (tmdbDetail.genres||[]).some(g=>g.toLowerCase()===String(r.rule_value).toLowerCase()))))));
   const selected=requestedTitle&&allTitles.some(t=>titleIdentity(t)===titleIdentity(requestedTitle))?requestedTitle:(remoteDetailAllowed?tmdbDetail:null);

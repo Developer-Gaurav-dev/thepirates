@@ -317,7 +317,7 @@ function QwertyApp({user}){
   },[allTitles,recentTitles]);
 
   useEffect(()=>{
-    const numericId=/^\\d+$/.test(String(route.id||''));
+    const numericId=/^\d+$/.test(String(route.id||''));
     const alreadyKnown=route.kind==='detail' && allTitles.some(t=>titleMatchesRoute(t,route));
     if(route.kind!=='detail' || !numericId || alreadyKnown){
       setTmdbDetail(null);setTmdbDetailState('idle');return;

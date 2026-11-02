@@ -70,7 +70,19 @@ const INITIAL_WATCHLIST = Array.isArray(STORED_WATCHLIST_V4)
   ? { keys: STORED_WATCHLIST_V4.filter(value => typeof value === 'string'), snapshots: readArrayStorage('qwerty-watchlist-snapshots-v1').filter(entry => entry && typeof entry.key === 'string' && entry.title && typeof entry.title === 'object') }
   : migrateWatchlist(readArrayStorage('qwerty-watchlist-v3'), [...SEED, ...INITIAL_MOVIES, ...INITIAL_SHOWS]);
 
-function QwertyApp(){
+function QwertyApp({user}){
+  const [permissions,setPermissions]=useState(user.role==='admin'?{unrestricted:true,rules:[]}:{unrestricted:false,rules:[]});
+  const [permissionsReady,setPermissionsReady]=useState(user.role==='admin');
+  useEffect(()=>{
+    if(user.role==='admin'){setPermissions({unrestricted:true,rules:[]});setPermissionsReady(true);return;}
+    let cancelled=false;
+    fetch('/api/auth/permissions',{credentials:'same-origin'}).then(r=>r.json().then(data=>({ok:r.ok,data}))).then(({ok,data})=>{
+      if(cancelled)return;
+      if(!ok)throw new Error(data.error||'Could not load content permissions.');
+      setPermissions(data);setPermissionsReady(true);
+    }).catch(()=>{if(!cancelled){setPermissions({unrestricted:false,rules:[]});setPermissionsReady(true);}});
+    return ()=>{cancelled=true;};
+  },[user]);
   const [route,setRoute] = useState(()=>parseRoute(window.location.pathname, window.location.search));
   const [movies,setMovies] = useState(INITIAL_MOVIES);
   const [shows,setShows] = useState(INITIAL_SHOWS);
@@ -93,8 +105,19 @@ function QwertyApp(){
   const allTitles = useMemo(()=>{
     const map = new Map();
     [...SEED,...movies,...shows].forEach(t=>map.set(titleIdentity(t) || `${t.mediaType||'movie'}-${t.tmdbId||t.imdbId||t.id}`,t));
-    return [...map.values()];
-  },[movies,shows]);
+    const catalogue=[...map.values()];
+    if(!permissionsReady||permissions.unrestricted)return catalogue;
+    const rules=permissions.rules||[];
+    const allows=rules.filter(r=>r.effect==='allow');
+    const denies=rules.filter(r=>r.effect==='deny');
+    const matches=(rule,t)=>{
+      if(rule.rule_type==='title')return rule.rule_value===`${t.mediaType==='tv'?'tv':'movie'}:${t.tmdbId||t.imdbId||t.id}`;
+      if(rule.rule_type==='media_type')return rule.rule_value===t.mediaType;
+      if(rule.rule_type==='genre')return (t.genres||[]).some(g=>g.toLowerCase()===rule.rule_value.toLowerCase());
+      return false;
+    };
+    return catalogue.filter(t=>allows.some(r=>matches(r,t))&&!denies.some(r=>matches(r,t)));
+  },[movies,shows,permissions,permissionsReady]);
 
   useEffect(()=>{writeJsonStorage('qwerty-catalog-movies-v2',movies);},[movies]);
   useEffect(()=>{writeJsonStorage('qwerty-catalog-series-v2',shows);},[shows]);
@@ -214,7 +237,8 @@ function QwertyApp(){
     return {id:r.id,tmdbId:parsedId?.kind==='tmdb'?parsedId.value:null,imdbId:parsedId?.kind==='imdb'?parsedId.value:null,name:`${r.mediaType==='tv'?'Series':'Movie'} ${r.id}`,year:'—',type:r.mediaType==='tv'?'TV Show':'Movie',mediaType:r.mediaType,genres:['Explore'],genre:'Explore',rating:'—',runtime:'',poster:'',backdrop:'',overview:'This title was opened by its catalogue ID. Details may appear when metadata is available.',tagline:'NOW SHOWING'};
   },[allTitles]);
 
-  const selected=resolveTitle(route);
+  const requestedTitle=resolveTitle(route);
+  const selected=requestedTitle&&allTitles.some(t=>titleIdentity(t)===titleIdentity(requestedTitle))?requestedTitle:null;
   const featured=allTitles[heroIndex%Math.max(1,allTitles.length)]||SEED[1];
   const listForRoute = useMemo(()=>{
     if(route.kind==='watchlist'){
@@ -288,6 +312,7 @@ function QwertyApp(){
     ].filter(r=>r.items.length);
   },[allTitles]);
 
+  if(!permissionsReady)return <div className="q-auth-screen"><div className="q-auth-card"><span className="q-mark">Q</span><p>Loading your content permissions…</p></div></div>;
   return <div className="q-app">
     <header className="q-nav">
       <button className="q-brand" onClick={()=>navigate('/')} aria-label="QWERTY home"><span className="q-mark"><Flame size={21} fill="currentColor"/></span><span>QWERTY</span></button>
@@ -447,7 +472,7 @@ function AuthGate(){
       </div>
       <div className="q-admin-footnote"><span>🔒</span> Passwords are managed securely by Supabase Auth. QWERTY never displays existing passwords.</div>
     </section>}
-    <QwertyApp/>
+    <QwertyApp user={user}/>
   </>;
 }
 createRoot(document.getElementById('root')).render(<AuthGate/>);

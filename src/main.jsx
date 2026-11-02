@@ -323,7 +323,7 @@ function QwertyApp({user}){
       <form className="q-search" onSubmit={submitSearch}><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Titles, genres, people..." aria-label="Search catalogue"/><button type="submit">Search</button></form>
     </header>
 
-    {selected ? <main className="q-detail">
+    {route.kind==='detail'&&!selected ? <main className="q-results-page"><div className="q-empty"><Compass size={30}/><h1>Title not available</h1><p>This title isn't included in your QWERTY access permissions.</p><button className="q-primary" onClick={()=>navigate('/')}>Back to your library</button></div></main> : selected ? <main className="q-detail">
       <button className="q-back" onClick={()=>navigate(-1)}><ArrowLeft size={16}/> Back to browse</button>
       <section className="q-detail-hero" style={{'--detail-backdrop':`url(${selected.backdrop||selected.poster||''})`}}>
         <div className="q-detail-content">

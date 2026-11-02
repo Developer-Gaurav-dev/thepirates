@@ -5,7 +5,8 @@ create table if not exists public.qwerty_members (
   username text not null,
   role text not null default 'viewer' check (role in ('admin', 'viewer')),
   active boolean not null default true,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  last_seen timestamptz
 );
 
 create unique index if not exists qwerty_members_username_lower_uq

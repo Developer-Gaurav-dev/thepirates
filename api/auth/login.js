@@ -1,4 +1,4 @@
-import { supabase, send, setSessionCookies } from '../lib/auth.js';
+import { createAuthClient, supabase, send, setSessionCookies } from '../lib/auth.js';
 
 function logAuth(event, details = {}) {
   // Never log passwords, cookies, access tokens, refresh tokens, or API keys.
@@ -37,7 +37,9 @@ export default async function handler(req, res) {
   }
 
   const email = `${username}@login.qwerty.invalid`;
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  // Sign in with an isolated client; never mutate the service-role DB client's auth state.
+  const authClient = createAuthClient();
+  const { data, error } = await authClient.auth.signInWithPassword({ email, password });
 
   if (error) {
     logAuth('SUPABASE_AUTH_ERROR', {

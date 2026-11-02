@@ -383,7 +383,12 @@ function AuthGate(){
     try{const response=await fetch('/api/admin/members',{credentials:'same-origin'});const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not load accounts.');setMembers(data.members||[]);}
     finally{setMembersLoading(false);}
   };
-  useEffect(()=>{if(user?.role==='admin'&&showAdmin)loadMembers().catch(e=>setAdminError(e.message));},[user,showAdmin]);
+  useEffect(()=>{
+    if(user?.role!=='admin'||!showAdmin) return;
+    loadMembers().catch(e=>setAdminError(e.message));
+    const timer=setInterval(()=>loadMembers().catch(e=>setAdminError(e.message)),30000);
+    return ()=>clearInterval(timer);
+  },[user,showAdmin]);
   const createMember=async(event)=>{
     event.preventDefault();setAdminError('');setAdminMessage('');setBusyAction('create');
     try{const response=await fetch('/api/admin/members',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({id:newId.trim().toLowerCase(),password:newPassword})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not create account.');setNewId('');setNewPassword('');setShowNewPassword(false);setAdminMessage('Account '+data.member.username+' created successfully.');await loadMembers();}
@@ -400,9 +405,11 @@ function AuthGate(){
   };
   const visibleMembers=members.filter(member=>{
     const matchesSearch=member.username.toLowerCase().includes(memberSearch.trim().toLowerCase());
-    const matchesFilter=memberFilter==='all'||(memberFilter==='active'?member.active:!member.active);
+    const matchesFilter=memberFilter==='all'||(memberFilter==='enabled'?member.active:!member.active);
     return matchesSearch&&matchesFilter;
   });
+  const isOnline=member=>Boolean(member.last_seen)&&Date.now()-new Date(member.last_seen).getTime()<90000;
+  const onlineCount=members.filter(isOnline).length;
   const activeCount=members.filter(member=>member.active).length,disabledCount=members.length-activeCount;
 
   if(checking)return <div className="q-auth-screen"><div className="q-auth-card"><span className="q-mark">Q</span><p>Checking access…</p></div></div>;
@@ -418,7 +425,7 @@ function AuthGate(){
   return <><div className="q-session-bar"><span>Signed in as <b>{user.id}</b>{user.role==='admin'?' · Owner':''}</span><div>{user.role==='admin'&&<button onClick={()=>setShowAdmin(v=>!v)}>{showAdmin?'Close admin':'Manage access'}</button>}<button onClick={logout}>Log out</button></div></div>
     {showAdmin&&user.role==='admin'&&<section className="q-admin-panel">
       <div className="q-admin-topline"><div><span className="q-eyebrow">QWERTY CONTROL CENTER</span><h2>Access management</h2><p>Manage invitations, credentials and account access from one place.</p></div><div className="q-admin-top-actions"><span className="q-admin-owner"><span className="q-admin-live-dot"/> OWNER MODE</span><button className="q-admin-refresh" onClick={()=>loadMembers().catch(e=>setAdminError(e.message))} disabled={membersLoading}>{membersLoading?<LoaderCircle className="spin" size={14}/>:<span>↻</span>} Refresh</button></div></div>
-      <div className="q-admin-stats"><article className="q-admin-stat"><span>Total members</span><strong>{members.length}</strong><small>Registered QWERTY accounts</small></article><article className="q-admin-stat"><span>Active accounts</span><strong className="q-stat-active">{activeCount}</strong><small>Can currently sign in</small></article><article className="q-admin-stat"><span>Disabled accounts</span><strong className="q-stat-disabled">{disabledCount}</strong><small>Access currently blocked</small></article></div>
+      <div className="q-admin-stats"><article className="q-admin-stat"><span>Total members</span><strong>{members.length}</strong><small>Registered QWERTY accounts</small></article><article className="q-admin-stat"><span>Enabled accounts</span><strong className="q-stat-active">{activeCount}</strong><small>Allowed to sign in</small></article><article className="q-admin-stat"><span>Online now</span><strong className="q-stat-online">{onlineCount}</strong><small>Seen in the last 90 seconds</small></article><article className="q-admin-stat"><span>Disabled accounts</span><strong className="q-stat-disabled">{disabledCount}</strong><small>Access currently blocked</small></article></div>
       <div className="q-admin-workspace">
         <section className="q-admin-create-card"><div className="q-admin-section-title"><span className="q-admin-section-icon">＋</span><div><h3>Create an invitation</h3><p>Issue a new private Access ID.</p></div></div>
           <form className="q-admin-create" onSubmit={createMember}>
@@ -428,11 +435,11 @@ function AuthGate(){
           </form>
         </section>
         <section className="q-admin-members-card"><div className="q-admin-members-head"><div><h3>Members</h3><p>{members.length} account{members.length===1?'':'s'} in your private room</p></div><span className="q-admin-count">{visibleMembers.length} shown</span></div>
-          <div className="q-admin-toolbar"><input aria-label="Search members" placeholder="Search by Access ID…" value={memberSearch} onChange={e=>setMemberSearch(e.target.value)}/><select aria-label="Filter members" value={memberFilter} onChange={e=>setMemberFilter(e.target.value)}><option value="all">All accounts</option><option value="active">Active only</option><option value="disabled">Disabled only</option></select></div>
+          <div className="q-admin-toolbar"><input aria-label="Search members" placeholder="Search by Access ID…" value={memberSearch} onChange={e=>setMemberSearch(e.target.value)}/><select aria-label="Filter members" value={memberFilter} onChange={e=>setMemberFilter(e.target.value)}><option value="all">All accounts</option><option value="enabled">Enabled only</option><option value="disabled">Disabled only</option></select></div>
           {adminError&&<p className="q-auth-error" role="alert">{adminError}</p>}{adminMessage&&<p className="q-admin-success" role="status">{adminMessage}</p>}
           {membersLoading?<div className="q-admin-empty"><LoaderCircle className="spin" size={22}/>Loading member list…</div>:visibleMembers.length===0?<div className="q-admin-empty"><span>⌕</span><b>No matching accounts</b><small>Try another search or filter.</small></div>:
           <div className="q-admin-list">{visibleMembers.map(member=><article className="q-admin-member" key={member.username}>
-            <div className="q-admin-member-main"><span className="q-admin-avatar">{member.username.slice(0,1).toUpperCase()}</span><span className="q-admin-member-identity"><b>{member.username}</b><small>{member.role==='admin'?'Administrator':'Viewer'}{member.created_at?' · Added '+new Date(member.created_at).toLocaleDateString():''}</small></span><span className={member.active?'q-admin-status is-active':'q-admin-status is-disabled'}><i/>{member.active?'Active':'Disabled'}</span></div>
+            <div className="q-admin-member-main"><span className="q-admin-avatar">{member.username.slice(0,1).toUpperCase()}</span><span className="q-admin-member-identity"><b>{member.username}</b><small>{member.role==='admin'?'Administrator':'Viewer'}{member.created_at?' · Added '+new Date(member.created_at).toLocaleDateString():''}</small></span><span className={member.active?'q-admin-status is-active':'q-admin-status is-disabled'}><i/>{member.active?'Enabled':'Disabled'}</span><span className={isOnline(member)?'q-admin-presence is-online':'q-admin-presence'}><i/>{isOnline(member)?'Online':'Offline'}</span></div>
             <div className="q-admin-member-actions"><button className="q-admin-copy" onClick={()=>copyAccessId(member.username)} title="Copy Access ID">Copy ID</button>{member.role!=='admin'&&<><button onClick={()=>setResetTarget(resetTarget===member.username?'':member.username)}>Reset password</button><button className={member.active?'q-admin-danger':'q-admin-enable'} onClick={()=>updateMember(member.username,{active:!member.active})} disabled={busyAction===member.username}>{busyAction===member.username?'Saving…':member.active?'Disable access':'Enable access'}</button></>}</div>
             {resetTarget===member.username&&member.role!=='admin'&&<form className="q-admin-reset" onSubmit={e=>{e.preventDefault();updateMember(member.username,{password:resetPassword});}}><label>NEW PASSWORD<input type="password" value={resetPassword} onChange={e=>setResetPassword(e.target.value)} minLength={6} maxLength={128} placeholder="At least 6 characters" autoComplete="new-password" required/></label><button disabled={busyAction===member.username||resetPassword.length<6}>{busyAction===member.username?'Saving…':'Save password'}</button><button type="button" className="q-admin-cancel" onClick={()=>{setResetTarget('');setResetPassword('');}}>Cancel</button></form>}
           </article>)}</div>}

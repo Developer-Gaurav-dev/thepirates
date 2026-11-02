@@ -441,8 +441,8 @@ function QwertyApp({user}){
       <nav className={menuOpen?'q-links open':'q-links'} aria-label="Main navigation">
         {navItems.map(({label,path,icon:Icon})=><button title={label} key={path} className={(path==='/'?route.kind==='home':path==='/movies'?route.section==='Movie'&&route.kind==='catalog':path==='/tv'?route.section==='TV Show'&&route.kind==='catalog':path==='/anime'?route.section==='Anime'&&route.kind==='catalog':route.kind==='watchlist')?'active':''} onClick={()=>{navigate(path);setMenuOpen(false)}}><Icon size={19}/><span className="q-link-label">{label}</span></button>)}
       </nav>
-      <form className="q-search" onSubmit={submitSearch}><Search size={19}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search titles..." aria-label="Search catalogue"/><button type="submit">Go</button></form>
     </header>
+    <form className="q-search" onSubmit={submitSearch}><Search size={19}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search titles..." aria-label="Search catalogue"/><button type="submit">Go</button></form>
 
     {route.kind==='detail'&&!selected&&/^\d+$/.test(String(route.id||''))&&!allTitles.some(t=>titleMatchesRoute(t,route))&&tmdbDetailState!=='error'&&tmdbDetailState!=='ready' ? <main className="q-results-page"><div className="q-empty"><Compass size={30}/><h1>Loading title…</h1><p>Fetching title details and checking your PRISM access.</p></div></main> : route.kind==='detail'&&!selected ? <main className="q-results-page"><div className="q-empty"><Compass size={30}/><h1>Title not available</h1><p>This title isn't included in your PRISM access permissions.</p><button className="q-primary" onClick={()=>navigate('/')}>Back to your library</button></div></main> : selected ? <main className="q-detail">
       <button className="q-back" onClick={()=>navigate(-1)}><ArrowLeft size={16}/> Back to browse</button>

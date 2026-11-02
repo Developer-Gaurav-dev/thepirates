@@ -5,7 +5,7 @@ export default async function handler(req, res) {
   if (!admin) return;
   if (req.method === 'GET') {
     const { data, error } = await supabase.from('qwerty_members')
-      .select('username, role, active, created_at').order('created_at', { ascending: false });
+      .select('username, role, active, created_at, last_seen').order('created_at', { ascending: false });
     if (error) return send(res, 500, { error: 'Could not load accounts.' });
     return send(res, 200, { members: data });
   }

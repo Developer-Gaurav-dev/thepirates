@@ -321,7 +321,18 @@ function QwertyApp({user}){
     }
     if(route.kind==='search'){
       const local=allTitles.filter(t=>`${t.name} ${(t.genres||[]).join(' ')} ${t.year} ${t.language||''} ${t.country||''}`.toLowerCase().includes((route.query||query).toLowerCase()));
-      const remoteAllowed=tmdbResults.filter(t=>permissions.unrestricted || ((permissions.rules||[]).some(r=>r.effect==='allow' && (r.rule_type==='media_type' && r.rule_value===t.mediaType || r.rule_type==='title' && r.rule_value===`${t.mediaType}:${t.tmdbId}` || r.rule_type==='genre' && (t.genres||[]).some(g=>g.toLowerCase()===String(r.rule_value).toLowerCase()))) && !(permissions.rules||[]).some(r=>r.effect==='deny' && (r.rule_type==='media_type' && r.rule_value===t.mediaType || r.rule_type==='title' && r.rule_value===`${t.mediaType}:${t.tmdbId}` || r.rule_type==='genre' && (t.genres||[]).some(g=>g.toLowerCase()===String(r.rule_value).toLowerCase()))));
+      const remoteAllowed = tmdbResults.filter(t => {
+        if (permissions.unrestricted) return true;
+        const matchesPermissionRule = rule => {
+          if (rule.rule_type === 'media_type') return rule.rule_value === t.mediaType;
+          if (rule.rule_type === 'title') return rule.rule_value === String(t.mediaType) + ':' + String(t.tmdbId);
+          if (rule.rule_type === 'genre') return (t.genres || []).some(g => g.toLowerCase() === String(rule.rule_value).toLowerCase());
+          return false;
+        };
+        const rules = permissions.rules || [];
+        return rules.some(rule => rule.effect === 'allow' && matchesPermissionRule(rule))
+          && !rules.some(rule => rule.effect === 'deny' && matchesPermissionRule(rule));
+      });
       const seen=new Set(local.map(t=>titleIdentity(t)));
       return [...local,...remoteAllowed.filter(t=>!seen.has(titleIdentity(t)))];
     }

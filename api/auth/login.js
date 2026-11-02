@@ -1,5 +1,14 @@
 import { supabase, send, setSessionCookies } from '../lib/auth.js';
 
+function logAuth(event, details = {}) {
+  // Never log passwords, cookies, access tokens, refresh tokens, or API keys.
+  console.info('[QWERTY_AUTH]', JSON.stringify({
+    event,
+    timestamp: new Date().toISOString(),
+    ...details
+  }));
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed.' });
   const username = String(req.body?.id || '').trim().toLowerCase();
@@ -9,13 +18,47 @@ export default async function handler(req, res) {
 
   const { data: member, error: lookupError } = await supabase.from('qwerty_members')
     .select('user_id, username, role, active').eq('username', username).maybeSingle();
-  if (lookupError || !member || !member.active) return send(res, 401, { error: 'Invalid ID or password.' });
 
-  const email = `${username.toLowerCase()}@login.qwerty.invalid`;
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error || !data.session || data.user.id !== member.user_id)
+  if (lookupError) {
+    logAuth('MEMBER_LOOKUP_ERROR', {
+      username,
+      errorCode: lookupError.code || null,
+      errorMessage: lookupError.message || null
+    });
     return send(res, 401, { error: 'Invalid ID or password.' });
+  }
+  if (!member) {
+    logAuth('MEMBER_NOT_FOUND', { username });
+    return send(res, 401, { error: 'Invalid ID or password.' });
+  }
+  if (!member.active) {
+    logAuth('ACCOUNT_INACTIVE', { username });
+    return send(res, 401, { error: 'Invalid ID or password.' });
+  }
+
+  const email = `${username}@login.qwerty.invalid`;
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+
+  if (error) {
+    logAuth('SUPABASE_AUTH_ERROR', {
+      username,
+      status: error.status || null,
+      errorCode: error.code || null,
+      errorName: error.name || null,
+      errorMessage: error.message || null
+    });
+    return send(res, 401, { error: 'Invalid ID or password.' });
+  }
+  if (!data.session || !data.user) {
+    logAuth('SUPABASE_SESSION_MISSING', { username, hasUser: Boolean(data.user) });
+    return send(res, 401, { error: 'Invalid ID or password.' });
+  }
+  if (data.user.id !== member.user_id) {
+    logAuth('AUTH_USER_MISMATCH', { username });
+    return send(res, 401, { error: 'Invalid ID or password.' });
+  }
 
   setSessionCookies(res, data.session);
+  logAuth('LOGIN_SUCCESS', { username, role: member.role });
   return send(res, 200, { user: { id: member.username, role: member.role } });
 }

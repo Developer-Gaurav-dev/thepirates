@@ -1,9 +1,9 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {
-  Search, Play, Plus, Check, ChevronRight, ChevronLeft, Film, Tv, Eye, EyeOff,
-  Clapperboard, Menu, X, ArrowLeft, Bookmark, Star, Flame, Info,
-  LoaderCircle, Home, Compass, Settings, Palette, SlidersHorizontal, RotateCcw, ArrowRight, LogOut, ShieldCheck, Pause
+  Search, Play, Plus, Check, ChevronRight, ChevronLeft, Film, Tv,
+  Clapperboard, Menu, X, ArrowLeft, Bookmark, Star, Info,
+  LoaderCircle, Home, Compass, Settings, Palette, SlidersHorizontal, RotateCcw, ArrowRight, LogOut, ShieldCheck
 } from 'lucide-react';
 import { isTitleSaved, makeTitleSnapshot, migrateWatchlist, titleIdentity, titleMatchesRoute, parseMediaId } from './lib/identity.js';
 import { parseRoute, routeToPath } from './lib/routes.js';
@@ -13,6 +13,7 @@ import { DEFAULT_SEARCH_FILTERS, SEARCH_GENRES, SEARCH_LANGUAGES, filterSearchTi
 import { useTitleSearch } from './lib/useTitleSearch.js';
 import './style.css';
 import AuthGate from './AuthGate.jsx';
+import HeroCarousel from './HeroCarousel.jsx';
 import { canViewTitle } from './lib/permissions.js';
 import { loadCatalogPages } from './lib/catalog-loader.js';
 import { useWatchlist } from './lib/useWatchlist.js';
@@ -160,8 +161,6 @@ function QwertyApp({user,onLogout,onManageAccess,onCloseAdmin,adminOpen,sessionN
   },[menuOpen]);
   const [season,setSeason] = useState(route.season||1);
   const [episode,setEpisode] = useState(route.episode||1);
-  const [heroIndex,setHeroIndex] = useState(0);
-  const [heroPaused,setHeroPaused] = useState(false);
   const [systemReducedMotion,setSystemReducedMotion] = useState(()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   useEffect(()=>{const media=window.matchMedia('(prefers-reduced-motion: reduce)');const update=()=>setSystemReducedMotion(media.matches);media.addEventListener('change',update);return ()=>media.removeEventListener('change',update);},[]);
   const [preferences,setPreferences]=useState(()=>{
@@ -189,14 +188,12 @@ function QwertyApp({user,onLogout,onManageAccess,onCloseAdmin,adminOpen,sessionN
     const hits=allTitles.filter(t=>t.mediaType==='movie'&&Number(t.year)===currentYear&&t.backdrop&&(Number(t.rating)||0)>=6.5);
     return [...hits].sort((a,b)=>(Number(b.popularity)||0)-(Number(a.popularity)||0)||(Number(b.voteCount)||0)-(Number(a.voteCount)||0)).slice(0,6);
   },[allTitles]);
-  const currentYearMovies=allTitles.filter(t=>t.mediaType==='movie'&&Number(t.year)===new Date().getFullYear()&&t.backdrop);
-  const heroSlides=featuredMovies.length?featuredMovies:[...(currentYearMovies.length?currentYearMovies:allTitles.filter(title=>title.mediaType==='movie'&&title.backdrop))].sort((a,b)=>(Number(b.popularity)||0)-(Number(a.popularity)||0)).slice(0,6);
-  const featured=heroSlides[heroIndex%Math.max(1,heroSlides.length)]||{name:catalogState==='loading'?'Finding your next watch…':'Your next story starts here',year:new Date().getFullYear(),mediaType:'movie',rating:'—',genres:[],overview:catalogState==='loading'?'We’re opening the catalogue. Your next favourite is on its way.':'Explore the catalogue to find a title included in your access.',backdrop:'',poster:''};
-  useEffect(()=>{
-    if(route.kind!=='home'||heroSlides.length<2||!preferences.autoRotate||preferences.reduceMotion||systemReducedMotion||heroPaused)return;
-    const timer=setInterval(()=>setHeroIndex(i=>(i+1)%heroSlides.length),8500);
-    return ()=>clearInterval(timer);
-  },[route.kind,heroSlides.length,preferences.autoRotate,preferences.reduceMotion,systemReducedMotion,heroPaused]);
+  const heroSlides=useMemo(()=>{
+    if(featuredMovies.length)return featuredMovies;
+    const currentYearMovies=allTitles.filter(title=>title.mediaType==='movie'&&Number(title.year)===new Date().getFullYear()&&title.backdrop);
+    return [...(currentYearMovies.length?currentYearMovies:allTitles.filter(title=>title.mediaType==='movie'&&title.backdrop))].sort((a,b)=>(Number(b.popularity)||0)-(Number(a.popularity)||0)).slice(0,6);
+  },[featuredMovies,allTitles]);
+  const heroFallback={name:catalogState==='loading'?'Finding your next watch…':'Your next story starts here',year:new Date().getFullYear(),mediaType:'movie',rating:'—',genres:[],overview:catalogState==='loading'?'We’re opening the catalogue. Your next favourite is on its way.':'Explore the catalogue to find a title included in your access.',backdrop:'',poster:''};
 
   // Warm the browser cache for all hero backdrops before the carousel advances.
   useEffect(()=>{
@@ -533,11 +530,7 @@ function QwertyApp({user,onLogout,onManageAccess,onCloseAdmin,adminOpen,sessionN
       </section>
     </main> : <main id="main-content" tabIndex={-1}>
       {route.kind==='home'&&<>
-        <div className="q-home-heading"><div><h1>Your next great watch.</h1><p>Find a new favourite. Save it for a night in.</p></div><button className="q-text-button" onClick={()=>navigate('/movies')}>Explore movies <ArrowRight size={16}/></button></div><section className="q-hero q-hero-carousel" style={{'--hero-backdrop':`url(${featured.backdrop||featured.poster||''})`}}>
-          <div className="q-hero-art" style={{backgroundImage:`url("${featured.backdrop||featured.poster||''}")`}}/>
-          <div className="q-hero-shade"/><div className="q-hero-copy q-hero-copy-enter"><span className="q-feature-label"><Flame size={14}/> In the spotlight</span><h2>{featured.name}</h2><div className="q-meta"><span><Star size={14} fill="currentColor"/> {featured.rating}</span><i/>{featured.year}<i/>Movie<i/>{(featured.genres||[]).slice(0,2).join(' · ')}</div><p className="q-hero-desc">{featured.overview}</p><div className="q-detail-actions">{heroSlides.length>0?<><button className="q-primary" onClick={()=>openTitle(featured)}><Play size={17} fill="currentColor"/> Watch now</button><button className="q-secondary" disabled={!watchlist.ready} aria-pressed={isTitleSaved(featured,saved)} aria-label={(isTitleSaved(featured,saved)?'Remove ':'Save ')+featured.name+(isTitleSaved(featured,saved)?' from':' to')+' watchlist'} onClick={()=>toggleSaved(featured)}>{isTitleSaved(featured,saved)?<Check size={16}/>:<Plus size={16}/>} {isTitleSaved(featured,saved)?'In watchlist':'Watchlist'}</button></>:<button className="q-primary" onClick={()=>navigate('/movies')}>Explore movies <ArrowRight size={16}/></button>}</div></div>
-          <div className="q-hero-bottom"><span>Featured films <b>{heroIndex%Math.max(1,heroSlides.length)+1} / {Math.max(1,heroSlides.length)}</b></span>{heroSlides.length>1&&<div className="q-hero-controls"><button className="q-hero-pause" aria-pressed={heroPaused} onClick={()=>setHeroPaused(value=>!value)} aria-label={heroPaused?'Resume featured movies':'Pause featured movies'}>{heroPaused?<Play size={14}/>:<Pause size={14}/>}</button><button className="q-hero-arrow" aria-label="Previous featured movie" onClick={()=>setHeroIndex(i=>(i-1+heroSlides.length)%heroSlides.length)}><ChevronLeft size={16}/></button><div className="q-hero-dots">{heroSlides.map((movie,index)=><button key={movie.tmdbId||movie.id||index} className={index===heroIndex%heroSlides.length?'active':''} aria-label={`Show ${movie.name}`} aria-current={index===heroIndex%heroSlides.length?'true':undefined} onClick={()=>setHeroIndex(index)}/>)}</div><button className="q-hero-arrow" aria-label="Next featured movie" onClick={()=>setHeroIndex(i=>(i+1)%heroSlides.length)}><ChevronRight size={16}/></button></div>}</div>
-        </section>
+        <div className="q-home-heading"><div><h1>Your next great watch.</h1><p>Find a new favourite. Save it for a night in.</p></div><button className="q-text-button" onClick={()=>navigate('/movies')}>Explore movies <ArrowRight size={16}/></button></div><HeroCarousel slides={heroSlides} fallback={heroFallback} onOpen={openTitle} onSave={toggleSaved} saved={saved} saveReady={watchlist.ready} onExplore={()=>navigate('/movies')} autoRotate={preferences.autoRotate} reduceMotion={preferences.reduceMotion||systemReducedMotion}/>
         <div className="q-catalog-shell">
           <div className="q-statusline">{catalogState==='loading'?<><LoaderCircle className="spin" size={14}/> Loading movie and series catalogues…</>:catalogState==='offline'?'Showing saved titles. Catalogue source unavailable.':catalogState==='cached'?'Showing cached catalogue while refreshing…':`Catalogue updated · ${allTitles.filter(t=>t.mediaType==='movie').length.toLocaleString()} movies · ${allTitles.filter(t=>t.mediaType==='tv').length.toLocaleString()} series`}</div>
           {rows.map((row,i)=><Shelf key={row.title} row={row} onOpen={openTitle} saved={saved} onSave={toggleSaved} saveReady={watchlist.ready} index={i}/>) }

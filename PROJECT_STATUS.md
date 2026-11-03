@@ -26,6 +26,7 @@ Implemented:
 - Both additive migrations were applied to qwerty-production on 2026-11-03. Live synthetic limiter/grant verification passed and rolled back its test writes. New tables have RLS enabled, no anon/authenticated table access and service-role access.
 - Vercel Preview already has all three required server environment variables configured.
 - Frontend browser coverage additionally checks admin invitation validation/create/status/reset/filter using mock accounts, theme and switch persistence, movie/TV episodes, title-detail retry, drawer focus and carousel DOM updates.
+- Featured carousel uses a 500 ms horizontal slide with stationary controls and stable height. Browser motion checks measure artwork/text travel, navigation/wrap/queue behavior and reduced-motion alternatives; outgoing slides are inert and hidden from assistive technology.
 - Desktop/mobile visual inspection includes real public film artwork and the loaded Comic Neue font with mocked authentication/catalogue data. Production accounts and third-party playback are not used in these checks.
 
 ## Rollout and remaining checks

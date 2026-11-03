@@ -49,6 +49,50 @@ try {
     await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: label, exact: true }).click();
   };
   const memberCard = username => page.locator('.q-admin-member').filter({ has: page.getByRole('heading', { name: username, exact: true }) });
+  const activeHeroSlide = () => page.locator('.q-hero-slide[data-active="true"]');
+  const settleHero = async name => {
+    await activeHeroSlide().getByRole('heading', { name, exact: true }).waitFor();
+    await page.waitForFunction(() => document.querySelector('.q-hero-carousel')?.dataset.transitioning !== 'true');
+    assert.equal(await page.locator('.q-hero').getByRole('button', { name: 'Watch now', exact: true }).count(), 1, 'only the active slide exposes playback controls');
+  };
+  const instantHero = async name => {
+    await activeHeroSlide().getByRole('heading', { name, exact: true }).waitFor();
+    assert.notEqual(await page.locator('.q-hero-carousel').getAttribute('data-transitioning'), 'true', 'reduced-motion hero changes without a transition');
+    assert.equal(await page.locator('.q-hero').evaluate(element => element.getAnimations({ subtree: true }).filter(animation => animation.playState === 'running').length), 0, 'reduced-motion hero changes leave no running animation');
+  };
+  const sampleHeroSlide = async (buttonName, name, direction, screenshot) => {
+    const height = await page.locator('.q-hero').evaluate(element => element.getBoundingClientRect().height);
+    await page.getByRole('button', { name: buttonName, exact: true }).click();
+    await activeHeroSlide().getByRole('heading', { name, exact: true }).waitFor();
+    await page.waitForFunction(() => document.querySelector('.q-hero-carousel')?.dataset.transitioning === 'true' && document.querySelector('.q-hero')?.getAnimations({ subtree: true }).filter(animation => animation.effect?.target?.matches('.q-hero-slide')).length === 2);
+    const motion = await page.locator('.q-hero').evaluate(element => {
+      const animations = element.getAnimations({ subtree: true }).filter(animation => animation.effect?.target?.matches('.q-hero-slide'));
+      const positions = () => [...element.querySelectorAll('.q-hero-slide')].map(slide => ({ active: slide.dataset.active === 'true', hidden: slide.getAttribute('aria-hidden'), inert: slide.inert, slideX: slide.getBoundingClientRect().x, artX: slide.querySelector('.q-hero-art').getBoundingClientRect().x, copyX: slide.querySelector('.q-hero-copy').getBoundingClientRect().x, translateX: new DOMMatrixReadOnly(getComputedStyle(slide).transform).m41, width: slide.getBoundingClientRect().width }));
+      for (const animation of animations) { animation.pause(); animation.currentTime = 0; }
+      const start = positions();
+      for (const animation of animations) animation.currentTime = Number(animation.effect.getTiming().duration) / 2;
+      return { start, middle: positions(), direction: element.dataset.direction };
+    });
+    assert.equal(motion.direction, direction);
+    assert.equal(motion.middle.length, 2, 'transition renders one incoming and one outgoing slide');
+    for (const [index, slide] of motion.middle.entries()) {
+      const initial = motion.start[index];
+      const distance = slide.slideX - initial.slideX;
+      assert.ok(Math.abs(distance) > 5, 'slide moves horizontally during the transition');
+      assert.ok(Math.abs((slide.artX - initial.artX) - distance) < 1, 'artwork travels with its slide');
+      assert.ok(Math.abs((slide.copyX - initial.copyX) - distance) < 1, 'title copy travels with its slide');
+      assert.ok(Math.abs(slide.translateX) > 1 && Math.abs(slide.translateX) < slide.width, 'captured transform is between transition endpoints');
+      if (slide.active) assert.equal(Math.sign(slide.translateX), direction === 'next' ? 1 : -1, 'incoming slide approaches from the selected direction');
+      else { assert.equal(slide.hidden, 'true'); assert.equal(slide.inert, true, 'outgoing controls cannot receive focus'); }
+    }
+    assert.equal(await page.locator('.q-hero').getByRole('heading').count(), 1, 'outgoing title is hidden from assistive technology');
+    assert.equal(await page.locator('.q-hero').getByRole('button', { name: 'Watch now', exact: true }).count(), 1);
+    if (screenshot) await page.screenshot({ path: `output/playwright/${screenshot}-mid.png`, animations: 'allow' });
+    await page.locator('.q-hero').evaluate(element => { for (const animation of element.getAnimations({ subtree: true })) if (animation.playState === 'paused') animation.play(); });
+    await settleHero(name);
+    assert.ok(Math.abs(await page.locator('.q-hero').evaluate(element => element.getBoundingClientRect().height) - height) < 1, 'hero height stays stable after sliding');
+    if (screenshot) await capture(`${screenshot}-settled`);
+  };
   const requests = [];
   const errors = [];
   await context.route('**/*', async route => {
@@ -103,7 +147,7 @@ try {
         const tv = path.endsWith('/tv');
         return json({ page: number, total_pages: 2, results: [title((tv ? 300 : 100) + number, `Ocean ${tv ? 'Series' : 'Movie'} ${number}`, number === 2 ? 'ja' : 'en')] });
       }
-      if (path.startsWith('discover/')) return json({ page: 1, total_pages: 1, results: [title(42, 'Voyage Home'), title(43, 'A New Horizon')] });
+      if (path.startsWith('discover/')) return json({ page: 1, total_pages: 1, results: [title(42, 'Voyage Home'), title(43, 'A New Horizon'), title(44, 'Beyond the Blue')] });
       if (path === 'movie/999999' && failDetail) return json({ error: 'The catalogue could not be reached. Try again shortly.' }, 503);
       if (/^tv\/301\/season\/\d+$/.test(path)) {
         const season = Number(path.split('/')[3]);
@@ -115,6 +159,7 @@ try {
     return json({ members: [] });
   });
   page = await context.newPage();
+  await page.clock.install();
   page.on('pageerror', error => errors.push(error.message));
   page.setDefaultTimeout(10000);
   await page.goto(base);
@@ -150,12 +195,85 @@ try {
   await page.getByRole('heading', { name: 'Voyage Home', exact: true }).waitFor();
   await capture('fixture-home-desktop');
   await page.getByRole('button', { name: 'Next featured movie', exact: true }).click();
-  await page.locator('.q-hero').getByRole('heading', { name: 'A New Horizon', exact: true }).waitFor();
-  assert.equal(await page.locator('.q-hero-art').count(), 1, 'advancing the hero leaves one backdrop');
-  assert.equal(await page.locator('.q-hero-copy').count(), 1, 'advancing the hero leaves one title copy');
-  assert.ok((await page.locator('.q-hero-art').evaluate(element => element.style.backgroundImage)).includes('fixture-43.jpg'), 'hero backdrop matches its new title');
+  await instantHero('A New Horizon');
+  assert.equal(await activeHeroSlide().locator('.q-hero-art').count(), 1, 'active hero has one backdrop');
+  assert.equal(await activeHeroSlide().locator('.q-hero-copy').count(), 1, 'active hero has one title copy');
+  assert.ok((await activeHeroSlide().locator('.q-hero-art').evaluate(element => element.style.backgroundImage)).includes('fixture-43.jpg'), 'hero backdrop matches its new title');
   await page.getByRole('button', { name: 'Previous featured movie', exact: true }).click();
-  await page.locator('.q-hero').getByRole('heading', { name: 'Voyage Home', exact: true }).waitFor();
+  await instantHero('Voyage Home');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await page.getByRole('button', { name: 'Pause featured movies', exact: true }).click();
+  await sampleHeroSlide('Next featured movie', 'A New Horizon', 'next', 'fixture-hero-desktop');
+  await sampleHeroSlide('Previous featured movie', 'Voyage Home', 'previous');
+  await page.getByRole('button', { name: 'Show Beyond the Blue', exact: true }).click();
+  await settleHero('Beyond the Blue');
+  await sampleHeroSlide('Next featured movie', 'Voyage Home', 'next');
+  await sampleHeroSlide('Previous featured movie', 'Beyond the Blue', 'previous');
+  await page.getByRole('button', { name: 'Show Voyage Home', exact: true }).click();
+  await settleHero('Voyage Home');
+  for (let click = 0; click < 3; click++) await page.getByRole('button', { name: 'Next featured movie', exact: true }).click();
+  await settleHero('Voyage Home');
+  assert.equal(await page.locator('.q-hero-slide[data-active="true"]').count(), 1, 'rapid navigation settles on one active slide');
+  for (let click = 0; click < 3; click++) await page.getByRole('button', { name: 'Next featured movie', exact: true }).click();
+  await page.getByRole('button', { name: 'Previous featured movie', exact: true }).click();
+  await settleHero('Beyond the Blue');
+  await page.getByRole('button', { name: 'Show Voyage Home', exact: true }).click();
+  await settleHero('Voyage Home');
+  await page.getByRole('button', { name: 'Next featured movie', exact: true }).click();
+  await page.getByRole('button', { name: 'Next featured movie', exact: true }).click();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await instantHero('Beyond the Blue');
+  await activeHeroSlide().getByRole('button', { name: 'Watch now', exact: true }).focus();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.equal(await activeHeroSlide().getByRole('button', { name: 'Watch now', exact: true }).evaluate(element => element === document.activeElement), true, 'system motion changes preserve focus on the active title');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.equal(await activeHeroSlide().getByRole('button', { name: 'Watch now', exact: true }).evaluate(element => element === document.activeElement), true, 'enabling reduced motion retains focused playback control');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await page.getByRole('button', { name: 'Show Voyage Home', exact: true }).click();
+  await settleHero('Voyage Home');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('.q-nav').evaluate(element => Promise.allSettled(element.getAnimations().map(animation => animation.finished)));
+  await sampleHeroSlide('Next featured movie', 'A New Horizon', 'next', 'fixture-hero-mobile');
+  await page.getByRole('button', { name: 'Show Voyage Home', exact: true }).click();
+  await settleHero('Voyage Home');
+  await page.mouse.move(380, 10);
+  await page.getByRole('search').getByRole('textbox').focus();
+  await page.clock.fastForward(8700);
+  assert.equal(await activeHeroSlide().getByRole('heading').textContent(), 'Voyage Home', 'paused carousel does not advance after an autoplay interval');
+  await page.getByRole('button', { name: 'Resume featured movies', exact: true }).click();
+  await page.getByRole('search').getByRole('textbox').focus();
+  await page.clock.fastForward(8700);
+  assert.equal(await activeHeroSlide().getByRole('heading').textContent(), 'Voyage Home', 'hovering the carousel suspends autoplay');
+  await page.mouse.move(380, 10);
+  await activeHeroSlide().getByRole('button', { name: 'Watch now', exact: true }).focus();
+  await page.clock.fastForward(8700);
+  assert.equal(await activeHeroSlide().getByRole('heading').textContent(), 'Voyage Home', 'keyboard focus inside the carousel suspends autoplay');
+  await page.getByRole('search').getByRole('textbox').focus();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await page.clock.fastForward(8700);
+  await activeHeroSlide().getByRole('heading', { name: 'A New Horizon', exact: true }).waitFor({ timeout: 11000 });
+  await settleHero('A New Horizon');
+  await page.getByRole('button', { name: 'Pause featured movies', exact: true }).click();
+  await page.getByRole('button', { name: 'Show Voyage Home', exact: true }).click();
+  await settleHero('Voyage Home');
+  await navigate('Settings');
+  await page.getByRole('switch', { name: 'Reduce motion', exact: true }).click();
+  await navigate('Home');
+  await page.getByRole('button', { name: 'Next featured movie', exact: true }).click();
+  await instantHero('A New Horizon');
+  await navigate('Settings');
+  await page.getByRole('switch', { name: 'Reduce motion', exact: true }).click();
+  await navigate('Home');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await page.getByRole('button', { name: 'Next featured movie', exact: true }).click();
+  await instantHero('A New Horizon');
+  await page.getByRole('button', { name: 'Previous featured movie', exact: true }).click();
+  await instantHero('Voyage Home');
   await page.setViewportSize({ width: 390, height: 844 });
   await capture('fixture-home-mobile');
   await page.getByRole('button', { name: 'Toggle menu', exact: true }).click();

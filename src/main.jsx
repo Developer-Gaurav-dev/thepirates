@@ -192,8 +192,13 @@ function QwertyApp({user}){
             .then(data=>({source:'cinemeta',kind,data})));
         }
         for(const kind of ['movie','tv'])for(const page of [1,2,3])requests.push(discover(kind,page));
-        for(const kind of ['movie','tv'])for(const page of [1,2])requests.push(discover(kind,page,{with_origin_country:'IN'},'Indian'));
-        for(const kind of ['movie','tv'])for(const page of [1,2])requests.push(discover(kind,page,{with_origin_country:'KR'},'Korean'));
+        // India spans several original languages; query each directly.
+        for(const language of ['hi','ta','te','ml','bn','mr','kn'])for(const page of [1,2])
+          requests.push(discover('movie',page,{with_original_language:language,region:'IN'},'Indian'));
+        for(const page of [1,2])requests.push(discover('tv',page,{with_origin_country:'IN'},'Indian'));
+        // Korean titles are reliably identified by their original language.
+        for(const kind of ['movie','tv'])for(const page of [1,2])
+          requests.push(discover(kind,page,{with_original_language:'ko'},'Korean'));
         const genreFeeds=[{movie:'28|12',tv:'10759'},{movie:'878|14',tv:'10765'},{movie:'27|53',tv:'27|53'},{movie:'80|9648',tv:'80|9648'}];
         for(const feed of genreFeeds)for(const kind of ['movie','tv'])for(const page of [1,2])requests.push(discover(kind,page,{with_genres:feed[kind]},'genre'));
         for(const kind of ['movie','tv'])for(const page of [1,2])requests.push(discover(kind,page,{with_genres:'16',with_original_language:'ja'},'anime',true));

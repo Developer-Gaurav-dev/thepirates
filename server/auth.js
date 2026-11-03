@@ -1,0 +1,118 @@
+import { createClient } from '@supabase/supabase-js';
+
+const URL = process.env.SUPABASE_URL;
+const KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+if (!URL || !KEY) throw new Error('Missing Supabase server environment variables');
+
+// Keep this client exclusively for privileged database operations.
+// Never use its Auth methods to sign users in or refresh their sessions.
+export const supabase = createClient(URL, KEY, {
+  auth: { autoRefreshToken: false, persistSession: false }
+});
+
+// Auth operations get an isolated client per request so a user's session
+// can never replace the service-role authorization on the database client.
+export function createAuthClient() {
+  return createClient(URL, KEY, {
+    auth: { autoRefreshToken: false, persistSession: false }
+  });
+}
+
+export function send(res, status, body, headers = {}) {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  for (const [key, value] of Object.entries(headers)) res.setHeader(key, value);
+  return res.status(status).json(body);
+}
+
+export function parseCookies(req) {
+  const cookies = Object.create(null);
+  for (const part of String(req.headers?.cookie || '').split(';')) {
+    const i = part.indexOf('=');
+    if (i < 1) continue;
+    const key = part.slice(0, i).trim();
+    try { cookies[key] = decodeURIComponent(part.slice(i + 1).trim()); }
+    catch { /* Ignore malformed cookies rather than breaking every authenticated route. */ }
+  }
+  return cookies;
+}
+
+export function requireSameOrigin(req, res) {
+  const origin = req.headers?.origin;
+  let matches = !origin;
+  if (origin) {
+    try {
+      const parsed = new globalThis.URL(origin);
+      const protocol = req.headers['x-forwarded-proto'] || (req.socket?.encrypted ? 'https' : process.env.VERCEL ? 'https' : 'http');
+      matches = parsed.host === req.headers.host && parsed.protocol === `${protocol}:`;
+    } catch { matches = false; }
+  }
+  if (!matches || req.headers?.['sec-fetch-site'] === 'cross-site') {
+    send(res, 403, { error: 'This request must come from GRAND LINE.' });
+    return false;
+  }
+  return true;
+}
+
+const cookieBase = 'Path=/; HttpOnly; Secure; SameSite=Strict';
+export function setSessionCookies(res, session) {
+  res.setHeader('Set-Cookie', [
+    `qwerty_at=${encodeURIComponent(session.access_token)}; ${cookieBase}; Max-Age=${Math.max(0, session.expires_in || 3600)}`,
+    `qwerty_rt=${encodeURIComponent(session.refresh_token)}; ${cookieBase}; Max-Age=2592000`
+  ]);
+}
+export function clearSessionCookies(res) {
+  res.setHeader('Set-Cookie', [
+    `qwerty_at=; ${cookieBase}; Max-Age=0`,
+    `qwerty_rt=; ${cookieBase}; Max-Age=0`
+  ]);
+}
+
+export async function sessionFor(req, res) {
+  const cookies = parseCookies(req);
+  if (!cookies.qwerty_at && !cookies.qwerty_rt) return null;
+  const authClient = createAuthClient();
+  if (cookies.qwerty_at) {
+    const { data, error } = await authClient.auth.getUser(cookies.qwerty_at);
+    if (!error && data?.user) return { user: data.user, accessToken: cookies.qwerty_at };
+    if (error && (!error.status || error.status >= 500)) throw new Error('Authentication service unavailable');
+  }
+  if (!cookies.qwerty_rt) { clearSessionCookies(res); return null; }
+  const { data, error: refreshError } = await authClient.auth.refreshSession({ refresh_token: cookies.qwerty_rt });
+  if (refreshError && (!refreshError.status || refreshError.status >= 500)) throw new Error('Authentication service unavailable');
+  if (refreshError || !data?.session || !data.user) { clearSessionCookies(res); return null; }
+  setSessionCookies(res, data.session);
+  return { user: data.user, accessToken: data.session.access_token };
+}
+
+export async function activeProfile(userId) {
+  const { data, error } = await supabase.from('qwerty_members')
+    .select('user_id, username, role, active').eq('user_id', userId).maybeSingle();
+  if (error) throw new Error('Account service unavailable');
+  if (!data || !data.active || !['admin', 'viewer'].includes(data.role)) return null;
+  return data;
+}
+
+export async function requireActive(req, res) {
+  try {
+    const session = await sessionFor(req, res);
+    if (!session) { send(res, 401, { error: 'Please log in.' }); return null; }
+    const profile = await activeProfile(session.user.id);
+    if (!profile) { clearSessionCookies(res); send(res, 403, { error: 'Account is disabled or not provisioned.' }); return null; }
+    return { ...session, profile };
+  } catch {
+    send(res, 503, { error: 'Account service is temporarily unavailable. Try again shortly.' });
+    return null;
+  }
+}
+
+export async function requireAdmin(req, res) {
+  const active = await requireActive(req, res);
+  if (!active) return null;
+  if (active.profile.role !== 'admin') { send(res, 403, { error: 'Admin access required.' }); return null; }
+  return active;
+}
+
+export function validUsername(value) {
+  return typeof value === 'string' && /^[a-zA-Z0-9._-]{3,32}$/.test(value);
+}

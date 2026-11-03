@@ -5,11 +5,18 @@ import {
   Clapperboard, Menu, X, ArrowLeft, Bookmark, Star, Flame, Info,
   LoaderCircle, Home, Compass, Settings, Palette, SlidersHorizontal, RotateCcw
 } from 'lucide-react';
-import { isTitleSaved, makeTitleSnapshot, migrateWatchlist, titleIdentity, titleMatchesRoute, titleAliases, parseMediaId } from './lib/identity.js';
+import { isTitleSaved, makeTitleSnapshot, migrateWatchlist, titleIdentity, titleMatchesRoute, parseMediaId } from './lib/identity.js';
 import { parseRoute, routeToPath } from './lib/routes.js';
 import { readArrayStorage, readJsonStorage, writeJsonStorage } from './lib/storage.js';
 import { CATALOGUE_TARGET, CATALOGUE_PAGE_SIZE, mergeCatalogPage, nextCatalogOffset, hasCatalogueCapacity } from './lib/catalog.js';
+import { DEFAULT_SEARCH_FILTERS, SEARCH_GENRES, SEARCH_LANGUAGES, filterSearchTitles } from './lib/discovery.js';
+import { useTitleSearch } from './lib/useTitleSearch.js';
 import './style.css';
+import './polish.css';
+import { canViewTitle } from './lib/permissions.js';
+import { loadCatalogPages } from './lib/catalog-loader.js';
+import { useWatchlist } from './lib/useWatchlist.js';
+import './discovery.css';
 
 const IMAGE = 'https://image.tmdb.org/t/p';
 const SEED = [
@@ -92,7 +99,6 @@ const INITIAL_CATALOG_PROGRESS = readJsonStorage('qwerty-catalog-progress-v1', {
 const INITIAL_MOVIES = readArrayStorage('qwerty-catalog-movies-v2').filter(item => item && typeof item === 'object' && item.mediaType === 'movie' && typeof item.name === 'string' && titleIdentity(item));
 const INITIAL_SHOWS = readArrayStorage('qwerty-catalog-series-v2').filter(item => item && typeof item === 'object' && item.mediaType === 'tv' && typeof item.name === 'string' && titleIdentity(item));
 const STORED_WATCHLIST_V4 = readJsonStorage('qwerty-watchlist-v4', null);
-const INITIAL_RECENT = readArrayStorage('prism-recent-v1').filter(entry => entry && entry.title && typeof entry.title === 'object');
 const INITIAL_WATCHLIST = Array.isArray(STORED_WATCHLIST_V4)
   ? { keys: STORED_WATCHLIST_V4.filter(value => typeof value === 'string'), snapshots: readArrayStorage('qwerty-watchlist-snapshots-v1').filter(entry => entry && typeof entry.key === 'string' && entry.title && typeof entry.title === 'object') }
   : migrateWatchlist(readArrayStorage('qwerty-watchlist-v3'), [...SEED, ...INITIAL_MOVIES, ...INITIAL_SHOWS]);
@@ -100,42 +106,62 @@ const INITIAL_WATCHLIST = Array.isArray(STORED_WATCHLIST_V4)
 function QwertyApp({user}){
   const [permissions,setPermissions]=useState(user.role==='admin'?{unrestricted:true,rules:[]}:{unrestricted:false,rules:[]});
   const [permissionsReady,setPermissionsReady]=useState(user.role==='admin');
+  const [permissionError,setPermissionError]=useState('');
+  const [permissionRetry,setPermissionRetry]=useState(0);
   useEffect(()=>{
     if(user.role==='admin'){setPermissions({unrestricted:true,rules:[]});setPermissionsReady(true);return;}
-    let cancelled=false;
-    fetch('/api/auth/permissions',{credentials:'same-origin'}).then(r=>r.json().then(data=>({ok:r.ok,data}))).then(({ok,data})=>{
-      if(cancelled)return;
-      if(!ok)throw new Error(data.error||'Could not load content permissions.');
-      setPermissions(data);setPermissionsReady(true);
-    }).catch(()=>{if(!cancelled){setPermissions({unrestricted:false,rules:[]});setPermissionsReady(true);}});
-    return ()=>{cancelled=true;};
-  },[user]);
+    let cancelled=false, pending=false;
+    const load=async()=>{
+      if(pending)return;
+      pending=true;
+      try{
+        const response=await fetch('/api/auth/permissions',{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(12000)});
+        const data=await response.json();
+        if(!response.ok)throw new Error();
+        if(!cancelled){setPermissions(data);setPermissionsReady(true);setPermissionError('');}
+      }catch{if(!cancelled){setPermissions({unrestricted:false,rules:[]});setPermissionsReady(true);setPermissionError('Could not verify your title access. Retry to reload your library.');}}
+      finally{pending=false;}
+    };
+    const visible=()=>{if(document.visibilityState==='visible')load();};
+    load();const timer=setInterval(visible,30000);window.addEventListener('focus',visible);
+    return ()=>{cancelled=true;clearInterval(timer);window.removeEventListener('focus',visible);};
+  },[user,permissionRetry]);
   const [route,setRoute] = useState(()=>parseRoute(window.location.pathname, window.location.search));
   const [movies,setMovies] = useState(INITIAL_MOVIES);
   const [shows,setShows] = useState(INITIAL_SHOWS);
   const [catalogState,setCatalogState] = useState('loading');
-  const [movieOffset,setMovieOffset] = useState(()=>Math.max(CATALOGUE_PAGE_SIZE*5, Number(INITIAL_CATALOG_PROGRESS.movies)||0));
-  const [seriesOffset,setSeriesOffset] = useState(()=>Math.max(CATALOGUE_PAGE_SIZE*5, Number(INITIAL_CATALOG_PROGRESS.series)||0));
+  const [movieOffset,setMovieOffset] = useState(()=>Math.max(CATALOGUE_PAGE_SIZE, Number(INITIAL_CATALOG_PROGRESS.movies)||0));
+  const [seriesOffset,setSeriesOffset] = useState(()=>Math.max(CATALOGUE_PAGE_SIZE, Number(INITIAL_CATALOG_PROGRESS.series)||0));
   const [movieHasMore,setMovieHasMore] = useState(()=>INITIAL_CATALOG_PROGRESS.moviesDone!==true);
   const [seriesHasMore,setSeriesHasMore] = useState(()=>INITIAL_CATALOG_PROGRESS.seriesDone!==true);
   const [loadingMore,setLoadingMore] = useState({movie:false,series:false});
   const [catalogNotice,setCatalogNotice] = useState('');
-  const [tmdbResults,setTmdbResults] = useState([]);
+  const [searchFilters,setSearchFilters] = useState(DEFAULT_SEARCH_FILTERS);
+  const titleSearch = useTitleSearch({ active: route.kind === 'search', query: route.query || '', mediaType: searchFilters.mediaType, normalize: normaliseTmdb });
+  const tmdbResults = titleSearch.items;
   const [tmdbDetail,setTmdbDetail] = useState(null);
   const [tmdbDetailState,setTmdbDetailState] = useState('idle');
   const [tmdbShowInfo,setTmdbShowInfo] = useState(null);
   const [tmdbSeasonInfo,setTmdbSeasonInfo] = useState(null);
   const [tmdbSeasonState,setTmdbSeasonState] = useState('idle');
-  const [tmdbSearchState,setTmdbSearchState] = useState('idle');
   const pageRequests = useRef(new Set());
   const [query,setQuery] = useState('');
-  const [saved,setSaved] = useState(INITIAL_WATCHLIST.keys);
-  const [savedSnapshots,setSavedSnapshots] = useState(INITIAL_WATCHLIST.snapshots);
-  const [recentTitles,setRecentTitles] = useState(INITIAL_RECENT);
+  const watchlist = useWatchlist(user.userId, INITIAL_WATCHLIST);
+  const { saved, savedSnapshots, toggleSaved } = watchlist;
+  const [recentTitles,setRecentTitles] = useState(()=>readArrayStorage(`grand-line-recent:${user.userId}`).filter(entry=>entry&&entry.title&&typeof entry.title.name==='string'&&titleIdentity(entry.title)===entry.key));
   const [menuOpen,setMenuOpen] = useState(false);
+  useEffect(()=>{
+    if(!menuOpen)return;
+    const dismiss=event=>{if(event.key==='Escape'){setMenuOpen(false);document.querySelector('.q-mobile-toggle')?.focus();}};
+    document.addEventListener('keydown',dismiss);
+    return ()=>document.removeEventListener('keydown',dismiss);
+  },[menuOpen]);
   const [season,setSeason] = useState(route.season||1);
   const [episode,setEpisode] = useState(route.episode||1);
-  const [heroIndex,setHeroIndex] = useState(1);
+  const [heroIndex,setHeroIndex] = useState(0);
+  const [heroPaused,setHeroPaused] = useState(false);
+  const [systemReducedMotion,setSystemReducedMotion] = useState(()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  useEffect(()=>{const media=window.matchMedia('(prefers-reduced-motion: reduce)');const update=()=>setSystemReducedMotion(media.matches);media.addEventListener('change',update);return ()=>media.removeEventListener('change',update);},[]);
   const [preferences,setPreferences]=useState(()=>({...{theme:'ocean',autoRotate:true,reduceMotion:false,compactCards:false,showRatings:true},...readJsonStorage('grand-line-preferences-v1',{})}));
   const [settingsSaved,setSettingsSaved]=useState(false);
   const updatePreference=(key,value)=>setPreferences(previous=>({...previous,[key]:value}));
@@ -145,17 +171,9 @@ function QwertyApp({user}){
     const map = new Map();
     [...SEED,...movies,...shows].forEach(t=>map.set(titleIdentity(t) || `${t.mediaType||'movie'}-${t.tmdbId||t.imdbId||t.id}`,t));
     const catalogue=[...map.values()];
-    if(!permissionsReady||permissions.unrestricted)return catalogue;
-    const rules=permissions.rules||[];
-    const allows=rules.filter(r=>r.effect==='allow');
-    const denies=rules.filter(r=>r.effect==='deny');
-    const matches=(rule,t)=>{
-      if(rule.rule_type==='title')return rule.rule_value===`${t.mediaType==='tv'?'tv':'movie'}:${t.tmdbId||t.imdbId||t.id}`;
-      if(rule.rule_type==='media_type')return rule.rule_value===t.mediaType;
-      if(rule.rule_type==='genre')return (t.genres||[]).some(g=>g.toLowerCase()===rule.rule_value.toLowerCase());
-      return false;
-    };
-    return catalogue.filter(t=>allows.some(r=>matches(r,t))&&!denies.some(r=>matches(r,t)));
+    if(!permissionsReady)return [];
+    if(permissions.unrestricted)return catalogue;
+    return catalogue.filter(title=>canViewTitle(title,permissions));
   },[movies,shows,permissions,permissionsReady]);
 
   const featuredMovies = useMemo(()=>{
@@ -169,10 +187,10 @@ function QwertyApp({user}){
   const heroSlides=featuredMovies.length?featuredMovies:[...currentYearMovies].sort((a,b)=>(Number(b.popularity)||0)-(Number(a.popularity)||0)).slice(0,6);
   const featured=heroSlides[heroIndex%Math.max(1,heroSlides.length)]||{name:`This year's hits are loading`,year:new Date().getFullYear(),mediaType:'movie',rating:'—',genres:[],overview:'The latest releases for this year are being gathered. Please refresh shortly.',backdrop:'',poster:''};
   useEffect(()=>{
-    if(route.kind!=='home'||heroSlides.length<2||!preferences.autoRotate||preferences.reduceMotion)return;
+    if(route.kind!=='home'||heroSlides.length<2||!preferences.autoRotate||preferences.reduceMotion||systemReducedMotion||heroPaused)return;
     const timer=setInterval(()=>setHeroIndex(i=>(i+1)%heroSlides.length),8500);
     return ()=>clearInterval(timer);
-  },[route.kind,heroSlides.length,preferences.autoRotate,preferences.reduceMotion]);
+  },[route.kind,heroSlides.length,preferences.autoRotate,preferences.reduceMotion,systemReducedMotion,heroPaused]);
 
   // Warm the browser cache for all hero backdrops before the carousel advances.
   useEffect(()=>{
@@ -186,11 +204,10 @@ function QwertyApp({user}){
     return ()=>{images.length=0;};
   },[heroSlides]);
 
-  useEffect(()=>{writeJsonStorage('qwerty-catalog-movies-v2',movies);},[movies]);
-  useEffect(()=>{writeJsonStorage('qwerty-catalog-series-v2',shows);},[shows]);
-  useEffect(()=>{writeJsonStorage('qwerty-watchlist-v4',saved);},[saved]);
-  useEffect(()=>{writeJsonStorage('qwerty-watchlist-snapshots-v1',savedSnapshots);},[savedSnapshots]);
-  useEffect(()=>{writeJsonStorage('prism-recent-v1',recentTitles.slice(0,30));},[recentTitles]);
+  useEffect(()=>{if(writeJsonStorage('qwerty-catalog-movies-v2',movies))writeJsonStorage('qwerty-catalog-progress-v1',{...readJsonStorage('qwerty-catalog-progress-v1',{}),movies:movieOffset,moviesDone:!movieHasMore});},[movies,movieOffset,movieHasMore]);
+  useEffect(()=>{if(writeJsonStorage('qwerty-catalog-series-v2',shows))writeJsonStorage('qwerty-catalog-progress-v1',{...readJsonStorage('qwerty-catalog-progress-v1',{}),series:seriesOffset,seriesDone:!seriesHasMore});},[shows,seriesOffset,seriesHasMore]);
+
+  useEffect(()=>{writeJsonStorage(`grand-line-recent:${user.userId}`,recentTitles.slice(0,30));},[recentTitles]);
 
   useEffect(()=>{
     const onPop=()=>{setRoute(parseRoute(window.location.pathname, window.location.search));setMenuOpen(false);};
@@ -204,6 +221,8 @@ function QwertyApp({user}){
 
   useEffect(()=>{
     let cancelled=false;
+    const controller=new AbortController();
+    const fetchPage=(url,options={})=>fetch(url,{...options,signal:AbortSignal.any([controller.signal,AbortSignal.timeout(12000)])});
     const load=async()=>{
       const cachedMovies=(()=>{try{return JSON.parse(localStorage.getItem('qwerty-catalog-movies-v2')||'[]')}catch{return []}})();
       const cachedShows=(()=>{try{return JSON.parse(localStorage.getItem('qwerty-catalog-series-v2')||'[]')}catch{return []}})();
@@ -216,34 +235,34 @@ function QwertyApp({user}){
       };
       const discover=(kind,page,extra={},label='general',anime=false,sortBy='popularity.desc')=>{
         const params=new URLSearchParams({path:`discover/${kind}`,page:String(page),sort_by:sortBy,...extra});
-        return fetch(`/api/tmdb?${params.toString()}`,{credentials:'same-origin'})
+        return fetchPage(`/api/tmdb?${params.toString()}`,{credentials:'same-origin'})
           .then(r=>r.json().then(data=>{if(!r.ok)throw new Error(data.error||`TMDb ${label} discovery failed`);return data;}))
           .then(data=>({source:'tmdb',kind,data,anime}));
       };
       try{
         const requests=[];
         // Broad fallback catalogue.
-        for(const kind of ['movie','series'])for(const skip of [0,20,40,60,80]){
+        for(const kind of ['movie','series'])for(const skip of [0]){
           const suffix=skip?`/skip=${skip}`:'';
-          requests.push(fetch(`https://v3-cinemeta.strem.io/catalog/${kind}/top${suffix}.json`)
+          requests.push(()=>fetchPage(`https://v3-cinemeta.strem.io/catalog/${kind}/top${suffix}.json`)
             .then(r=>{if(!r.ok)throw new Error(`Catalog ${r.status}`);return r.json();})
             .then(data=>({source:'cinemeta',kind,data})));
         }
-        for(const kind of ['movie','tv'])for(const page of [1,2,3])requests.push(discover(kind,page));
+        for(const kind of ['movie','tv'])for(const page of [1])requests.push(()=>discover(kind,page));
         // Current-calendar-year hit feed powers the home hero. The year and end date roll forward automatically.
         const currentYear=new Date().getFullYear();
         const today=new Date().toISOString().slice(0,10);
-        for(const page of [1,2])requests.push(discover('movie',page,{'primary_release_date.gte':`${currentYear}-01-01`,'primary_release_date.lte':today,'vote_average.gte':'6.5','vote_count.gte':'25'},'latest',false,'popularity.desc'));
+        for(const page of [1])requests.push(()=>discover('movie',page,{'primary_release_date.gte':`${currentYear}-01-01`,'primary_release_date.lte':today,'vote_average.gte':'6.5','vote_count.gte':'25'},'latest',false,'popularity.desc'));
         // Region-specific shelves: do not infer country from the global top charts.
         // India spans several original languages, so query each language rather
         // than treating the global charts as an Indian catalogue.
-        for(const language of ['hi','ta','te','ml','bn','mr','kn'])for(const page of [1,2])
-          requests.push(discover('movie',page,{with_original_language:language,region:'IN'},'Indian'));
-        for(const page of [1,2])
-          requests.push(discover('tv',page,{with_origin_country:'IN'},'Indian'));
+        for(const language of ['hi','ta','te','ml','bn','mr','kn'])for(const page of [1])
+          requests.push(()=>discover('movie',page,{with_original_language:language,region:'IN'},'Indian'));
+        for(const page of [1])
+          requests.push(()=>discover('tv',page,{with_origin_country:'IN'},'Indian'));
         // Korean titles are reliably identified by their original language.
-        for(const kind of ['movie','tv'])for(const page of [1,2])
-          requests.push(discover(kind,page,{with_original_language:'ko'},'Korean'));
+        for(const kind of ['movie','tv'])for(const page of [1])
+          requests.push(()=>discover(kind,page,{with_original_language:'ko'},'Korean'));
         // Targeted genre discovery keeps specialist shelves populated even when
         // the global popular pages happen not to contain enough matching titles.
         const genreFeeds=[
@@ -252,23 +271,23 @@ function QwertyApp({user}){
           {movie:'27|53',tv:'27|53'},
           {movie:'80|9648',tv:'80|9648'}
         ];
-        for(const feed of genreFeeds)for(const kind of ['movie','tv'])for(const page of [1,2])
-          requests.push(discover(kind,page,{with_genres:feed[kind]},'genre'));
+        for(const feed of genreFeeds)for(const kind of ['movie','tv'])for(const page of [1])
+          requests.push(()=>discover(kind,page,{with_genres:feed[kind]},'genre'));
         // Japanese animation remains its own dedicated collection.
-        for(const kind of ['movie','tv'])for(const page of [1,2])
-          requests.push(discover(kind,page,{with_genres:'16',with_original_language:'ja'},'anime',true));
+        for(const kind of ['movie','tv'])for(const page of [1])
+          requests.push(()=>discover(kind,page,{with_genres:'16',with_original_language:'ja'},'anime',true));
 
-        const results=await Promise.allSettled(requests);
-        for(const result of results){
-          if(result.status!=='fulfilled')continue;
-          const {source,kind,data,anime}=result.value;
+        await loadCatalogPages(requests,({source,kind,data,anime})=>{
           const mediaType=kind==='series'?'series':kind;
           const rawItems=Array.isArray(data.results)?data.results:(Array.isArray(data.metas)?data.metas:[]);
-          for(const raw of rawItems){
-            const item=source==='tmdb'?normaliseTmdb(raw,kind,anime):normalise(raw,mediaType);
-            add(kind==='tv'||kind==='series'?'series':'movie',item);
+          const incoming=rawItems.map(raw=>source==='tmdb'?normaliseTmdb(raw,kind,anime):normalise(raw,mediaType)).filter(Boolean);
+          incoming.forEach(item=>add(kind==='tv'||kind==='series'?'series':'movie',item));
+          if(incoming.length){
+            const update=kind==='movie'?setMovies:setShows;
+            update(previous=>mergeCatalogPage(previous,incoming,CATALOGUE_TARGET));
+            setCatalogState('ready');
           }
-        }
+        },controller.signal);
         if(cancelled)return;
         if(nextMovies.size)setMovies(previous=>mergeCatalogPage(previous,[...nextMovies.values()],CATALOGUE_TARGET));
         if(nextShows.size)setShows(previous=>mergeCatalogPage(previous,[...nextShows.values()],CATALOGUE_TARGET));
@@ -278,7 +297,7 @@ function QwertyApp({user}){
         if(!cancelled)setCatalogState(nextMovies.size||nextShows.size||cachedMovies.length||cachedShows.length?'ready':'offline');
       }
     };
-    load();return()=>{cancelled=true;};
+    load();return()=>{cancelled=true;controller.abort();};
   },[]);
 
   const loadMore = useCallback(async(kind)=>{
@@ -302,11 +321,8 @@ function QwertyApp({user}){
       const data=await response.json();
       const metas=Array.isArray(data.metas)?data.metas:[];
       const incoming=metas.map(raw=>normalise(raw,kind)).filter(Boolean);
-      const currentItems=isMovie?movies:shows;
-      const mergedItems=mergeCatalogPage(currentItems,incoming,CATALOGUE_TARGET);
-      const cacheKey=isMovie?'qwerty-catalog-movies-v2':'qwerty-catalog-series-v2';
-      const cacheSaved=writeJsonStorage(cacheKey,mergedItems);
-      if(isMovie)setMovies(mergedItems); else setShows(mergedItems);
+      if(isMovie)setMovies(previous=>mergeCatalogPage(previous,incoming,CATALOGUE_TARGET));
+      else setShows(previous=>mergeCatalogPage(previous,incoming,CATALOGUE_TARGET));
       const nextOffset=nextCatalogOffset(currentOffset,metas.length);
       if(isMovie){
         setMovieOffset(nextOffset);
@@ -315,12 +331,7 @@ function QwertyApp({user}){
         setSeriesOffset(nextOffset);
         setSeriesHasMore(metas.length===CATALOGUE_PAGE_SIZE && nextOffset<CATALOGUE_TARGET);
       }
-      if(cacheSaved){
-        const progress=readJsonStorage('qwerty-catalog-progress-v1',{});
-        writeJsonStorage('qwerty-catalog-progress-v1',{...progress,[isMovie?'movies':'series']:nextOffset,[isMovie?'moviesDone':'seriesDone']:metas.length!==CATALOGUE_PAGE_SIZE});
-      }
       if(metas.length===0)setCatalogNotice(`The source returned no more ${isMovie?'movies':'series'}.`);
-      else if(!cacheSaved)setCatalogNotice('Loaded this batch for this session, but browser storage is full. Later pages will be fetched again after a refresh.');
       else if(incoming.length===0)setCatalogNotice('This page contained no new valid titles. You can continue to the next page.');
       else setCatalogState('ready');
     }catch(error){
@@ -331,35 +342,6 @@ function QwertyApp({user}){
       setLoadingMore(previous=>({...previous,[kind]:false}));
     }
   },[movieOffset,seriesOffset,movies,shows,movieHasMore,seriesHasMore]);
-
-  useEffect(()=>{
-    if(route.kind!=='search' || !(route.query||'').trim()) {
-      setTmdbResults([]);
-      setTmdbSearchState('idle');
-      return;
-    }
-    const controller = new AbortController();
-    const term = (route.query || '').trim();
-    setTmdbSearchState('loading');
-    Promise.all(['movie','tv'].map(async mediaType=>{
-      const params = new URLSearchParams({path:`search/${mediaType}`,query:term,page:'1'});
-      const response = await fetch(`/api/tmdb?${params.toString()}`,{signal:controller.signal});
-      const data = await response.json();
-      if(!response.ok) throw new Error(data.error || 'TMDb search failed.');
-      return (data.results||[]).map(item=>normaliseTmdb(item,mediaType)).filter(Boolean);
-    })).then(groups=>{
-      if(controller.signal.aborted)return;
-      const merged = groups.flat().sort((a,b)=>Number(b.rating)-Number(a.rating));
-      setTmdbResults(merged);
-      setTmdbSearchState('ready');
-    }).catch(error=>{
-      if(controller.signal.aborted)return;
-      console.warn('TMDb search unavailable',error);
-      setTmdbResults([]);
-      setTmdbSearchState('error');
-    });
-    return ()=>controller.abort();
-  },[route.kind,route.query]);
 
   useEffect(()=>{
     if(route.kind!=='detail' || route.mediaType!=='tv' || !/^\d+$/.test(String(route.id||''))) { setTmdbShowInfo(null); setTmdbSeasonInfo(null); setTmdbSeasonState('idle'); return; }
@@ -391,13 +373,14 @@ function QwertyApp({user}){
     setRoute(parseRoute(window.location.pathname, window.location.search)); setMenuOpen(false); window.scrollTo({top:0,behavior:'auto'});
   },[]);
 
+  const availableTitles=useMemo(()=>[...allTitles,...savedSnapshots.filter(entry=>entry.title&&canViewTitle(entry.title,permissions)).map(entry=>entry.title)],[allTitles,savedSnapshots,permissions]);
   const resolveTitle = useCallback((r)=>{
     if(!r || r.kind!=='detail') return null;
-    const found=allTitles.find(t=>titleMatchesRoute(t,r));
+    const found=availableTitles.find(t=>titleMatchesRoute(t,r));
     if(found) return found;
     const parsedId=parseMediaId(r.id);
     return {id:r.id,tmdbId:parsedId?.kind==='tmdb'?parsedId.value:null,imdbId:parsedId?.kind==='imdb'?parsedId.value:null,name:`${r.mediaType==='tv'?'Series':'Movie'} ${r.id}`,year:'—',type:r.mediaType==='tv'?'TV Show':'Movie',mediaType:r.mediaType,genres:['Explore'],genre:'Explore',rating:'—',runtime:'',poster:'',backdrop:'',overview:'This title was opened by its catalogue ID. Details may appear when metadata is available.',tagline:'NOW SHOWING'};
-  },[allTitles,recentTitles]);
+  },[availableTitles]);
 
   useEffect(()=>{
     const numericId=/^\d+$/.test(String(route.id||''));
@@ -417,51 +400,28 @@ function QwertyApp({user}){
   },[route.kind,route.id,route.mediaType,allTitles]);
 
   const requestedTitle=resolveTitle(route);
-  const remoteDetailAllowed = Boolean(tmdbDetail && (permissions.unrestricted || ((permissions.rules||[]).some(r=>r.effect==='allow' && (r.rule_type==='media_type' && r.rule_value===tmdbDetail.mediaType || r.rule_type==='title' && r.rule_value===`${tmdbDetail.mediaType}:${tmdbDetail.tmdbId}` || r.rule_type==='genre' && (tmdbDetail.genres||[]).some(g=>g.toLowerCase()===String(r.rule_value).toLowerCase()))) && !(permissions.rules||[]).some(r=>r.effect==='deny' && (r.rule_type==='media_type' && r.rule_value===tmdbDetail.mediaType || r.rule_type==='title' && r.rule_value===`${tmdbDetail.mediaType}:${tmdbDetail.tmdbId}` || r.rule_type==='genre' && (tmdbDetail.genres||[]).some(g=>g.toLowerCase()===String(r.rule_value).toLowerCase()))))));
-  const selected=requestedTitle&&allTitles.some(t=>titleIdentity(t)===titleIdentity(requestedTitle))?requestedTitle:(remoteDetailAllowed?tmdbDetail:null);
+  const remoteDetailAllowed = Boolean(tmdbDetail && canViewTitle(tmdbDetail,permissions));
+  const selected=requestedTitle&&availableTitles.some(t=>titleIdentity(t)===titleIdentity(requestedTitle))?requestedTitle:(remoteDetailAllowed?tmdbDetail:null);
   const listForRoute = useMemo(()=>{
     if(route.kind==='settings') return [];
     if(route.kind==='watchlist'){
       const live=allTitles.filter(t=>isTitleSaved(t,saved));
       const liveKeys=new Set(live.map(titleIdentity));
-      const snapshots=savedSnapshots.filter(entry=>saved.includes(entry.key)&&!liveKeys.has(entry.key)&&entry.title).map(entry=>entry.title);
+      const snapshots=savedSnapshots.filter(entry=>saved.includes(entry.key)&&!liveKeys.has(entry.key)&&entry.title&&canViewTitle(entry.title,permissions)).map(entry=>entry.title);
       return [...live,...snapshots];
     }
     if(route.kind==='search'){
-      const local=allTitles.filter(t=>`${t.name} ${(t.genres||[]).join(' ')} ${t.year} ${t.language||''} ${t.country||''}`.toLowerCase().includes((route.query||query).toLowerCase()));
-      const remoteAllowed = tmdbResults.filter(t => {
-        if (permissions.unrestricted) return true;
-        const matchesPermissionRule = rule => {
-          if (rule.rule_type === 'media_type') return rule.rule_value === t.mediaType;
-          if (rule.rule_type === 'title') return rule.rule_value === String(t.mediaType) + ':' + String(t.tmdbId);
-          if (rule.rule_type === 'genre') return (t.genres || []).some(g => g.toLowerCase() === String(rule.rule_value).toLowerCase());
-          return false;
-        };
-        const rules = permissions.rules || [];
-        return rules.some(rule => rule.effect === 'allow' && matchesPermissionRule(rule))
-          && !rules.some(rule => rule.effect === 'deny' && matchesPermissionRule(rule));
-      });
-      const seen=new Set(local.map(t=>titleIdentity(t)));
-      return [...local,...remoteAllowed.filter(t=>!seen.has(titleIdentity(t)))];
+      const term = (route.query || '').trim().toLowerCase();
+      if (!term) return [];
+      const local=allTitles.filter(t=>`${t.name} ${(t.genres||[]).join(' ')} ${t.year} ${t.language||''} ${t.country||''}`.toLowerCase().includes(term));
+      const remoteAllowed = tmdbResults.filter(title=>canViewTitle(title,permissions));
+      const seen=new Set(remoteAllowed.map(titleIdentity));
+      return filterSearchTitles([...remoteAllowed, ...local.filter(t=>!seen.has(titleIdentity(t)))], searchFilters);
     }
     if(route.kind==='catalog')return allTitles.filter(t=>route.section==='Anime'?t.type==='Anime':route.section==='TV Show'?t.mediaType==='tv'&&t.type!=='Anime':t.mediaType==='movie'&&t.type!=='Anime');
     return allTitles;
-  },[allTitles,route,query,saved,savedSnapshots,tmdbResults,permissions]);
+  },[allTitles,route,saved,savedSnapshots,tmdbResults,permissions,searchFilters]);
 
-  const toggleSaved=(t)=>{
-    const key=titleIdentity(t);
-    if(!key) return;
-    const aliases=titleAliases(t).map(alias=>`legacy:${alias}`);
-    const currentlySaved=isTitleSaved(t,saved);
-    if(currentlySaved){
-      setSaved(previous=>previous.filter(value=>value!==key&&!aliases.includes(value)));
-      setSavedSnapshots(previous=>previous.filter(entry=>entry.key!==key));
-    }else{
-      setSaved(previous=>[...new Set([...previous.filter(value=>!aliases.includes(value)),key])]);
-      const snapshot=makeTitleSnapshot(t);
-      setSavedSnapshots(previous=>[...previous.filter(entry=>entry.key!==key),{key,title:snapshot}]);
-    }
-  };
   const openTitle=(t)=>{
     const id=t.tmdbId||t.imdbId||t.id;
     const type=t.mediaType==='tv'?'tv':'movie';
@@ -495,9 +455,9 @@ function QwertyApp({user}){
     const byGenre=(name)=>allTitles.filter(t=>(t.genres||[]).some(g=>g.toLowerCase()===name.toLowerCase()));
     const india = allTitles.filter(t=>['hi','ta','te','ml','bn','mr','kn'].includes(t.language) || /india|in/.test(t.country));
     const korean = allTitles.filter(t=>t.language==='ko' || /korea|kr/.test(t.country));
-    const continueItems=recentTitles.map(entry=>({...entry.title,_resumeSeason:entry.season||1,_resumeEpisode:entry.episode||1}));
+    const continueItems=recentTitles.filter(entry=>entry.title&&canViewTitle(entry.title,permissions)).map(entry=>({...entry.title,_resumeSeason:entry.season||1,_resumeEpisode:entry.episode||1}));
     return [
-      ...(continueItems.length?[{title:'Continue Watching',items:continueItems.slice(0,12)}]:[]),
+      ...(continueItems.length?[{title:'Recently opened',items:continueItems.slice(0,12)}]:[]),
       {title:'🔥 Trending Movies',items:movieList.slice(0,24)},
       {title:'Popular TV Shows',items:showList.slice(0,24)},
       {title:'Anime Universe',items:animeList.slice(0,24)},
@@ -514,20 +474,23 @@ function QwertyApp({user}){
       {title:'🎎 Korean Picks',items:korean.slice(0,24)},
       {title:'🎨 Must-Watch Animation',items:byGenre('Animation').slice(0,24)}
     ].filter(r=>r.items.length);
-  },[allTitles]);
+  },[allTitles,recentTitles,permissions]);
 
   if(!permissionsReady)return <div className="q-auth-screen"><div className="q-auth-card"><span className="q-mark">☠</span><p>Loading your content permissions…</p></div></div>;
   return <div className="q-app" data-theme={preferences.theme} data-motion={preferences.reduceMotion?'reduced':'full'} data-card-density={preferences.compactCards?'compact':'comfortable'} data-show-ratings={preferences.showRatings?'yes':'no'}>
+    <a className="q-skip-link" href="#main-content">Skip to content</a>
+    {permissionError&&<div className="q-watchlist-status q-global-notice" role="alert"><p>{permissionError}</p><button onClick={()=>setPermissionRetry(value=>value+1)}>Retry access</button></div>}
+    {watchlist.error&&<div className="q-watchlist-status q-global-notice" role="alert"><p>{watchlist.error}</p><button onClick={watchlist.retry}>Retry sync</button></div>}
     <header className="q-nav">
       <button className="q-brand" onClick={(event)=>{navigate('/');event.currentTarget.blur();}} aria-label="GRAND LINE home"><span className="q-mark"><Play size={21} fill="currentColor"/></span><span className="q-brand-label">GRAND LINE</span></button>
-      <button className="q-mobile-toggle" onClick={()=>setMenuOpen(v=>!v)} aria-label="Toggle menu">{menuOpen?<X/>:<Menu/>}</button>
-      <nav className={menuOpen?'q-links open':'q-links'} aria-label="Main navigation">
+      <button className="q-mobile-toggle" onClick={()=>setMenuOpen(v=>!v)} aria-label="Toggle menu" aria-expanded={menuOpen} aria-controls="main-navigation">{menuOpen?<X/>:<Menu/>}</button>
+      <nav id="main-navigation" className={menuOpen?'q-links open':'q-links'} aria-label="Main navigation">
         {navItems.map(({label,path,icon:Icon})=><button title={label} key={path} className={(path==='/'?route.kind==='home':path==='/movies'?route.section==='Movie'&&route.kind==='catalog':path==='/tv'?route.section==='TV Show'&&route.kind==='catalog':path==='/anime'?route.section==='Anime'&&route.kind==='catalog':path==='/settings'?route.kind==='settings':route.kind==='watchlist')?'active':''} onClick={(event)=>{navigate(path);setMenuOpen(false);event.currentTarget.blur();}}><Icon size={19}/><span className="q-link-label">{label}</span></button>)}
       </nav>
     </header>
-    <form className="q-search" onSubmit={submitSearch}><Search size={19}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search titles..." aria-label="Search catalogue"/><button type="submit">Go</button></form>
+    <form className="q-search" role="search" onSubmit={submitSearch}><Search size={19}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search titles..." aria-label="Search catalogue" maxLength={200}/><button type="submit">Go</button></form>
 
-    {route.kind==='detail'&&!selected&&/^\d+$/.test(String(route.id||''))&&!allTitles.some(t=>titleMatchesRoute(t,route))&&tmdbDetailState!=='error'&&tmdbDetailState!=='ready' ? <main className="q-results-page"><div className="q-empty"><Compass size={30}/><h1>Loading title…</h1><p>Fetching title details and checking your Grand Line access.</p></div></main> : route.kind==='detail'&&!selected ? <main className="q-results-page"><div className="q-empty"><Compass size={30}/><h1>Title not available</h1><p>This title isn't included in your Grand Line access permissions.</p><button className="q-primary" onClick={()=>navigate('/')}>Back to your library</button></div></main> : selected ? <main className="q-detail">
+    {route.kind==='detail'&&!selected&&/^\d+$/.test(String(route.id||''))&&!allTitles.some(t=>titleMatchesRoute(t,route))&&tmdbDetailState!=='error'&&tmdbDetailState!=='ready' ? <main id="main-content" tabIndex={-1} className="q-results-page"><div className="q-empty"><Compass size={30}/><h1>Loading title…</h1><p>Fetching title details and checking your Grand Line access.</p></div></main> : route.kind==='detail'&&!selected ? <main id="main-content" tabIndex={-1} className="q-results-page"><div className="q-empty"><Compass size={30}/><h1>Title not available</h1><p>This title isn't included in your Grand Line access permissions.</p><button className="q-primary" onClick={()=>navigate('/')}>Back to your library</button></div></main> : selected ? <main id="main-content" tabIndex={-1} className="q-detail">
       <button className="q-back" onClick={()=>navigate(-1)}><ArrowLeft size={16}/> Back to browse</button>
       <section className="q-detail-hero" style={{'--detail-backdrop':`url(${selected.backdrop||selected.poster||''})`}}>
         <div className="q-detail-content">
@@ -545,16 +508,16 @@ function QwertyApp({user}){
         {selected.mediaType==='tv'&&<div className="q-tv-browser"><div className="q-tv-toolbar"><div className="q-tv-count"><strong>{tmdbShowInfo?.number_of_seasons ?? '—'}</strong><span>Seasons</span><i>·</i><strong>{tmdbSeasonInfo?.episodes?.length ?? '—'}</strong><span>Selected season</span><i>·</i><strong>{(tmdbShowInfo?.seasons||[]).reduce((total,item)=>total+(Number(item.episode_count)||0),0)||'—'}</strong><span>Total episodes</span></div><label>Season <select value={season} onChange={e=>updateEpisode('season',e.target.value)}>{(tmdbShowInfo?.seasons||[]).filter(item=>item.season_number>0).map(item=><option key={item.id||item.season_number} value={item.season_number}>Season {item.season_number} · {item.episode_count} episodes</option>)}</select></label><label>Episode <input type="number" min="1" max={tmdbSeasonInfo?.episodes?.length||999} value={episode} onChange={e=>updateEpisode('episode',e.target.value)}/></label><button type="button" className="q-episode-step" onClick={()=>updateEpisode('episode',episode-1)} disabled={episode<=1}>Previous</button><button type="button" className="q-episode-step" onClick={()=>updateEpisode('episode',episode+1)} disabled={Boolean(tmdbSeasonInfo?.episodes?.length&&episode>=tmdbSeasonInfo.episodes.length)}>Next episode <ChevronRight size={14}/></button></div><div className="q-tv-episode-list"><div className="q-tv-list-heading"><strong>Season {season} episodes</strong><span>{tmdbSeasonState==='loading'?'Loading episodes…':tmdbSeasonInfo?.episodes?.length?tmdbSeasonInfo.episodes.length+' episodes':'Episode guide unavailable'}</span></div>{(tmdbSeasonInfo?.episodes||[]).map(item=><button type="button" key={item.id||item.episode_number} className={Number(episode)===item.episode_number?'q-tv-episode active':'q-tv-episode'} onClick={()=>updateEpisode('episode',item.episode_number)}><span className="q-tv-episode-number">{item.episode_number}</span>{item.still_path?<img src={'https://image.tmdb.org/t/p/w300'+item.still_path} alt=""/>:<span className="q-tv-no-still">GRAND LINE</span>}<span className="q-tv-episode-copy"><strong>{item.name||'Episode '+item.episode_number}</strong><small>{item.air_date||'Release date unavailable'}{item.runtime?' · '+item.runtime+' min':''}</small><span>{item.overview||'No episode description available.'}</span></span><span className="q-tv-play"><Play size={15} fill="currentColor"/></span></button>)}</div></div>}
         <p className="q-fineprint"><Info size={13}/> Playback availability depends on Nxsha and its third-party providers. Only embed content you are authorized to access or make available.</p>
       </section>
-    </main> : <main>
+    </main> : <main id="main-content" tabIndex={-1}>
       {route.kind==='home'&&<>
         <section className="q-hero q-hero-carousel" style={{'--hero-backdrop':`url(${featured.backdrop||featured.poster||''})`}}>
           <div key={featured.tmdbId||featured.id||featured.name} className="q-hero-art" style={{backgroundImage:`url("${featured.backdrop||featured.poster||''}")`}}/>
-          <div className="q-hero-shade"/><div key={featured.tmdbId||featured.id||featured.name} className="q-hero-copy q-hero-copy-enter"><span className="q-eyebrow"><span className="q-live-dot"/> NOW BOARDING · LATEST FILMS</span><p className="q-feature-label">FEATURED MOVIE · {String(heroIndex%Math.max(1,heroSlides.length)+1).padStart(2,'0')} / {String(heroSlides.length).padStart(2,'0')}</p><h1>{featured.name}</h1><div className="q-meta"><span><Star size={14} fill="currentColor"/> {featured.rating}</span><i/>{featured.year}<i/>Movie<i/>{(featured.genres||[]).slice(0,2).join(' · ')}</div><p className="q-hero-desc">{featured.overview}</p><div className="q-detail-actions">{heroSlides.length>0?<><button className="q-primary" onClick={()=>openTitle(featured)}><Play size={17} fill="currentColor"/> Watch now</button><button className="q-secondary" onClick={()=>toggleSaved(featured)}><Plus size={16}/> My List</button></>:<span className="q-hero-loading">Gathering this year's popular releases…</span>}{heroSlides.length>1&&<button className="q-icon-btn" title="Next featured movie" onClick={()=>setHeroIndex(i=>(i+1)%heroSlides.length)}><ChevronRight size={18}/></button>}</div></div>
-          <div className="q-hero-bottom"><span>GRAND LINE · THE SEA OF CINEMA</span>{heroSlides.length>1&&<div className="q-hero-controls"><button className="q-hero-arrow" aria-label="Previous featured movie" onClick={()=>setHeroIndex(i=>(i-1+heroSlides.length)%heroSlides.length)}>‹</button><div className="q-hero-dots">{heroSlides.map((movie,index)=><button key={movie.tmdbId||movie.id||index} className={index===heroIndex%heroSlides.length?'active':''} aria-label={`Show ${movie.name}`} onClick={()=>setHeroIndex(index)}/>)}</div><button className="q-hero-arrow" aria-label="Next featured movie" onClick={()=>setHeroIndex(i=>(i+1)%heroSlides.length)}>›</button></div>}</div>
+          <div className="q-hero-shade"/><div key={featured.tmdbId||featured.id||featured.name} className="q-hero-copy q-hero-copy-enter"><span className="q-eyebrow"><span className="q-live-dot"/> NOW BOARDING · LATEST FILMS</span><p className="q-feature-label">FEATURED MOVIE · {String(heroIndex%Math.max(1,heroSlides.length)+1).padStart(2,'0')} / {String(heroSlides.length).padStart(2,'0')}</p><h1>{featured.name}</h1><div className="q-meta"><span><Star size={14} fill="currentColor"/> {featured.rating}</span><i/>{featured.year}<i/>Movie<i/>{(featured.genres||[]).slice(0,2).join(' · ')}</div><p className="q-hero-desc">{featured.overview}</p><div className="q-detail-actions">{heroSlides.length>0?<><button className="q-primary" onClick={()=>openTitle(featured)}><Play size={17} fill="currentColor"/> Watch now</button><button className="q-secondary" disabled={!watchlist.ready} onClick={()=>toggleSaved(featured)}><Plus size={16}/> My List</button></>:<span className="q-hero-loading">Gathering this year's popular releases…</span>}{heroSlides.length>1&&<button className="q-icon-btn" title="Next featured movie" onClick={()=>setHeroIndex(i=>(i+1)%heroSlides.length)}><ChevronRight size={18}/></button>}</div></div>
+          <div className="q-hero-bottom"><span>GRAND LINE · THE SEA OF CINEMA</span>{heroSlides.length>1&&<div className="q-hero-controls"><button className="q-hero-pause" aria-pressed={heroPaused} onClick={()=>setHeroPaused(value=>!value)}>{heroPaused?'Resume':'Pause'}</button><button className="q-hero-arrow" aria-label="Previous featured movie" onClick={()=>setHeroIndex(i=>(i-1+heroSlides.length)%heroSlides.length)}>‹</button><div className="q-hero-dots">{heroSlides.map((movie,index)=><button key={movie.tmdbId||movie.id||index} className={index===heroIndex%heroSlides.length?'active':''} aria-label={`Show ${movie.name}`} aria-current={index===heroIndex%heroSlides.length?'true':undefined} onClick={()=>setHeroIndex(index)}/>)}</div><button className="q-hero-arrow" aria-label="Next featured movie" onClick={()=>setHeroIndex(i=>(i+1)%heroSlides.length)}>›</button></div>}</div>
         </section>
         <div className="q-catalog-shell">
           <div className="q-statusline">{catalogState==='loading'?<><LoaderCircle className="spin" size={14}/> Loading movie and series catalogues…</>:catalogState==='offline'?'Showing saved titles. Catalogue source unavailable.':catalogState==='cached'?'Showing cached catalogue while refreshing…':`Catalogue updated · ${allTitles.filter(t=>t.mediaType==='movie').length.toLocaleString()} movies · ${allTitles.filter(t=>t.mediaType==='tv').length.toLocaleString()} series`}</div>
-          {rows.map((row,i)=><Shelf key={row.title} row={row} onOpen={openTitle} saved={saved} onSave={toggleSaved} index={i}/>) }
+          {rows.map((row,i)=><Shelf key={row.title} row={row} onOpen={openTitle} saved={saved} onSave={toggleSaved} saveReady={watchlist.ready} index={i}/>) }
         </div>
       </>}
       {route.kind==='settings'&&<section className="q-results-page q-settings-page">
@@ -584,13 +547,32 @@ function QwertyApp({user}){
       </section>}
       {route.kind==='notFound'&&<section className="q-results-page q-not-found"><div className="q-empty"><Compass size={30}/><h1>Lost at sea?</h1><p>Check the URL or head back to the GRAND LINE homepage.</p><button className="q-primary" onClick={()=>navigate('/')}>Return to the deck</button></div></section>}
       {(route.kind==='catalog'||route.kind==='watchlist'||route.kind==='search')&&<section className="q-results-page">
-        <div className="q-results-heading"><div><span className="q-eyebrow">GRAND LINE LIBRARY</span><h1>{route.kind==='watchlist'?'My Watchlist':route.kind==='search'?`Search results`:route.section==='TV Show'?'TV Shows':route.section==='Anime'?'Anime':'Movies'}</h1><p>{route.kind==='search'?`Results for “${route.query}” · ${tmdbSearchState==='loading'?'Searching TMDb…':tmdbSearchState==='ready'?'TMDb catalogue search':''}`:route.kind==='watchlist'?'Your saved titles, ready for the next voyage.':'Chart the catalogue and discover your next favourite.'}</p></div><span>{listForRoute.length} TITLES</span></div>
-        <div className="q-results-grid">{listForRoute.map((item,i)=><PosterCard key={`${item.mediaType}-${item.tmdbId||item.imdbId||item.id}`} item={item} onOpen={openTitle} saved={saved} onSave={toggleSaved}/>)}</div>
-        {!listForRoute.length&&<div className="q-empty">{route.kind==='search'&&tmdbSearchState==='loading'?<><LoaderCircle className="spin"/><h2>Searching TMDb…</h2></>:route.kind==='search'&&tmdbSearchState==='error'?<><Compass size={28}/><h2>TMDb search unavailable</h2><p>Check the TMDB_BEARER_TOKEN Vercel setting and redeploy GRAND LINE.</p></>:catalogState==='loading'?<><LoaderCircle className="spin"/><h2>Loading catalogue…</h2></>:<><Compass size={28}/><h2>No titles found</h2><p>Try another search or visit another section.</p></>}</div>}
-        {(route.kind==='catalog'||route.kind==='search')&&<div className="q-load-more-wrap">
+        <div className="q-results-heading"><div><span className="q-eyebrow">GRAND LINE LIBRARY</span><h1>{route.kind==='watchlist'?'My Watchlist':route.kind==='search'?'Search results':route.section==='TV Show'?'TV Shows':route.section==='Anime'?'Anime':'Movies'}</h1><p>{route.kind==='search'?(route.query?.trim()?`Results for “${route.query.trim()}”`:'Find a movie or series for your next watch.'):route.kind==='watchlist'?'Your saved titles, ready for the next voyage.':'Chart the catalogue and discover your next favourite.'}</p></div><span>{listForRoute.length} TITLES</span></div>
+        {route.kind==='search'&&<>
+          <div className="q-discovery-filters" role="group" aria-label="Filter search results" aria-describedby="search-filter-note">
+            <label>Type<select aria-label="Type" value={searchFilters.mediaType} onChange={e=>setSearchFilters(previous=>({...previous,mediaType:e.target.value}))}><option value="all">Movies &amp; TV</option><option value="movie">Movies</option><option value="tv">TV shows</option></select></label>
+            <label>Genre<select aria-label="Genre" value={searchFilters.genre} onChange={e=>setSearchFilters(previous=>({...previous,genre:e.target.value}))}><option value="">All genres</option>{SEARCH_GENRES.map(genre=><option key={genre} value={genre}>{genre}</option>)}</select></label>
+            <label>Original language<select aria-label="Original language" value={searchFilters.language} onChange={e=>setSearchFilters(previous=>({...previous,language:e.target.value}))}><option value="">All languages</option>{SEARCH_LANGUAGES.map(([code,label])=><option key={code} value={code}>{label}</option>)}</select></label>
+            <label>Release / first air year<input inputMode="numeric" maxLength={4} placeholder="Any year" value={searchFilters.year} onChange={e=>setSearchFilters(previous=>({...previous,year:e.target.value.replace(/\D/g,'').slice(0,4)}))}/></label>
+            <label>Sort loaded titles<select aria-label="Sort loaded titles" value={searchFilters.sort} onChange={e=>setSearchFilters(previous=>({...previous,sort:e.target.value}))}><option value="popular">Popularity</option><option value="rating">Highest rated</option><option value="newest">Newest first</option><option value="title">Title A–Z</option></select></label>
+            <button type="button" className="q-discovery-reset" onClick={()=>setSearchFilters(DEFAULT_SEARCH_FILTERS)}>Reset filters</button>
+          </div>
+          <p className="q-discovery-note" id="search-filter-note">Genre, language, year and sorting apply to loaded titles. Load more results to broaden the selection. Some cached titles may have incomplete metadata.</p>
+          <p className="q-search-summary" role="status" aria-live="polite">{titleSearch.loading?'Searching… ':''}{listForRoute.length} matching {listForRoute.length===1?'title':'titles'} loaded.</p>
+        </>}
+        {route.kind==='watchlist'&&<div className="q-watchlist-status"><p role="status">{watchlist.status==='loading'?'Loading your watchlist…':watchlist.status==='saving'?'Saving your changes…':watchlist.status==='error'?'Some changes have not synced yet.':'Your watchlist syncs across your devices.'}</p>{watchlist.legacyCount>0&&<><p>{watchlist.legacyCount} saved titles from this browser can be added to your account.</p><button onClick={watchlist.importLegacy} disabled={!watchlist.ready||watchlist.importing}>{watchlist.importing?'Importing…':'Import browser list'}</button><button onClick={watchlist.dismissLegacy} disabled={watchlist.importing}>Skip import</button></>}</div>}
+        <div className="q-results-grid" aria-busy={route.kind==='search'&&titleSearch.loading}>{listForRoute.map(item=><PosterCard key={`${item.mediaType}-${item.tmdbId||item.imdbId||item.id}`} item={item} onOpen={openTitle} saved={saved} onSave={toggleSaved} saveReady={watchlist.ready}/>)}</div>
+        {!listForRoute.length&&<div className="q-empty">{route.kind==='search'?<><Compass size={28}/><h2>{titleSearch.loading?'Looking for titles…':route.query?.trim()?'No matching titles loaded':'What will you watch next?'}</h2><p>{route.query?.trim()?'Try another title, reset your filters, or load more search results below.':'Use the search field above to find movies and TV shows.'}</p></>:catalogState==='loading'?<><LoaderCircle className="spin"/><h2>Loading catalogue…</h2></>:<><Compass size={28}/><h2>No titles found</h2><p>Try another search or visit another section.</p></>}</div>}
+        {route.kind==='search'&&route.query?.trim()&&<div className="q-search-pages">
+          {titleSearch.kinds.map(kind=>{const stream=titleSearch.streams[kind];const label=kind==='movie'?'movies':'TV shows';return <div className="q-search-page" key={kind}>
+            {stream.error&&<p role="alert">{kind==='movie'?'Movies':'TV shows'}: {stream.error}</p>}
+            {stream.nextPage!==null?<button type="button" className="q-load-more" disabled={stream.status==='loading'||stream.status==='idle'} onClick={()=>titleSearch.loadMore(kind)}>{stream.status==='loading'||stream.status==='idle'?<><LoaderCircle className="spin" size={15}/> Searching {label}…</>:stream.status==='error'?`Retry ${label}`:`Load more ${label}`}</button>:<p>All available {label} results loaded.</p>}
+          </div>;})}
+        </div>}
+        {route.kind==='catalog'&&<div className="q-load-more-wrap">
           {catalogNotice&&<p className="q-load-more-note" role="status">{catalogNotice}</p>}
-          {(route.kind==='search'||route.section==='Movie'||route.section==='Anime')&&<button className="q-load-more" onClick={()=>loadMore('movie')} disabled={loadingMore.movie||!movieHasMore||!hasCatalogueCapacity(movies.length)}>{loadingMore.movie?<><LoaderCircle className="spin" size={15}/> Loading movies…</>:movieHasMore?`Load more movies · ${allTitles.filter(t=>t.mediaType==='movie').length.toLocaleString()} loaded`:'No more movies from this source'}</button>}
-          {(route.kind==='search'||route.section==='TV Show'||route.section==='Anime')&&<button className="q-load-more secondary" onClick={()=>loadMore('series')} disabled={loadingMore.series||!seriesHasMore||!hasCatalogueCapacity(shows.length)}>{loadingMore.series?<><LoaderCircle className="spin" size={15}/> Loading series…</>:seriesHasMore?`Load more series · ${allTitles.filter(t=>t.mediaType==='tv').length.toLocaleString()} loaded`:'No more series from this source'}</button>}
+          {(route.section==='Movie'||route.section==='Anime')&&<button className="q-load-more" onClick={()=>loadMore('movie')} disabled={loadingMore.movie||!movieHasMore||!hasCatalogueCapacity(movies.length)}>{loadingMore.movie?<><LoaderCircle className="spin" size={15}/> Loading movies…</>:movieHasMore?`Load more movies · ${allTitles.filter(t=>t.mediaType==='movie').length.toLocaleString()} loaded`:'No more movies from this source'}</button>}
+          {(route.section==='TV Show'||route.section==='Anime')&&<button className="q-load-more secondary" onClick={()=>loadMore('series')} disabled={loadingMore.series||!seriesHasMore||!hasCatalogueCapacity(shows.length)}>{loadingMore.series?<><LoaderCircle className="spin" size={15}/> Loading series…</>:seriesHasMore?`Load more series · ${allTitles.filter(t=>t.mediaType==='tv').length.toLocaleString()} loaded`:'No more series from this source'}</button>}
         </div>}
       </section>}
     </main>}
@@ -598,17 +580,17 @@ function QwertyApp({user}){
   </div>;
 }
 
-function Shelf({row,onOpen,saved,onSave}){
+function Shelf({row,onOpen,saved,onSave,saveReady}){
   const viewport=useRef(null);
   return <section className="q-shelf">
     <div className="q-shelf-head"><h2>{row.title}</h2><div className="q-shelf-actions"><button onClick={()=>viewport.current?.scrollBy({left:-650,behavior:'smooth'})} aria-label="Scroll left"><ChevronLeft size={17}/></button><button onClick={()=>viewport.current?.scrollBy({left:650,behavior:'smooth'})} aria-label="Scroll right"><ChevronRight size={17}/></button></div></div>
-    <div className="q-row-viewport" ref={viewport}><div className="q-row-track">{row.items.map(item=><PosterCard key={`${item.mediaType}-${item.tmdbId||item.imdbId||item.id}`} item={item} onOpen={onOpen} saved={saved} onSave={onSave}/>)}</div></div>
+    <div className="q-row-viewport" ref={viewport}><div className="q-row-track">{row.items.map(item=><PosterCard key={`${item.mediaType}-${item.tmdbId||item.imdbId||item.id}`} item={item} onOpen={onOpen} saved={saved} onSave={onSave} saveReady={saveReady}/>)}</div></div>
   </section>;
 }
 
-function PosterCard({item,onOpen,saved,onSave}){
+function PosterCard({item,onOpen,saved,onSave,saveReady=true}){
   const savedItem=isTitleSaved(item,saved);
-  return <article className="q-card"><button className="q-card-poster" onClick={()=>onOpen(item)} title={`Open ${item.name}`}><img src={item.poster||item.art} alt={`${item.name} poster`} loading="lazy" onError={e=>{e.currentTarget.src='https://placehold.co/400x600/171717/eeeeee?text=GRAND%20LINE';}}/><span className="q-card-hover"><span className="q-card-play"><Play size={19} fill="currentColor"/></span><b>{item.name}</b><small>{item.year} · {(item.genres||[]).slice(0,1).join('')}</small></span><span className="q-card-rating"><Star size={11} fill="currentColor"/> {item.rating}</span></button><div className="q-card-info"><span>{item.name}</span><button className={savedItem?'q-save saved':'q-save'} onClick={()=>onSave(item)} title={savedItem?'Remove from watchlist':'Add to watchlist'}>{savedItem?<Check size={15}/>:<Plus size={15}/>} </button></div></article>;
+  return <article className="q-card"><button className="q-card-poster" onClick={()=>onOpen(item)} title={`Open ${item.name}`} aria-label={`Open ${item.name}`}><img width="400" height="600" src={item.poster||item.art||'/poster-placeholder.svg'} alt={`${item.name} poster`} loading="lazy" onError={e=>{if(!e.currentTarget.src.endsWith('/poster-placeholder.svg'))e.currentTarget.src='/poster-placeholder.svg';}}/><span className="q-card-hover"><span className="q-card-play"><Play size={19} fill="currentColor"/></span><b>{item.name}</b><small>{item.year} · {(item.genres||[]).slice(0,1).join('')}</small></span><span className="q-card-rating"><Star size={11} fill="currentColor"/> {item.rating}</span></button><div className="q-card-info"><span>{item.name}</span><button className={savedItem?'q-save saved':'q-save'} onClick={()=>onSave(item)} disabled={!saveReady} aria-pressed={savedItem} aria-label={`${savedItem?'Remove':'Save'} ${item.name}${savedItem?' from':' to'} watchlist`} title={saveReady?(savedItem?'Remove from watchlist':'Add to watchlist'):'Loading your watchlist'}>{savedItem?<Check size={15}/>:<Plus size={15}/>} </button></div></article>;
 }
 
 
@@ -616,6 +598,9 @@ function AuthGate(){
   const [user,setUser]=useState(null),[checking,setChecking]=useState(true);
   const [id,setId]=useState(''),[password,setPassword]=useState(''),[showPassword,setShowPassword]=useState(false);
   const [error,setError]=useState(''),[busy,setBusy]=useState(false);
+  const [sessionError,setSessionError]=useState('');
+  const refreshing=useRef(false);
+  const authVersion=useRef(0);
   const [members,setMembers]=useState([]),[newId,setNewId]=useState(''),[newPassword,setNewPassword]=useState('');
   const [showNewPassword,setShowNewPassword]=useState(false),[adminError,setAdminError]=useState(''),[adminMessage,setAdminMessage]=useState('');
   const [showAdmin,setShowAdmin]=useState(false),[membersLoading,setMembersLoading]=useState(false);
@@ -623,16 +608,27 @@ function AuthGate(){
   const [resetTarget,setResetTarget]=useState(''),[resetPassword,setResetPassword]=useState(''),[busyAction,setBusyAction]=useState('');
 
   const refreshUser=useCallback(async()=>{
-    try{const response=await fetch('/api/auth/me',{credentials:'same-origin'});const data=await response.json();setUser(response.ok?data.user:null);}
-    catch{setUser(null);}finally{setChecking(false);}
+    if(refreshing.current)return;
+    refreshing.current=true;
+    const version=authVersion.current;
+    try{
+      const response=await fetch('/api/auth/me',{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(12000)});
+      const data=await response.json();
+      if(version!==authVersion.current)return;
+      if(response.status===401||response.status===403){setUser(null);setShowAdmin(false);setSessionError('');return;}
+      if(!response.ok)throw new Error('Unable to check your session. Please retry.');
+      setUser(previous=>previous?.userId===data.user?.userId&&previous?.id===data.user?.id&&previous?.role===data.user?.role?previous:data.user);
+      setSessionError('');
+    }catch{if(version===authVersion.current)setSessionError('Connection interrupted. Your session will be checked again shortly.');}
+    finally{refreshing.current=false;setChecking(false);}
   },[]);
-  useEffect(()=>{refreshUser();const timer=setInterval(refreshUser,30000);return ()=>clearInterval(timer);},[refreshUser]);
+  useEffect(()=>{refreshUser();const checkVisible=()=>{if(document.visibilityState==='visible')refreshUser();};const timer=setInterval(checkVisible,30000);window.addEventListener('focus',checkVisible);return ()=>{clearInterval(timer);window.removeEventListener('focus',checkVisible);};},[refreshUser]);
   const login=async(event)=>{
     event.preventDefault();setBusy(true);setError('');
-    try{const response=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({id,password})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Login failed.');setUser(data.user);setPassword('');}
+    try{const response=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({id,password})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Login failed.');authVersion.current++;setUser(data.user);setPassword('');setSessionError('');}
     catch(err){setError(err.message||'Unable to log in.');}finally{setBusy(false);}
   };
-  const logout=async()=>{await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'}).catch(()=>{});setUser(null);setShowAdmin(false);};
+  const logout=async()=>{authVersion.current++;try{const response=await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin',signal:AbortSignal.timeout(12000)});if(!response.ok)throw new Error();setUser(null);setShowAdmin(false);setSessionError('');}catch{setSessionError('Could not log out. Check your connection and try again.');}};
   const loadMembers=async()=>{
     setAdminError('');setMembersLoading(true);
     try{const response=await fetch('/api/admin/members',{credentials:'same-origin'});const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not load accounts.');setMembers(data.members||[]);}
@@ -673,11 +669,12 @@ function AuthGate(){
     <span className="q-eyebrow">THE CAPTAIN'S QUARTERS</span><h1>Welcome back</h1><p>Sign in with the access ID and password you were given.</p>
     <label htmlFor="q-login-id">Access ID</label><input id="q-login-id" autoComplete="username" value={id} onChange={e=>setId(e.target.value)} required maxLength={32}/>
     <label htmlFor="q-login-password">Password</label><div className="q-password-wrap"><input id="q-login-password" type={showPassword?'text':'password'} autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/><button className="q-password-toggle" type="button" onClick={()=>setShowPassword(v=>!v)} aria-label={showPassword?'Hide password':'Show password'} aria-pressed={showPassword}>{showPassword?<EyeOff size={18}/>:<Eye size={18}/>}</button></div>
+    {sessionError&&<div className="q-session-error" role="status">{sessionError}<button type="button" onClick={refreshUser}>Retry</button></div>}
     {error&&<div className="q-auth-error" role="alert">{error}</div>}
     <button className="q-primary q-auth-submit" disabled={busy}>{busy?'Signing in…':'Log in'}</button>
     <small>Access is issued by the Grand Line owner. Public registration is disabled.</small>
   </form></div>;
-  return <><div className="q-session-bar"><span>Signed in as <b>{user.id}</b>{user.role==='admin'?' · Owner':''}</span><div>{user.role==='admin'&&<button onClick={()=>setShowAdmin(v=>!v)}>{showAdmin?'Close admin':'Manage access'}</button>}<button onClick={logout}>Log out</button></div></div>
+  return <>{sessionError&&<div className="q-session-error" role="status">{sessionError}<button onClick={refreshUser}>Retry</button></div>}<div className="q-session-bar"><span>Signed in as <b>{user.id}</b>{user.role==='admin'?' · Owner':''}</span><div>{user.role==='admin'&&<button onClick={()=>setShowAdmin(v=>!v)}>{showAdmin?'Close admin':'Manage access'}</button>}<button onClick={logout}>Log out</button></div></div>
     {showAdmin&&user.role==='admin'&&<section className="q-admin-panel">
       <div className="q-admin-topline"><div><span className="q-eyebrow">GRAND LINE QUARTERDECK</span><h2>Access management</h2><p>Manage invitations, credentials and account access from one place.</p></div><div className="q-admin-top-actions"><span className="q-admin-owner"><span className="q-admin-live-dot"/> OWNER MODE</span><button className="q-admin-refresh" onClick={()=>loadMembers().catch(e=>setAdminError(e.message))} disabled={membersLoading}>{membersLoading?<LoaderCircle className="spin" size={14}/>:<span>↻</span>} Refresh</button></div></div>
       <div className="q-admin-stats"><article className="q-admin-stat"><span>Total members</span><strong>{members.length}</strong><small>Registered crew accounts</small></article><article className="q-admin-stat"><span>Enabled accounts</span><strong className="q-stat-active">{activeCount}</strong><small>Allowed to sign in</small></article><article className="q-admin-stat"><span>Online now</span><strong className="q-stat-online">{onlineCount}</strong><small>Seen in the last 90 seconds</small></article><article className="q-admin-stat"><span>Disabled accounts</span><strong className="q-stat-disabled">{disabledCount}</strong><small>Access currently blocked</small></article></div>
@@ -685,7 +682,7 @@ function AuthGate(){
         <section className="q-admin-create-card"><div className="q-admin-section-title"><span className="q-admin-section-icon">＋</span><div><h3>Create an invitation</h3><p>Issue a new private Access ID.</p></div></div>
           <form className="q-admin-create" onSubmit={createMember}>
             <label>ACCESS ID<input placeholder="e.g. friend_01" value={newId} onChange={e=>setNewId(e.target.value.toLowerCase())} minLength={3} maxLength={32} pattern="[a-zA-Z0-9._-]{3,32}" autoComplete="off" required/><small>3–32 letters, numbers, dots, underscores or hyphens.</small></label>
-            <label>TEMPORARY PASSWORD<div className="q-admin-password-wrap"><input placeholder="At least 6 characters" type={showNewPassword?'text':'password'} value={newPassword} onChange={e=>setNewPassword(e.target.value)} minLength={6} maxLength={128} autoComplete="new-password" required/><button type="button" onClick={()=>setShowNewPassword(v=>!v)} aria-label={showNewPassword?'Hide password':'Show password'}>{showNewPassword?<EyeOff size={16}/>:<Eye size={16}/>}</button></div><small>Share this password privately with the invited person.</small></label>
+            <label>TEMPORARY PASSWORD<div className="q-admin-password-wrap"><input placeholder="At least 12 characters" type={showNewPassword?'text':'password'} value={newPassword} onChange={e=>setNewPassword(e.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required/><button type="button" onClick={()=>setShowNewPassword(v=>!v)} aria-label={showNewPassword?'Hide password':'Show password'}>{showNewPassword?<EyeOff size={16}/>:<Eye size={16}/>}</button></div><small>Share this password privately with the invited person.</small></label>
             <button className="q-admin-create-submit" disabled={busyAction==='create'}>{busyAction==='create'?<><LoaderCircle className="spin" size={15}/> Creating…</>:<>Create account <Plus size={15}/></>}</button>
           </form>
         </section>
@@ -696,13 +693,13 @@ function AuthGate(){
           <div className="q-admin-list">{visibleMembers.map(member=><article className="q-admin-member" key={member.username}>
             <div className="q-admin-member-main"><span className="q-admin-avatar">{member.username.slice(0,1).toUpperCase()}</span><span className="q-admin-member-identity"><b>{member.username}</b><small>{member.role==='admin'?'Administrator':'Viewer'}{member.created_at?' · Added '+new Date(member.created_at).toLocaleDateString():''}</small></span><span className={member.active?'q-admin-status is-active':'q-admin-status is-disabled'}><i/>{member.active?'Enabled':'Disabled'}</span><span className={isOnline(member)?'q-admin-presence is-online':'q-admin-presence'}><i/>{isOnline(member)?'Online':'Offline'}</span></div>
             <div className="q-admin-member-actions"><button className="q-admin-copy" onClick={()=>copyAccessId(member.username)} title="Copy Access ID">Copy ID</button>{member.role!=='admin'&&<><button onClick={()=>setResetTarget(resetTarget===member.username?'':member.username)}>Reset password</button><button className={member.active?'q-admin-danger':'q-admin-enable'} onClick={()=>updateMember(member.username,{active:!member.active})} disabled={busyAction===member.username}>{busyAction===member.username?'Saving…':member.active?'Disable access':'Enable access'}</button></>}</div>
-            {resetTarget===member.username&&member.role!=='admin'&&<form className="q-admin-reset" onSubmit={e=>{e.preventDefault();updateMember(member.username,{password:resetPassword});}}><label>NEW PASSWORD<input type="password" value={resetPassword} onChange={e=>setResetPassword(e.target.value)} minLength={6} maxLength={128} placeholder="At least 6 characters" autoComplete="new-password" required/></label><button disabled={busyAction===member.username||resetPassword.length<6}>{busyAction===member.username?'Saving…':'Save password'}</button><button type="button" className="q-admin-cancel" onClick={()=>{setResetTarget('');setResetPassword('');}}>Cancel</button></form>}
+            {resetTarget===member.username&&member.role!=='admin'&&<form className="q-admin-reset" onSubmit={e=>{e.preventDefault();updateMember(member.username,{password:resetPassword});}}><label>NEW PASSWORD<input type="password" value={resetPassword} onChange={e=>setResetPassword(e.target.value)} minLength={12} maxLength={128} placeholder="At least 12 characters" autoComplete="new-password" required/></label><button disabled={busyAction===member.username||resetPassword.length<12}>{busyAction===member.username?'Saving…':'Save password'}</button><button type="button" className="q-admin-cancel" onClick={()=>{setResetTarget('');setResetPassword('');}}>Cancel</button></form>}
           </article>)}</div>}
         </section>
       </div>
       <div className="q-admin-footnote"><span>🔒</span> Passwords are managed securely by Supabase Auth. Grand Line never displays existing passwords.</div>
     </section>}
-    <QwertyApp user={user}/>
+    <QwertyApp key={user.userId||user.id} user={user}/>
   </>;
 }
 createRoot(document.getElementById('root')).render(<AuthGate/>);

@@ -213,3 +213,22 @@ body{
   .q-hero:after{animation:gl-aurora-drift 12s ease-in-out infinite alternate}
   @keyframes gl-aurora-drift{from{opacity:.62;transform:translateX(-1%)}to{opacity:1;transform:translateX(1%)}}
 }
+
+/* Cinematic rotating featured-movie hero */
+.q-hero-carousel{isolation:isolate;overflow:hidden}
+.q-hero-carousel:before{background-image:linear-gradient(90deg,#071319 0%,rgba(7,19,25,.88) 25%,rgba(7,19,25,.48) 61%,rgba(7,19,25,.18) 100%),linear-gradient(0deg,#071319 0%,transparent 48%)!important;z-index:1}
+.q-hero-carousel:after{z-index:2;pointer-events:none}
+.q-hero-art{position:absolute;inset:0;z-index:0;background-size:cover;background-position:center 34%;animation:grandLineHeroReveal 1.25s cubic-bezier(.2,.7,.2,1) both,grandLineHeroDrift 10s ease-in-out 1.25s infinite alternate;will-change:transform,opacity}
+.q-hero-carousel .q-hero-shade{position:absolute;inset:0;z-index:1;pointer-events:none}
+.q-hero-carousel .q-hero-copy{position:relative;z-index:3;animation:grandLineHeroCopy .7s ease both}
+.q-hero-carousel .q-hero-bottom{position:relative;z-index:4}
+.q-hero-controls{display:flex;align-items:center;gap:12px}
+.q-hero-arrow{width:34px;height:34px;border:1px solid rgba(223,189,121,.4);border-radius:50%;background:rgba(10,29,35,.72);color:#f4ead4;font-size:24px;line-height:1;cursor:pointer;transition:background .2s,border-color .2s,transform .2s}
+.q-hero-arrow:hover{background:#8d382d;border-color:#e3bd72;transform:scale(1.06)}
+.q-hero-dots{display:flex;align-items:center;gap:6px}
+.q-hero-dots button{width:6px;height:6px;padding:0;border:0;border-radius:10px;background:rgba(244,234,212,.42);cursor:pointer;transition:width .35s,background .35s}
+.q-hero-dots button.active{width:24px;background:#e3bd72}
+@keyframes grandLineHeroReveal{from{opacity:0;filter:brightness(.72);transform:scale(1.045)}to{opacity:1;filter:brightness(1);transform:scale(1.015)}}
+@keyframes grandLineHeroDrift{from{transform:scale(1.015) translate3d(0,0,0)}to{transform:scale(1.065) translate3d(-.6%,.25%,0)}}
+@keyframes grandLineHeroCopy{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.q-hero-art,.q-hero-copy{animation:none!important}.q-hero-dots button,.q-hero-arrow{transition:none!important}}

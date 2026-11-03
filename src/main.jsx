@@ -80,7 +80,7 @@ function normaliseTmdb(meta, mediaType, forceAnime = false) {
     name, year: date ? Number(String(date).slice(0, 4)) || '—' : '—',
     type: isAnime ? 'Anime' : (mediaType === 'tv' ? 'TV Show' : 'Movie'), mediaType,
     genres, genre: genres[0] || (isAnime ? 'Anime' : 'Explore'), language,
-    country: '', rating: meta.vote_average ? Number(meta.vote_average).toFixed(1) : '—',
+    country: (Array.isArray(meta.origin_country)?meta.origin_country:Array.isArray(meta.production_countries)?meta.production_countries.map(c=>c.iso_3166_1):[]).join(',').toLowerCase(), rating: meta.vote_average ? Number(meta.vote_average).toFixed(1) : '—',
     runtime: meta.runtime ? `${meta.runtime} min` : mediaType === 'tv' ? 'Series' : 'Feature film',
     poster, backdrop, overview: meta.overview || 'Discover this title and explore its details.',
     tagline: meta.tagline || 'DISCOVER YOUR NEXT FAVOURITE'
@@ -181,30 +181,41 @@ function QwertyApp({user}){
         const key=item.tmdbId||item.imdbId||item.id;
         (kind==='movie'?nextMovies:nextShows).set(String(key),item);
       };
+      const discover=(kind,page,extra={},label='general',anime=false)=>{
+        const params=new URLSearchParams({path:`discover/${kind}`,page:String(page),sort_by:'popularity.desc',...extra});
+        return fetch(`/api/tmdb?${params.toString()}`,{credentials:'same-origin'})
+          .then(r=>r.json().then(data=>{if(!r.ok)throw new Error(data.error||`TMDb ${label} discovery failed`);return data;}))
+          .then(data=>({source:'tmdb',kind,data,anime}));
+      };
       try{
-        // Keep Cinemeta as a resilient fallback, but enrich the first paint with
-        // several pages of TMDb discovery instead of waiting for manual pagination.
         const requests=[];
-        for(const kind of ['movie','series']) for(const skip of [0,20,40,60,80]){
+        // Broad fallback catalogue.
+        for(const kind of ['movie','series'])for(const skip of [0,20,40,60,80]){
           const suffix=skip?`/skip=${skip}`:'';
           requests.push(fetch(`https://v3-cinemeta.strem.io/catalog/${kind}/top${suffix}.json`)
             .then(r=>{if(!r.ok)throw new Error(`Catalog ${r.status}`);return r.json();})
             .then(data=>({source:'cinemeta',kind,data})));
         }
-        // Popular movies and shows populate the main shelves; Japanese animation
-        // is discovered separately so Anime Universe is not limited to seed titles.
-        for(const kind of ['movie','tv']) for(const page of [1,2,3]){
-          const params=new URLSearchParams({path:`discover/${kind}`,page:String(page),sort_by:'popularity.desc'});
-          requests.push(fetch(`/api/tmdb?${params.toString()}`,{credentials:'same-origin'})
-            .then(r=>r.json().then(data=>{if(!r.ok)throw new Error(data.error||'TMDb discovery failed');return data;}))
-            .then(data=>({source:'tmdb',kind,data,anime:false})));
-        }
-        for(const kind of ['movie','tv']) for(const page of [1,2,3]){
-          const params=new URLSearchParams({path:`discover/${kind}`,page:String(page),sort_by:'popularity.desc',with_genres:'16',with_original_language:'ja'});
-          requests.push(fetch(`/api/tmdb?${params.toString()}`,{credentials:'same-origin'})
-            .then(r=>r.json().then(data=>{if(!r.ok)throw new Error(data.error||'Anime discovery failed');return data;}))
-            .then(data=>({source:'tmdb',kind,data,anime:true})));
-        }
+        for(const kind of ['movie','tv'])for(const page of [1,2,3])requests.push(discover(kind,page));
+        // Region-specific shelves: do not infer country from the global top charts.
+        for(const kind of ['movie','tv'])for(const page of [1,2])
+          requests.push(discover(kind,page,{with_origin_country:'IN'},'Indian'));
+        for(const kind of ['movie','tv'])for(const page of [1,2])
+          requests.push(discover(kind,page,{with_origin_country:'KR'},'Korean'));
+        // Targeted genre discovery keeps specialist shelves populated even when
+        // the global popular pages happen not to contain enough matching titles.
+        const genreFeeds=[
+          {movie:'28|12',tv:'10759'},
+          {movie:'878|14',tv:'10765'},
+          {movie:'27|53',tv:'27|53'},
+          {movie:'80|9648',tv:'80|9648'}
+        ];
+        for(const feed of genreFeeds)for(const kind of ['movie','tv'])for(const page of [1,2])
+          requests.push(discover(kind,page,{with_genres:feed[kind]},'genre'));
+        // Japanese animation remains its own dedicated collection.
+        for(const kind of ['movie','tv'])for(const page of [1,2])
+          requests.push(discover(kind,page,{with_genres:'16',with_original_language:'ja'},'anime',true));
+
         const results=await Promise.allSettled(requests);
         for(const result of results){
           if(result.status!=='fulfilled')continue;
@@ -212,9 +223,7 @@ function QwertyApp({user}){
           const mediaType=kind==='series'?'series':kind;
           const rawItems=Array.isArray(data.results)?data.results:(Array.isArray(data.metas)?data.metas:[]);
           for(const raw of rawItems){
-            const item=source==='tmdb'
-              ?normaliseTmdb(raw,kind,anime)
-              :normalise(raw,mediaType);
+            const item=source==='tmdb'?normaliseTmdb(raw,kind,anime):normalise(raw,mediaType);
             add(kind==='tv'||kind==='series'?'series':'movie',item);
           }
         }
@@ -442,8 +451,8 @@ function QwertyApp({user}){
     const animeList=allTitles.filter(t=>t.type==='Anime');
     const high=allTitles.filter(t=>Number(t.rating)>=8).sort((a,b)=>Number(b.rating)-Number(a.rating));
     const byGenre=(name)=>allTitles.filter(t=>(t.genres||[]).some(g=>g.toLowerCase()===name.toLowerCase()));
-    const india = allTitles.filter(t=>['hi','ta','te','ml','bn','mr','kn'].includes(t.language) || /india/.test(t.country));
-    const korean = allTitles.filter(t=>t.language==='ko' || /korea/.test(t.country));
+    const india = allTitles.filter(t=>['hi','ta','te','ml','bn','mr','kn'].includes(t.language) || /india|in/.test(t.country));
+    const korean = allTitles.filter(t=>t.language==='ko' || /korea|kr/.test(t.country));
     const continueItems=recentTitles.map(entry=>({...entry.title,_resumeSeason:entry.season||1,_resumeEpisode:entry.episode||1}));
     return [
       ...(continueItems.length?[{title:'Continue Watching',items:continueItems.slice(0,12)}]:[]),

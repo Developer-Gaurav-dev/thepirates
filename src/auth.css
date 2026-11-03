@@ -411,3 +411,18 @@
   .q-admin-bulkbar > span { margin-right:0; }
   .q-admin-bulkbar button { flex:1 1 42%; }
 }
+
+
+/* Expanded operator console details and filters */
+.q-admin-toolbar{grid-template-columns:minmax(160px,1.2fr) repeat(3,minmax(115px,.7fr)) auto!important}
+.q-admin-details{margin-top:8px;color:#a9b8d2;font:17px 'VT323',monospace}
+.q-admin-details summary{width:fit-content;color:#55f6d2;cursor:pointer}
+.q-admin-details dl{display:grid;gap:5px;margin:8px 0 0;padding:9px;border:1px dashed #52648c;background:#080e1d}
+.q-admin-details dl div{display:flex;justify-content:space-between;gap:12px}
+.q-admin-details dt{color:#8fa3c7}
+.q-admin-details dd{margin:0;text-align:right;color:#fff0a8;overflow-wrap:anywhere}
+.q-admin-utility-row{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 4px}
+.q-admin-utility-row button{min-height:38px;padding:7px 12px;border:2px solid #7184ad;background:#202f50;color:#fff0a8;font:18px 'VT323',monospace;box-shadow:3px 3px #050812}
+.q-admin-utility-row button:hover{border-color:#55f6d2;color:#55f6d2}
+@media(max-width:900px){.q-admin-toolbar{grid-template-columns:1fr 1fr!important}.q-admin-toolbar input{grid-column:1/-1}}
+@media(max-width:680px){.q-admin-toolbar{grid-template-columns:1fr!important}.q-admin-toolbar input{grid-column:auto}.q-admin-details dl div{display:grid;gap:1px}.q-admin-details dd{text-align:left}.q-admin-utility-row button{flex:1 1 100%}}

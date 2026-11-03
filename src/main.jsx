@@ -3,7 +3,7 @@ import {createRoot} from 'react-dom/client';
 import {
   Search, Play, Plus, Check, ChevronRight, ChevronLeft, Film, Tv, Eye, EyeOff,
   Clapperboard, Menu, X, ArrowLeft, Bookmark, Star, Flame, Info,
-  LoaderCircle, Home, Compass, Settings
+  LoaderCircle, Home, Compass, Settings, Palette, SlidersHorizontal, RotateCcw
 } from 'lucide-react';
 import { isTitleSaved, makeTitleSnapshot, migrateWatchlist, titleIdentity, titleMatchesRoute, titleAliases, parseMediaId } from './lib/identity.js';
 import { parseRoute, routeToPath } from './lib/routes.js';
@@ -136,6 +136,10 @@ function QwertyApp({user}){
   const [season,setSeason] = useState(route.season||1);
   const [episode,setEpisode] = useState(route.episode||1);
   const [heroIndex,setHeroIndex] = useState(1);
+  const [preferences,setPreferences]=useState(()=>({...{theme:'ocean',autoRotate:true,reduceMotion:false,compactCards:false,showRatings:true},...readJsonStorage('grand-line-preferences-v1',{})}));
+  const [settingsSaved,setSettingsSaved]=useState(false);
+  const updatePreference=(key,value)=>setPreferences(previous=>({...previous,[key]:value}));
+  useEffect(()=>{writeJsonStorage('grand-line-preferences-v1',preferences);setSettingsSaved(true);const timer=setTimeout(()=>setSettingsSaved(false),1600);return ()=>clearTimeout(timer);},[preferences]);
 
   const allTitles = useMemo(()=>{
     const map = new Map();
@@ -165,10 +169,10 @@ function QwertyApp({user}){
   const heroSlides=featuredMovies.length?featuredMovies:[...currentYearMovies].sort((a,b)=>(Number(b.popularity)||0)-(Number(a.popularity)||0)).slice(0,6);
   const featured=heroSlides[heroIndex%Math.max(1,heroSlides.length)]||{name:`This year's hits are loading`,year:new Date().getFullYear(),mediaType:'movie',rating:'—',genres:[],overview:'The latest releases for this year are being gathered. Please refresh shortly.',backdrop:'',poster:''};
   useEffect(()=>{
-    if(route.kind!=='home'||heroSlides.length<2)return;
+    if(route.kind!=='home'||heroSlides.length<2||!preferences.autoRotate||preferences.reduceMotion)return;
     const timer=setInterval(()=>setHeroIndex(i=>(i+1)%heroSlides.length),8500);
     return ()=>clearInterval(timer);
-  },[route.kind,heroSlides.length]);
+  },[route.kind,heroSlides.length,preferences.autoRotate,preferences.reduceMotion]);
 
   // Warm the browser cache for all hero backdrops before the carousel advances.
   useEffect(()=>{
@@ -488,7 +492,7 @@ function QwertyApp({user}){
   },[allTitles]);
 
   if(!permissionsReady)return <div className="q-auth-screen"><div className="q-auth-card"><span className="q-mark">☠</span><p>Loading your content permissions…</p></div></div>;
-  return <div className="q-app">
+  return <div className="q-app" data-theme={preferences.theme} data-motion={preferences.reduceMotion?'reduced':'full'} data-card-density={preferences.compactCards?'compact':'comfortable'} data-show-ratings={preferences.showRatings?'yes':'no'}>
     <header className="q-nav">
       <button className="q-brand" onClick={()=>navigate('/')} aria-label="GRAND LINE home"><span className="q-mark"><Play size={21} fill="currentColor"/></span><span className="q-brand-label">GRAND LINE</span></button>
       <button className="q-mobile-toggle" onClick={()=>setMenuOpen(v=>!v)} aria-label="Toggle menu">{menuOpen?<X/>:<Menu/>}</button>
@@ -528,7 +532,31 @@ function QwertyApp({user}){
           {rows.map((row,i)=><Shelf key={row.title} row={row} onOpen={openTitle} saved={saved} onSave={toggleSaved} index={i}/>) }
         </div>
       </>}
-      {route.kind==='settings'&&<section className="q-results-page q-settings-page"><div className="q-results-heading"><div><span className="q-eyebrow">YOUR GRAND LINE</span><h1>Settings</h1><p>Manage your experience aboard GRAND LINE.</p></div></div><div className="q-settings-card"><div className="q-settings-icon"><Settings size={22}/></div><div><h2>Preferences</h2><p>Personalisation and playback controls will appear here as they become available.</p></div></div></section>}
+      {route.kind==='settings'&&<section className="q-results-page q-settings-page">
+        <div className="q-results-heading"><div><span className="q-eyebrow">YOUR GRAND LINE</span><h1>Settings</h1><p>Make the sea of cinema feel like yours. Changes save automatically on this device.</p></div><span className="q-settings-saved" role="status">{settingsSaved?'✓ SAVED':'LOCAL PREFERENCES'}</span></div>
+        <div className="q-settings-layout">
+          <section className="q-settings-section"><div className="q-settings-section-head"><span className="q-settings-icon"><Palette size={20}/></span><div><h2>Appearance</h2><p>Choose the atmosphere of your GRAND LINE.</p></div></div>
+            <div className="q-theme-options">
+              <button type="button" className={preferences.theme==='ocean'?'selected':''} onClick={()=>updatePreference('theme','ocean')}><span className="q-theme-swatch ocean"/><b>Deep Ocean</b><small>Navy & brass</small></button>
+              <button type="button" className={preferences.theme==='violet'?'selected':''} onClick={()=>updatePreference('theme','violet')}><span className="q-theme-swatch violet"/><b>Arcane Violet</b><small>Midnight & violet</small></button>
+              <button type="button" className={preferences.theme==='contrast'?'selected':''} onClick={()=>updatePreference('theme','contrast')}><span className="q-theme-swatch contrast"/><b>High Contrast</b><small>Sharper surfaces</small></button>
+            </div>
+          </section>
+          <section className="q-settings-section"><div className="q-settings-section-head"><span className="q-settings-icon"><SlidersHorizontal size={20}/></span><div><h2>Experience</h2><p>Control motion and browsing behaviour.</p></div></div>
+            <div className="q-setting-list">
+              <div className="q-setting-row"><div><b>Auto-rotate featured movies</b><small>Automatically advance the home hero carousel.</small></div><button type="button" role="switch" aria-checked={preferences.autoRotate} className={preferences.autoRotate?'q-switch on':'q-switch'} onClick={()=>updatePreference('autoRotate',!preferences.autoRotate)}><span/></button></div>
+              <div className="q-setting-row"><div><b>Reduce motion</b><small>Disable automatic movement and minimise transitions.</small></div><button type="button" role="switch" aria-checked={preferences.reduceMotion} className={preferences.reduceMotion?'q-switch on':'q-switch'} onClick={()=>updatePreference('reduceMotion',!preferences.reduceMotion)}><span/></button></div>
+            </div>
+          </section>
+          <section className="q-settings-section"><div className="q-settings-section-head"><span className="q-settings-icon"><Clapperboard size={20}/></span><div><h2>Catalogue</h2><p>Adjust how titles appear while browsing.</p></div></div>
+            <div className="q-setting-list">
+              <div className="q-setting-row"><div><b>Compact poster cards</b><small>Fit more titles across each shelf.</small></div><button type="button" role="switch" aria-checked={preferences.compactCards} className={preferences.compactCards?'q-switch on':'q-switch'} onClick={()=>updatePreference('compactCards',!preferences.compactCards)}><span/></button></div>
+              <div className="q-setting-row"><div><b>Show ratings</b><small>Display TMDb scores on poster cards.</small></div><button type="button" role="switch" aria-checked={preferences.showRatings} className={preferences.showRatings?'q-switch on':'q-switch'} onClick={()=>updatePreference('showRatings',!preferences.showRatings)}><span/></button></div>
+            </div>
+          </section>
+          <div className="q-settings-footer"><span><b>Preferences are stored locally</b><small>They apply to this browser and device only.</small></span><button type="button" className="q-settings-reset" onClick={()=>setPreferences({theme:'ocean',autoRotate:true,reduceMotion:false,compactCards:false,showRatings:true})}><RotateCcw size={14}/> Reset to defaults</button></div>
+        </div>
+      </section>}
       {route.kind==='notFound'&&<section className="q-results-page q-not-found"><div className="q-empty"><Compass size={30}/><h1>Lost at sea?</h1><p>Check the URL or head back to the GRAND LINE homepage.</p><button className="q-primary" onClick={()=>navigate('/')}>Return to the deck</button></div></section>}
       {(route.kind==='catalog'||route.kind==='watchlist'||route.kind==='search')&&<section className="q-results-page">
         <div className="q-results-heading"><div><span className="q-eyebrow">GRAND LINE LIBRARY</span><h1>{route.kind==='watchlist'?'My Watchlist':route.kind==='search'?`Search results`:route.section==='TV Show'?'TV Shows':route.section==='Anime'?'Anime':'Movies'}</h1><p>{route.kind==='search'?`Results for “${route.query}” · ${tmdbSearchState==='loading'?'Searching TMDb…':tmdbSearchState==='ready'?'TMDb catalogue search':''}`:route.kind==='watchlist'?'Your saved titles, ready for the next voyage.':'Chart the catalogue and discover your next favourite.'}</p></div><span>{listForRoute.length} TITLES</span></div>

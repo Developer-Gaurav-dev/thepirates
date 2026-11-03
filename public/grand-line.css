@@ -232,3 +232,16 @@ body{
 @keyframes grandLineHeroDrift{from{transform:scale(1.015) translate3d(0,0,0)}to{transform:scale(1.065) translate3d(-.6%,.25%,0)}}
 @keyframes grandLineHeroCopy{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.q-hero-art,.q-hero-copy{animation:none!important}.q-hero-dots button,.q-hero-arrow{transition:none!important}}
+
+
+/* Hero carousel polish: dock controls at the bottom and warm artwork early. */
+.q-hero-carousel{width:100%;min-width:0;}
+.q-hero-carousel .q-hero-bottom{position:absolute!important;left:clamp(25px,7vw,112px);right:clamp(25px,7vw,112px);bottom:19px;display:flex;align-items:center;justify-content:space-between;gap:16px;z-index:5;}
+.q-hero-carousel .q-hero-controls{position:static;display:flex;align-items:center;justify-content:flex-end;gap:10px;flex:none;}
+.q-hero-carousel .q-hero-dots{display:flex;align-items:center;gap:5px;padding:8px 10px;border:1px solid rgba(223,189,121,.2);border-radius:30px;background:rgba(5,16,20,.62);backdrop-filter:blur(10px);}
+.q-hero-carousel .q-hero-dots button{width:5px;height:5px;}
+.q-hero-carousel .q-hero-dots button.active{width:18px;}
+.q-hero-carousel .q-hero-arrow{width:32px;height:32px;}
+.q-hero-carousel .q-hero-art{opacity:1;animation:grandLineHeroDrift 12s ease-in-out infinite alternate;}
+.q-hero-carousel .q-hero-copy{width:min(650px,100%);margin-left:0;}
+@media(max-width:760px){.q-hero-carousel .q-hero-bottom{left:24px;right:24px;bottom:16px;}.q-hero-carousel .q-hero-controls{gap:6px;}.q-hero-carousel .q-hero-dots{gap:4px;padding:7px 8px;}}

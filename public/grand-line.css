@@ -73,3 +73,41 @@ body{
 @media(min-width:761px){.q-nav:hover,.q-nav:focus-within{background:rgba(7,19,25,.94)!important;box-shadow:8px 0 35px rgba(0,0,0,.35)!important}.q-search{border-color:rgba(223,189,121,.25)!important;background:rgba(17,40,47,.82)!important}}
 @media(max-width:760px){.q-links{background:#0b1d23!important;border-color:rgba(223,189,121,.2)!important}.q-links button.active{border-left-color:#e3bd72!important;background:#19323a!important}}
 @media(prefers-reduced-motion:no-preference){.q-brand .q-mark{transition:transform .35s ease,box-shadow .35s ease}.q-brand:hover .q-mark{transform:rotate(-12deg) scale(1.06);box-shadow:0 0 28px rgba(223,189,121,.3)!important}}
+
+
+/* Grand Line finishing pass: weathered brass, sea-glass and chart-room details. */
+:root{--gl-brass:#e3bd72;--gl-brass-soft:#b99a63;--gl-sea:#0b252c;--gl-deep:#061218;--gl-parchment:#f4ead4}
+.q-nav{border-bottom:1px solid rgba(227,189,114,.24)!important}
+.q-nav:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:linear-gradient(90deg,transparent,rgba(227,189,114,.55),transparent);pointer-events:none}
+.q-brand{font-family:'Cinzel',serif!important;letter-spacing:1.6px!important}
+.q-brand-label:after{content:'GRAND LINE';font-size:16px;letter-spacing:2px}
+.q-hero{border-bottom:1px solid rgba(227,189,114,.16)}
+.q-hero-bottom{color:#d0b985!important}
+.q-shelf{position:relative}
+.q-shelf-head{padding-bottom:9px;border-bottom:1px solid rgba(227,189,114,.13)}
+.q-shelf-head h2:before{content:'✦';margin-right:9px;color:#e3bd72;font-size:12px;vertical-align:2px}
+.q-card-poster{box-shadow:0 7px 22px rgba(0,0,0,.22)}
+.q-card-poster:hover{border-color:rgba(227,189,114,.65)!important;box-shadow:0 8px 28px rgba(0,0,0,.4),0 0 0 1px rgba(227,189,114,.18)}
+.q-results-heading h1,.q-detail h1{color:#f4ead4}
+.q-results-heading>div:after{content:"CHART YOUR NEXT ADVENTURE";display:block;margin-top:12px;color:#b99a63;font:700 8px 'DM Sans',sans-serif;letter-spacing:2px}
+.q-browse-panel{border-color:rgba(227,189,114,.2)!important;background:linear-gradient(90deg,rgba(21,49,55,.25),transparent)}
+.q-detail-hero{box-shadow:inset 0 1px rgba(227,189,114,.08),inset 0 -1px rgba(227,189,114,.08)}
+.q-back{color:#d8c49b!important}
+.q-back:hover{color:#f4ead4!important}
+.q-provider{color:#e3bd72!important;letter-spacing:1.4px}
+.q-footer{background:linear-gradient(90deg,#061218,#0b2027,#061218)!important}
+.q-footer .q-brand{color:#f4ead4!important}
+.q-auth-brand{font-family:'Cinzel',serif!important}
+.q-auth-card h1,.q-admin-head h2,.q-admin-topline h2{font-family:'Cinzel',serif!important;color:#f4ead4}
+.q-auth-card>small{color:#b7ad99!important}
+.q-admin-section-title h3,.q-admin-members-head h3{color:#f4ead4!important}
+.q-session-bar b{color:#e3bd72!important}
+.q-primary,.q-load-more{letter-spacing:.45px}
+.q-mark{position:relative;overflow:hidden}
+.q-mark:before{content:"";position:absolute;inset:2px;border:1px solid rgba(227,189,114,.25);border-radius:inherit;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+ .q-card-poster,.q-primary,.q-secondary,.q-save,.q-links button{transition:all .24s ease}
+ .q-card-poster:hover{transform:translateY(-3px)}
+ .q-shelf-head h2:before{display:inline-block;animation:gl-compass 8s linear infinite}
+ @keyframes gl-compass{to{transform:rotate(360deg)}}
+}

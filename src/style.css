@@ -443,7 +443,7 @@ p { line-height: 1.6; }
     width: 68px;
     padding: 30px 9px 18px;
     overflow-x: hidden;
-    transition: width .22s ease, box-shadow .22s ease;
+    transition: width .42s cubic-bezier(.22, 1, .36, 1), box-shadow .42s ease;
   }
   .q-nav:hover, .q-nav:focus-within {
     width: var(--q-sidebar);

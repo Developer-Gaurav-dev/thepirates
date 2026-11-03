@@ -14,6 +14,7 @@ export default function AuthGate({App}){
   const [showAdmin,setShowAdmin]=useState(false),[membersLoading,setMembersLoading]=useState(false);
   const [memberSearch,setMemberSearch]=useState(''),[memberFilter,setMemberFilter]=useState('all');
   const [resetTarget,setResetTarget]=useState(''),[resetPassword,setResetPassword]=useState(''),[busyAction,setBusyAction]=useState('');
+  const [selectedMembers,setSelectedMembers]=useState([]),[memberSort,setMemberSort]=useState('recent');
 
   const refreshUser=useCallback(async()=>{
     if(refreshing.current)return;
@@ -62,14 +63,32 @@ export default function AuthGate({App}){
     try{await navigator.clipboard.writeText(value);setAdminMessage('Access ID '+value+' copied.');setAdminError('');}
     catch{setAdminError('Clipboard access is unavailable. Select and copy the Access ID manually.');}
   };
+  const isOnline=member=>Boolean(member.last_seen)&&Date.now()-new Date(member.last_seen).getTime()<90000;
   const visibleMembers=members.filter(member=>{
     const matchesSearch=member.username.toLowerCase().includes(memberSearch.trim().toLowerCase());
-    const matchesFilter=memberFilter==='all'||(memberFilter==='enabled'?member.active:!member.active);
+    const matchesFilter=memberFilter==='all'||(memberFilter==='enabled'?member.active:memberFilter==='disabled'?!member.active:isOnline(member));
     return matchesSearch&&matchesFilter;
-  });
-  const isOnline=member=>Boolean(member.last_seen)&&Date.now()-new Date(member.last_seen).getTime()<90000;
+  }).sort((a,b)=>memberSort==='name'?a.username.localeCompare(b.username):memberSort==='oldest'?new Date(a.created_at||0)-new Date(b.created_at||0):memberSort==='online'?Number(isOnline(b))-Number(isOnline(a)):new Date(b.created_at||0)-new Date(a.created_at||0));
   const onlineCount=members.filter(isOnline).length;
   const activeCount=members.filter(member=>member.active).length,disabledCount=members.length-activeCount;
+  const selectableMembers=visibleMembers.filter(member=>member.role!=='admin');
+  const toggleMemberSelection=(username)=>setSelectedMembers(current=>current.includes(username)?current.filter(id=>id!==username):[...current,username]);
+  const toggleAllVisible=()=>setSelectedMembers(current=>selectableMembers.every(member=>current.includes(member.username))?current.filter(id=>!selectableMembers.some(member=>member.username===id)):[...new Set([...current,...selectableMembers.map(member=>member.username)])]);
+  const exportMembers=()=>{
+    const rows=[['Access ID','Role','Status','Presence','Created','Last seen'],...visibleMembers.map(member=>[member.username,member.role,member.active?'Enabled':'Disabled',isOnline(member)?'Online':'Offline',member.created_at||'',member.last_seen||''])];
+    const csv=rows.map(row=>row.map(value=>'"'+String(value??'').replace(/"/g,'""')+'"').join(',')).join('\\r\\n');
+    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));const link=document.createElement('a');link.href=url;link.download='grand-line-members.csv';link.click();URL.revokeObjectURL(url);
+  };
+  const bulkSetAccess=async(active)=>{
+    const targets=selectedMembers.filter(username=>members.some(member=>member.username===username&&member.role!=='admin'));
+    if(!targets.length)return;
+    if(!window.confirm(`${active?'Enable':'Disable'} access for ${targets.length} selected account(s)?`))return;
+    setBusyAction('bulk');setAdminError('');setAdminMessage('');
+    try{
+      for(const username of targets){const response=await fetch('/api/admin/members',{method:'PATCH',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({id:username,active})});const data=await response.json();if(!response.ok)throw new Error(data.error||`Could not update ${username}.`);}
+      setSelectedMembers([]);setAdminMessage(`Access ${active?'enabled':'disabled'} for ${targets.length} account(s).`);await loadMembers();
+    }catch(error){setAdminError(error.message);await loadMembers().catch(()=>{});}finally{setBusyAction('');}
+  };
 
   if(checking)return <div className="q-auth-screen q-auth-checking"><div className="q-auth-loading" role="status"><span className="q-auth-logo"><Play size={22} fill="currentColor" aria-hidden="true"/></span><LoaderCircle className="spin" size={20} aria-hidden="true"/><p>Checking access…</p></div></div>;
   if(!user)return <main className="q-auth-screen">
@@ -109,10 +128,11 @@ export default function AuthGate({App}){
         </form>
       </section>
       <section className="q-admin-members-card" aria-labelledby="q-members-heading"><div className="q-admin-members-head"><div><h2 id="q-members-heading">Members</h2><p>View account details and manage access.</p></div><span className="q-admin-count">{visibleMembers.length} shown</span></div>
-        <div className="q-admin-toolbar"><input aria-label="Search members" placeholder="Search by access ID" value={memberSearch} onChange={e=>setMemberSearch(e.target.value)}/><select aria-label="Filter members" value={memberFilter} onChange={e=>setMemberFilter(e.target.value)}><option value="all">All accounts</option><option value="enabled">Enabled only</option><option value="disabled">Disabled only</option></select></div>
+        <div className="q-admin-toolbar"><input aria-label="Search members" placeholder="Search by access ID" value={memberSearch} onChange={e=>setMemberSearch(e.target.value)}/><select aria-label="Filter members" value={memberFilter} onChange={e=>setMemberFilter(e.target.value)}><option value="all">All accounts</option><option value="enabled">Enabled only</option><option value="disabled">Disabled only</option><option value="online">Online now</option></select><select aria-label="Sort members" value={memberSort} onChange={e=>setMemberSort(e.target.value)}><option value="recent">Newest first</option><option value="oldest">Oldest first</option><option value="name">Access ID A–Z</option><option value="online">Online first</option></select><button type="button" className="q-admin-export" onClick={exportMembers}>Export CSV</button></div>
+        <div className="q-admin-bulkbar"><label><input type="checkbox" checked={selectableMembers.length>0&&selectableMembers.every(member=>selectedMembers.includes(member.username))} onChange={toggleAllVisible}/> Select visible ({selectableMembers.length})</label><span>{selectedMembers.length} selected</span><button type="button" onClick={()=>bulkSetAccess(true)} disabled={!selectedMembers.length||busyAction==='bulk'}>Enable selected</button><button type="button" className="q-admin-danger" onClick={()=>bulkSetAccess(false)} disabled={!selectedMembers.length||busyAction==='bulk'}>Disable selected</button><button type="button" onClick={()=>setSelectedMembers([])} disabled={!selectedMembers.length}>Clear</button></div>
         {membersLoading?<div className="q-admin-empty" role="status"><LoaderCircle className="spin" size={22} aria-hidden="true"/><p>Loading member list…</p></div>:visibleMembers.length===0?<div className="q-admin-empty"><ShieldCheck size={27} aria-hidden="true"/><h3>{members.length===0?'No accounts yet':'No matching accounts'}</h3><p>{members.length===0?'Create an account to invite someone.':'Try another search or filter.'}</p></div>:
         <div className="q-admin-list">{visibleMembers.map(member=><article className="q-admin-member" key={member.username}>
-          <div className="q-admin-member-main"><span className="q-admin-avatar" aria-hidden="true">{member.username.slice(0,1).toUpperCase()}</span><div className="q-admin-member-identity"><h3>{member.username}</h3><span>{member.role==='admin'?'Administrator':'Viewer'}</span>{member.created_at&&<small>Added {new Date(member.created_at).toLocaleDateString()}</small>}</div><div className="q-admin-member-statuses"><span className={member.active?'q-admin-status is-active':'q-admin-status is-disabled'}><i aria-hidden="true"/>{member.active?'Enabled':'Disabled'}</span><span className={isOnline(member)?'q-admin-presence is-online':'q-admin-presence'}><i aria-hidden="true"/>{isOnline(member)?'Online':'Offline'}</span></div></div>
+          <div className="q-admin-member-main">{member.role!=='admin'&&<input className="q-admin-select-member" type="checkbox" aria-label={`Select ${member.username}`} checked={selectedMembers.includes(member.username)} onChange={()=>toggleMemberSelection(member.username)}/>}<span className="q-admin-avatar" aria-hidden="true">{member.username.slice(0,1).toUpperCase()}</span><div className="q-admin-member-identity"><h3>{member.username}</h3><span>{member.role==='admin'?'Administrator':'Viewer'}</span>{member.created_at&&<small>Added {new Date(member.created_at).toLocaleDateString()}</small>}</div><div className="q-admin-member-statuses"><span className={member.active?'q-admin-status is-active':'q-admin-status is-disabled'}><i aria-hidden="true"/>{member.active?'Enabled':'Disabled'}</span><span className={isOnline(member)?'q-admin-presence is-online':'q-admin-presence'}><i aria-hidden="true"/>{isOnline(member)?'Online':'Offline'}</span></div></div>
           <div className="q-admin-member-actions"><button className="q-admin-copy" onClick={()=>copyAccessId(member.username)} aria-label={`Copy access ID for ${member.username}`}>Copy ID</button>{member.role!=='admin'&&<><button onClick={()=>setResetTarget(resetTarget===member.username?'':member.username)} aria-expanded={resetTarget===member.username}>Reset password</button><button className={member.active?'q-admin-danger':'q-admin-enable'} onClick={()=>updateMember(member.username,{active:!member.active})} disabled={busyAction===member.username}>{busyAction===member.username?'Saving…':member.active?'Disable access':'Enable access'}</button></>}</div>
           {resetTarget===member.username&&member.role!=='admin'&&<form className="q-admin-reset" onSubmit={e=>{e.preventDefault();updateMember(member.username,{password:resetPassword});}}><div className="q-admin-field"><label htmlFor={`q-reset-${member.username}`}>New password</label><input id={`q-reset-${member.username}`} type="password" value={resetPassword} onChange={e=>setResetPassword(e.target.value)} minLength={12} maxLength={128} placeholder="At least 12 characters" autoComplete="new-password" required/></div><div className="q-admin-reset-actions"><button className="q-primary" disabled={busyAction===member.username||resetPassword.length<12}>{busyAction===member.username?'Saving…':'Save password'}</button><button type="button" className="q-admin-cancel" onClick={()=>{setResetTarget('');setResetPassword('');}}>Cancel</button></div></form>}
         </article>)}</div>}

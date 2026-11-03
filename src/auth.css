@@ -223,3 +223,158 @@
 .q-admin-section-icon { background: #1d3150 !important; color: #55f6d2 !important; border-radius: 3px !important; }
 .q-admin-member { border-bottom-color: #38466b !important; }
 .q-admin-member-actions > button { border-radius: 3px !important; background: #253454 !important; color: #fff0a8 !important; border-color: #7184ad !important; }
+
+
+
+/* PIXEL CABINET — access terminal + operator console */
+.q-auth-screen {
+  background-color: #080d1b !important;
+  background-image:
+    linear-gradient(#26395c30 1px,transparent 1px),
+    linear-gradient(90deg,#26395c30 1px,transparent 1px),
+    radial-gradient(ellipse at 50% 0%,#2a3d6b88,transparent 60%) !important;
+  background-size: 20px 20px,20px 20px,auto !important;
+  color: #f8f2d8 !important;
+  font-family: 'VT323', monospace !important;
+}
+.q-auth-screen::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  opacity: .08;
+  background: repeating-linear-gradient(to bottom,transparent 0 2px,#000 3px 4px);
+}
+.q-auth-art {
+  border: 3px solid #7184ad !important;
+  border-radius: 3px !important;
+  box-shadow: 0 0 0 3px #111a30,8px 8px 0 #050812,0 0 30px #55f6d222 !important;
+}
+.q-auth-art-shade { background: linear-gradient(180deg,#080d1b66,#080d1b12 28%,#080d1bd9 100%) !important; }
+.q-auth-brand, .q-auth-mobile-brand {
+  font-family: 'Press Start 2P',monospace !important;
+  font-size: 13px !important;
+  line-height: 1.9 !important;
+  color: #fff0a8 !important;
+  text-shadow: 3px 3px #532b58,5px 5px #050812;
+}
+.q-auth-logo { background: #ff4f87 !important; border: 3px solid #ffd66e !important; border-radius: 2px !important; box-shadow: 4px 4px #050812; }
+.q-auth-art-copy h2 {
+  font-family: 'Press Start 2P',monospace !important;
+  color: #fff0a8 !important;
+  font-size: clamp(20px,2.5vw,30px) !important;
+  line-height: 1.8 !important;
+  letter-spacing: -.07em !important;
+  text-shadow: 4px 4px #532b58,6px 6px #050812;
+}
+.q-auth-art-label, .q-auth-art-copy p, .q-auth-film-credit, .q-auth-intro p, .q-auth-field > label, .q-auth-bottom-note {
+  font-family: 'VT323',monospace !important;
+  font-size: 21px !important;
+  color: #c2cce0 !important;
+}
+.q-auth-form-panel { background: #0b1326cc; }
+.q-auth-card { max-width: 440px; padding: 28px !important; border: 2px solid #52648c !important; background: linear-gradient(145deg,#172440,#10182b) !important; box-shadow: 7px 7px #050812,inset 0 1px #ffffff10 !important; }
+.q-auth-intro { border-bottom: 2px dashed #52648c; padding-bottom: 18px; }
+.q-auth-intro h1 {
+  font-family: 'Press Start 2P',monospace !important;
+  font-size: 17px !important;
+  line-height: 1.8 !important;
+  color: #fff0a8 !important;
+  text-shadow: 3px 3px #532b58,5px 5px #050812;
+}
+.q-auth-field { gap: 7px; }
+.q-auth-field > label { color: #55f6d2 !important; }
+.q-auth-field input {
+  height: 52px !important;
+  padding-inline: 14px !important;
+  border: 2px solid #52648c !important;
+  border-radius: 2px !important;
+  background: #080e1d !important;
+  color: #fff0a8 !important;
+  box-shadow: inset 3px 3px #030712;
+  font-family: 'VT323',monospace !important;
+  font-size: 22px !important;
+}
+.q-auth-field input:focus { border-color: #55f6d2 !important; outline: 2px solid #55f6d244 !important; }
+.q-auth-submit {
+  min-height: 52px !important;
+  margin-top: 8px;
+  border: 2px solid #baffef !important;
+  border-radius: 2px !important;
+  background: #55f6d2 !important;
+  color: #07121c !important;
+  box-shadow: 4px 4px #050812 !important;
+  font-family: 'Press Start 2P',monospace !important;
+  font-size: 10px !important;
+  line-height: 1.8 !important;
+  text-transform: uppercase;
+}
+.q-auth-submit:hover:not(:disabled) { transform: translate(-2px,-2px); box-shadow: 6px 6px #050812 !important; }
+.q-auth-card .q-auth-access-note { border-top: 2px dashed #52648c !important; color: #a9b8d2 !important; font-family: 'VT323',monospace !important; font-size: 18px !important; }
+.q-auth-bottom-note { color: #8494b2 !important; }
+.q-auth-error, .q-session-error { border: 2px solid #ff4f87 !important; border-radius: 2px !important; background: #321b35 !important; color: #ffd9e6 !important; font-family: 'VT323',monospace !important; font-size: 19px !important; }
+.q-admin-panel { color: #f8f2d8 !important; font-family: 'VT323',monospace !important; }
+.q-admin-topline h1, .q-admin-stat > strong, .q-admin-section-title h2, .q-admin-members-head h2, .q-admin-empty h3 {
+  font-family: 'Press Start 2P',monospace !important;
+  color: #fff0a8 !important;
+  line-height: 1.8 !important;
+  text-shadow: 3px 3px #532b58,5px 5px #050812;
+}
+.q-admin-topline h1 { font-size: 17px !important; }
+.q-admin-topline p, .q-admin-stat > span, .q-admin-stat > small, .q-admin-section-title p, .q-admin-members-head p, .q-admin-member-identity > span, .q-admin-member-identity small, .q-admin-footnote {
+  color: #a9b8d2 !important;
+  font-family: 'VT323',monospace !important;
+  font-size: 18px !important;
+}
+.q-admin-stats { border-color: #52648c !important; }
+.q-admin-stat { border-color: #52648c !important; }
+.q-admin-stat > strong { font-size: 22px !important; }
+.q-admin-create-card, .q-admin-members-card {
+  background: linear-gradient(145deg,#172440,#10182b) !important;
+  border: 2px solid #52648c !important;
+  border-radius: 3px !important;
+  box-shadow: 5px 5px #050812 !important;
+}
+.q-admin-section-icon { border: 1px solid #52648c; border-radius: 2px !important; background: #1d3150 !important; color: #55f6d2 !important; }
+.q-admin-field > label { color: #55f6d2 !important; font-family: 'VT323',monospace !important; font-size: 20px !important; }
+.q-admin-field input, .q-admin-toolbar input, .q-admin-toolbar select {
+  border: 2px solid #52648c !important;
+  border-radius: 2px !important;
+  background: #080e1d !important;
+  color: #fff0a8 !important;
+  font-family: 'VT323',monospace !important;
+  font-size: 20px !important;
+}
+.q-admin-create-submit { border: 2px solid #baffef !important; border-radius: 2px !important; background: #55f6d2 !important; color: #07121c !important; box-shadow: 4px 4px #050812 !important; font-family: 'Press Start 2P',monospace !important; font-size: 9px !important; }
+.q-admin-member { border-color: #38466b !important; }
+.q-admin-member-identity h3 { color: #fff0a8 !important; font-family: 'VT323',monospace !important; font-size: 22px !important; }
+.q-admin-avatar { border: 2px solid #ffd66e; border-radius: 2px !important; background: #3b315c !important; color: #fff !important; }
+.q-admin-member-actions > button, .q-admin-reset-actions > button {
+  border: 2px solid #7184ad !important;
+  border-radius: 2px !important;
+  background: #202f50 !important;
+  color: #fff0a8 !important;
+  font-family: 'VT323',monospace !important;
+  font-size: 18px !important;
+  box-shadow: 3px 3px #050812;
+}
+.q-admin-member-actions > .q-admin-danger { border-color: #ff4f87 !important; color: #ff9ab8 !important; }
+.q-admin-member-actions > .q-admin-enable { border-color: #55f6d2 !important; color: #55f6d2 !important; }
+.q-admin-status.is-active { background: #163b30 !important; color: #8effd9 !important; border: 1px solid #55f6d2; border-radius: 2px !important; }
+.q-admin-status.is-disabled { background: #39223e !important; color: #ff9ab8 !important; border: 1px solid #ff4f87; border-radius: 2px !important; }
+.q-admin-reset { background: #0b1326 !important; border: 1px dashed #52648c; border-radius: 2px !important; }
+.q-admin-success { background: #12352f !important; border: 2px solid #55f6d2 !important; color: #aaffea !important; border-radius: 2px !important; font-family: 'VT323',monospace !important; font-size: 20px !important; }
+.q-admin-empty { color: #a9b8d2 !important; }
+.q-admin-empty h3 { font-size: 11px !important; }
+@media (max-width: 680px) {
+  .q-auth-card { padding: 22px !important; }
+  .q-auth-art { border-radius: 0 0 3px 3px !important; }
+  .q-auth-intro h1 { font-size: 14px !important; }
+  .q-auth-brand { font-size: 11px !important; }
+  .q-admin-topline h1 { font-size: 14px !important; }
+  .q-admin-section-title h2, .q-admin-members-head h2 { font-size: 9px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .q-auth-screen *, .q-admin-panel * { transition: none !important; }
+}

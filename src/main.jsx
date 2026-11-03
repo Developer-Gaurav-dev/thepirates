@@ -164,10 +164,14 @@ function QwertyApp({user,onLogout,onManageAccess,onCloseAdmin,adminOpen,sessionN
   const [heroPaused,setHeroPaused] = useState(false);
   const [systemReducedMotion,setSystemReducedMotion] = useState(()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   useEffect(()=>{const media=window.matchMedia('(prefers-reduced-motion: reduce)');const update=()=>setSystemReducedMotion(media.matches);media.addEventListener('change',update);return ()=>media.removeEventListener('change',update);},[]);
-  const [preferences,setPreferences]=useState(()=>({...{theme:'ocean',autoRotate:true,reduceMotion:false,compactCards:false,showRatings:true},...readJsonStorage('grand-line-preferences-v1',{})}));
+  const [preferences,setPreferences]=useState(()=>{
+    const legacy=readJsonStorage('grand-line-preferences-v1',{});
+    const stored=readJsonStorage('grand-line-preferences-v2',{...legacy,theme:legacy?.theme==='contrast'?'contrast':'violet'});
+    return {theme:'violet',autoRotate:true,reduceMotion:false,compactCards:false,showRatings:true,...stored};
+  });
   const [settingsSaved,setSettingsSaved]=useState(false);
   const updatePreference=(key,value)=>setPreferences(previous=>({...previous,[key]:value}));
-  useEffect(()=>{const stored=writeJsonStorage('grand-line-preferences-v1',preferences);setSettingsSaved(stored?true:null);if(!stored)return;const timer=setTimeout(()=>setSettingsSaved(false),1600);return ()=>clearTimeout(timer);},[preferences]);
+  useEffect(()=>{const stored=writeJsonStorage('grand-line-preferences-v2',preferences);setSettingsSaved(stored?true:null);if(!stored)return;const timer=setTimeout(()=>setSettingsSaved(false),1600);return ()=>clearTimeout(timer);},[preferences]);
 
   const allTitles = useMemo(()=>{
     const map = new Map();
@@ -561,7 +565,7 @@ function QwertyApp({user,onLogout,onManageAccess,onCloseAdmin,adminOpen,sessionN
               <div className="q-setting-row"><div><b>Show ratings</b><small>Display catalogue ratings on poster cards.</small></div><button type="button" role="switch" aria-label="Show ratings" aria-checked={preferences.showRatings} className={preferences.showRatings?'q-switch on':'q-switch'} onClick={()=>updatePreference('showRatings',!preferences.showRatings)}><span/></button></div>
             </div>
           </section>
-          <div className="q-settings-footer"><span><b>Preferences are stored locally</b><small>They apply to this browser and device only.</small></span><button type="button" className="q-settings-reset" onClick={()=>setPreferences({theme:'ocean',autoRotate:true,reduceMotion:false,compactCards:false,showRatings:true})}><RotateCcw size={14}/> Reset to defaults</button></div>
+          <div className="q-settings-footer"><span><b>Preferences are stored locally</b><small>They apply to this browser and device only.</small></span><button type="button" className="q-settings-reset" onClick={()=>setPreferences({theme:'violet',autoRotate:true,reduceMotion:false,compactCards:false,showRatings:true})}><RotateCcw size={14}/> Reset to defaults</button></div>
         </div>
       </section>}
       {route.kind==='notFound'&&<section className="q-results-page q-not-found"><div className="q-empty"><Compass size={30}/><h1>This page wandered off.</h1><p>Check the URL or head back to the GRAND LINE homepage.</p><button className="q-primary" onClick={()=>navigate('/')}>Back to Home</button></div></section>}

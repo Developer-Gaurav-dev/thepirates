@@ -13,7 +13,7 @@ A private movie, TV and anime discovery app built with React and Vite. Vercel ho
 - Progressive catalogue loading with at most four concurrent initial requests.
 - Responsive SaaS-style workspace with Comic Neue headings, DM Sans controls, and Daylight, Midnight and High contrast themes.
 
-The frontend uses one shared token system in `src/style.css`, with login/member styles in `src/auth.css`. `AuthGate.jsx` owns account state and passes authenticated controls into the app shell. Existing preference keys remain compatible; `ocean` now displays Daylight and `violet` displays Midnight. Fonts load through Google Fonts with local fallbacks.
+The frontend uses one shared token system in `src/style.css`, with login/member styles in `src/auth.css`. `AuthGate.jsx` owns account state and passes authenticated controls into the app shell. Midnight is the default, including login/loading screens; `ocean` displays Daylight and `violet` displays Midnight. Preferences migrate to v2 once, switching the old automatic light theme to Midnight while preserving other settings and high contrast. Later explicit theme choices persist. Fonts load through Google Fonts with local fallbacks.
 
 ## Local development
 

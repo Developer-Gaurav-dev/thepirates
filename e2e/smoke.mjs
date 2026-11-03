@@ -119,7 +119,9 @@ try {
   page.setDefaultTimeout(10000);
   await page.goto(base);
   await page.evaluate(key => localStorage.setItem(key, '[null]'), `grand-line-recent:${account}`);
+  await page.evaluate(() => localStorage.setItem('grand-line-preferences-v1', JSON.stringify({ theme: 'ocean', compactCards: true })));
   await page.getByRole('heading', { name: 'Welcome back' }).waitFor();
+  assert.equal(await page.locator('.q-auth-screen').evaluate(element => getComputedStyle(element).colorScheme), 'dark', 'login uses dark native controls');
   await capture('fixture-login-desktop');
   await page.setViewportSize({ width: 390, height: 844 });
   await capture('fixture-login-mobile', true);
@@ -130,6 +132,21 @@ try {
   assert.equal(await page.getByLabel('Password', { exact: true }).getAttribute('type'), 'text');
   await page.getByRole('button', { name: 'Log in', exact: true }).click();
   await page.getByRole('button', { name: 'Log out', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Voyage Home', exact: true }).waitFor();
+  assert.equal(await page.locator('.q-app').getAttribute('data-theme'), 'violet', 'legacy Daylight migrates to the Midnight default');
+  assert.equal(await page.locator('.q-app').getAttribute('data-card-density'), 'compact', 'theme migration preserves other preferences');
+  await page.evaluate(() => {
+    localStorage.removeItem('grand-line-preferences-v2');
+    localStorage.setItem('grand-line-preferences-v1', JSON.stringify({ theme: 'contrast', compactCards: true }));
+  });
+  await page.reload();
+  await page.getByRole('heading', { name: 'Voyage Home', exact: true }).waitFor();
+  assert.equal(await page.locator('.q-app').getAttribute('data-theme'), 'contrast', 'migration preserves legacy high contrast');
+  await navigate('Settings');
+  await page.getByRole('button', { name: 'Reset to defaults', exact: true }).click();
+  assert.equal(await page.locator('.q-app').getAttribute('data-theme'), 'violet', 'reset uses the Midnight default');
+  assert.equal(await page.getByRole('switch', { name: 'Compact poster cards', exact: true }).getAttribute('aria-checked'), 'false');
+  await navigate('Home');
   await page.getByRole('heading', { name: 'Voyage Home', exact: true }).waitFor();
   await capture('fixture-home-desktop');
   await page.getByRole('button', { name: 'Next featured movie', exact: true }).click();
@@ -220,10 +237,15 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await capture('fixture-settings-contrast-mobile', true);
   await page.getByRole('button', { name: 'Reset to defaults', exact: true }).click();
-  assert.equal(await page.locator('.q-app').getAttribute('data-theme'), 'ocean');
+  assert.equal(await page.locator('.q-app').getAttribute('data-theme'), 'violet');
   assert.equal(await page.getByRole('switch', { name: 'Show ratings', exact: true }).getAttribute('aria-checked'), 'true');
   await page.setViewportSize({ width: 1440, height: 960 });
+  await page.getByRole('button', { name: /^Daylight/ }).click();
+  await page.reload();
+  await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();
+  assert.equal(await page.locator('.q-app').getAttribute('data-theme'), 'ocean', 'an explicit Daylight choice persists after migration and reload');
   await capture('fixture-settings-daylight-desktop');
+  await page.getByRole('button', { name: /^Midnight/ }).click();
 
   await page.goto(`${base}/movie/900001`);
   await page.getByRole('heading', { name: 'Voyage Home', exact: true }).waitFor();

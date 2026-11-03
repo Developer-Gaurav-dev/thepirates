@@ -12,7 +12,7 @@
 .q-auth-backdrop { object-fit: cover; object-position: 57% center; }
 .q-auth-art-shade { background: linear-gradient(180deg, rgba(12, 23, 39, .36), rgba(12, 23, 39, .03) 28%, rgba(12, 23, 39, .72) 70%, rgba(12, 23, 39, .86)); }
 .q-auth-brand, .q-auth-mobile-brand { display: flex; align-items: center; gap: 12px; font-family: var(--q-heading, 'Comic Neue', cursive); font-size: 29px; font-weight: 700; letter-spacing: -.7px; }
-.q-auth-logo { flex: none; display: grid; place-items: center; width: 43px; height: 43px; border-radius: 12px; background: var(--q-accent, #2658db); color: #fff; }
+.q-auth-logo { flex: none; display: grid; place-items: center; width: 43px; height: 43px; border-radius: 12px; background: #2658db; color: #fff; }
 .q-auth-logo svg { margin-left: 2px; }
 .q-auth-art-copy { margin-top: auto; padding-top: 160px; max-width: 470px; }
 .q-auth-art-label { display: block; margin-bottom: 18px; font-size: 14px; line-height: 1.5; color: #eff2f7; }
@@ -192,3 +192,5 @@
 .q-app[data-theme="violet"] .q-admin-panel { --q-admin-positive: #85dbb0; --q-admin-negative: #ffb4a6; --q-admin-positive-line: #396451; --q-admin-negative-line: #6e4945; }
 .q-app[data-theme="violet"] .q-admin-status.is-active { background: #163b30; color: #97dcb7; }
 .q-app[data-theme="violet"] .q-admin-status.is-disabled { background: #323347; color: #d2c8dc; }
+.q-auth-screen :is(.q-auth-error, .q-session-error), .q-app[data-theme="violet"] :is(.q-auth-error, .q-session-error) { background: #352329; border-color: #6e4945; color: #ffb4a6; }
+.q-auth-screen .q-session-error button, .q-app[data-theme="violet"] .q-session-error button { background: #492d32; border-color: #94625b; color: #ffd1c7; }

@@ -13,7 +13,7 @@ Implemented:
 - Progressive catalogue loading, concurrent-load merge safety, permission refresh, scoped/validated recent history.
 - Mobile/keyboard improvements, pauseable/reduced-motion carousel, local artwork fallback and consistent branding.
 - Lockfile and GitHub Actions test/build/browser workflow.
-- Full frontend redesign: unified sidebar/search/account toolbar, Comic Neue headings, bright default and dark/high-contrast themes, cinematic login and feature panel, responsive poster grids, clearer search/watchlist/detail/settings/member views.
+- Full frontend redesign: unified sidebar/search/account toolbar, Comic Neue headings, Midnight default with optional Daylight/high-contrast themes, cinematic login and feature panel, responsive poster grids, clearer search/watchlist/detail/settings/member views. Login/loading backgrounds also use Midnight; existing light defaults migrate once without clearing other preferences.
 - Removed layered legacy CSS; extracted AuthGate without changing its account handlers. Fixed carousel duplicate keys, mobile menu focus, unnamed settings switches, misleading title labels and stale built-in artwork links.
 
 ## Verification

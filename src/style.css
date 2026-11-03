@@ -3,18 +3,19 @@
 
 :root {
   font-family: 'DM Sans', sans-serif;
-  color: #192033;
-  background: #f7f8fc;
+  color: #edf1fa;
+  background: #121722;
+  color-scheme: dark;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-  --q-bg: #f7f8fc;
-  --q-surface: #fff;
-  --q-text: #192033;
-  --q-muted: #647086;
-  --q-line: #e4e8f0;
-  --q-accent: #2658db;
-  --q-tint: #edf3ff;
+  --q-bg: #121722;
+  --q-surface: #1b2231;
+  --q-text: #edf1fa;
+  --q-muted: #a4b0c5;
+  --q-line: #303c50;
+  --q-accent: #97b8ff;
+  --q-tint: #243956;
   --q-heading: 'Comic Neue', 'Comic Sans MS', cursive;
   --q-body: 'DM Sans', sans-serif;
   --q-sidebar: 224px;
@@ -43,9 +44,9 @@ h1 { font-size: clamp(32px, 3vw, 42px); line-height: 1.12; margin-bottom: 10px; 
 h2 { font-size: 26px; line-height: 1.2; margin-bottom: 8px; }
 h3 { font-size: 22px; }
 p { line-height: 1.6; }
-.q-app { background: var(--q-bg); color: var(--q-text); min-height: 100vh; color-scheme: light; }
-.q-app[data-theme="violet"] { --q-bg: #121722; --q-surface: #1b2231; --q-text: #edf1fa; --q-muted: #a4b0c5; --q-line: #303c50; --q-accent: #97b8ff; --q-tint: #243956; color-scheme: dark; }
-.q-app[data-theme="contrast"] { --q-bg: #fff; --q-surface: #fff; --q-text: #080d19; --q-muted: #364053; --q-line: #748199; --q-accent: #123baa; --q-tint: #e7edff; }
+.q-app { background: var(--q-bg); color: var(--q-text); min-height: 100vh; color-scheme: dark; }
+.q-app[data-theme="ocean"] { --q-bg: #f7f8fc; --q-surface: #fff; --q-text: #192033; --q-muted: #647086; --q-line: #e4e8f0; --q-accent: #2658db; --q-tint: #edf3ff; color-scheme: light; }
+.q-app[data-theme="contrast"] { --q-bg: #fff; --q-surface: #fff; --q-text: #080d19; --q-muted: #364053; --q-line: #748199; --q-accent: #123baa; --q-tint: #e7edff; color-scheme: light; }
 .q-primary, .q-secondary, .q-text-button, .q-back, .q-load-more { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 44px; padding: 11px 18px; font-size: 14px; font-weight: 650; line-height: 1.3; text-decoration: none; }
 .q-primary { color: #fff; background: #2658db; border: 1px solid #2658db; border-radius: 9px; }
 .q-primary:hover { background: #1946bb; }

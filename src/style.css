@@ -961,3 +961,30 @@ p { line-height: 1.6; }
 @media (prefers-reduced-motion: reduce) {
   .q-app .q-links > button.active { animation: none !important; }
 }
+
+
+/* MOBILE SHELF REBUILD — readable poster cards with horizontal scrolling */
+@media (max-width:760px) {
+ .q-app .q-row-viewport{overflow-x:auto!important;overflow-y:hidden!important;padding:7px 3px 15px!important;margin:0 -3px!important;-webkit-overflow-scrolling:touch}
+ .q-app .q-row-track{display:grid!important;grid-auto-flow:column!important;grid-template-columns:none!important;grid-auto-columns:clamp(124px,35vw,148px)!important;gap:13px!important;width:max-content!important;min-width:100%}
+ .q-app[data-card-density="compact"] .q-row-track{grid-auto-columns:clamp(118px,32vw,138px)!important}
+ .q-app .q-card{width:100%!important;min-width:0!important}
+ .q-app .q-card-poster{width:100%!important;aspect-ratio:2/3!important}
+ .q-app .q-card-info{display:grid!important;grid-template-columns:minmax(0,1fr) 32px!important;align-items:start!important;gap:6px!important;padding-top:8px!important}
+ .q-app .q-card-info>span{min-width:0!important}
+ .q-app .q-card-info b{display:-webkit-box!important;-webkit-line-clamp:2!important;overflow:hidden!important;overflow-wrap:anywhere!important;font-size:15px!important;line-height:1.2!important}
+ .q-app .q-card-info small{font-size:14px!important;line-height:1.2!important;margin-top:5px!important;white-space:normal!important}
+ .q-app .q-save{width:31px!important;min-width:31px!important;height:34px!important;margin:0!important;border:1px solid #7184ad!important;background:#111b30!important;box-shadow:2px 2px #050812!important}
+ .q-app .q-card-rating{top:6px!important;right:6px!important;padding:4px 5px!important;font-size:12px!important}
+ .q-app .q-shelf{margin-bottom:27px!important;min-width:0!important}
+ .q-app .q-shelf-head{align-items:center!important;gap:8px!important;margin-bottom:11px!important}
+ .q-app .q-shelf-head h2{min-width:0!important;font-size:clamp(9px,2.7vw,12px)!important;line-height:1.8!important;overflow-wrap:anywhere!important}
+ .q-app .q-shelf-actions{flex:0 0 auto!important}
+ .q-app .q-shelf-actions button{width:32px!important;height:32px!important}
+}
+@media(max-width:390px){
+ .q-app .q-row-track{grid-auto-columns:128px!important;gap:12px!important}
+ .q-app[data-card-density="compact"] .q-row-track{grid-auto-columns:118px!important}
+ .q-app .q-card-info b{font-size:14px!important}
+ .q-app .q-shelf-head h2{font-size:9px!important}
+}

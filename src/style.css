@@ -260,3 +260,12 @@ html,body,.q-app{background:#100b1d;color:#f4edff}.q-nav{background:linear-gradi
   .q-mobile-toggle{display:none;}
 }
 @media(max-width:760px){.q-brand-label{opacity:1;transform:none}.q-link-label{opacity:1;transform:none}}
+
+
+/* GRAND LINE settings destination */
+.q-settings-page{max-width:1100px;margin:0 auto;}
+.q-settings-card{display:flex;align-items:center;gap:16px;max-width:620px;padding:22px;border:1px solid rgba(196,165,255,.18);border-radius:14px;background:linear-gradient(135deg,rgba(33,20,56,.68),rgba(13,9,20,.78));box-shadow:0 16px 44px rgba(0,0,0,.18);}
+.q-settings-icon{width:46px;height:46px;flex:none;display:grid;place-items:center;border:1px solid rgba(196,165,255,.25);border-radius:12px;background:rgba(167,123,255,.12);color:#c4a5ff;}
+.q-settings-card h2{margin:0 0 6px;color:#f4edff;font:800 16px/1.2 'Manrope',sans-serif;}
+.q-settings-card p{margin:0;color:#aa9bbd;font-size:12px;line-height:1.6;}
+.q-links button:last-child{margin-top:8px;}

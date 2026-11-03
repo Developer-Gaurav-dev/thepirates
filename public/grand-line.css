@@ -1,5 +1,5 @@
 /* GRAND LINE — pirate-adventure cinema identity */
-@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800;900&family=DM+Sans:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800;900&family=DM+Sans:wght@400;500;600;700;800&family=Marcellus&display=swap');
 :root{
   color-scheme:dark;
   --red:#b84a36; --orange:#e3bd72; --muted:#a9a18f;
@@ -115,7 +115,7 @@ body{
 
 
 /* GRAND LINE × WIZARDING WORLD — an enchanted voyage */
-@import url('https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Marcellus&display=swap');
+
 :root{
   --gl-magic:#a99be8;
   --gl-magic-bright:#d6c9ff;

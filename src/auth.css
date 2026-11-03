@@ -194,3 +194,32 @@
 .q-app[data-theme="violet"] .q-admin-status.is-disabled { background: #323347; color: #d2c8dc; }
 .q-auth-screen :is(.q-auth-error, .q-session-error), .q-app[data-theme="violet"] :is(.q-auth-error, .q-session-error) { background: #352329; border-color: #6e4945; color: #ffb4a6; }
 .q-auth-screen .q-session-error button, .q-app[data-theme="violet"] .q-session-error button { background: #492d32; border-color: #94625b; color: #ffd1c7; }
+
+
+/* 1990s arcade styling for sign-in and admin surfaces */
+.q-auth-screen {
+  background-color: #090d1b !important;
+  background-image: linear-gradient(#18223a22 1px,transparent 1px),linear-gradient(90deg,#18223a22 1px,transparent 1px),radial-gradient(ellipse at 50% 0%,#25345b66,transparent 58%) !important;
+  background-size: 6px 6px,6px 6px,auto !important;
+  color: #f8f2d8 !important;
+  font-family: 'VT323', monospace !important;
+}
+.q-auth-art { border: 3px solid #7184ad !important; border-radius: 4px !important; box-shadow: 7px 7px 0 #050812 !important; }
+.q-auth-logo { background: #ff4f87 !important; border: 2px solid #ffd66e !important; border-radius: 4px !important; }
+.q-auth-brand, .q-auth-intro h1, .q-auth-art-copy h2, .q-admin-topline h1, .q-admin-stat > strong, .q-admin-section-title h2, .q-admin-members-head h2, .q-admin-empty h3 {
+  font-family: 'Press Start 2P', monospace !important;
+  text-transform: uppercase;
+  line-height: 1.7 !important;
+  text-shadow: 2px 2px 0 #182a4c;
+}
+.q-auth-brand { font-size: 15px !important; }
+.q-auth-intro h1 { color: #fff0a8 !important; font-size: 18px !important; }
+.q-auth-intro p, .q-auth-art-copy p, .q-auth-art-label, .q-auth-field > label, .q-admin-panel, .q-auth-bottom-note { font-family: 'VT323', monospace !important; font-size: 20px !important; }
+.q-auth-field input, .q-admin-field input, .q-admin-toolbar input, .q-admin-toolbar select {
+  background: #080e1d !important; color: #fff0a8 !important; border: 2px solid #52648c !important; border-radius: 2px !important;
+}
+.q-auth-submit, .q-admin-create-submit { background: #55f6d2 !important; color: #09101e !important; border: 2px solid #baffef !important; border-radius: 3px !important; box-shadow: 4px 4px 0 #050812 !important; }
+.q-admin-create-card, .q-admin-members-card { background: #121b31 !important; border: 2px solid #52648c !important; border-radius: 3px !important; box-shadow: 5px 5px 0 #050812 !important; }
+.q-admin-section-icon { background: #1d3150 !important; color: #55f6d2 !important; border-radius: 3px !important; }
+.q-admin-member { border-bottom-color: #38466b !important; }
+.q-admin-member-actions > button { border-radius: 3px !important; background: #253454 !important; color: #fff0a8 !important; border-color: #7184ad !important; }

@@ -1,5 +1,6 @@
 
 @import url('https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&family=DM+Sans:wght@400;450;500;550;600;650;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap');
 
 :root {
   font-family: 'DM Sans', sans-serif;
@@ -492,7 +493,6 @@ p { line-height: 1.6; }
    GRAND LINE // 1990s ARCADE MODE
    Visual-only theme layer: preserves existing app behaviour.
    ========================================================= */
-@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap');
 
 :root {
   --q-bg: #090d1b;

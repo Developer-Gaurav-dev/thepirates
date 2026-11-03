@@ -198,10 +198,15 @@ function QwertyApp({user}){
         }
         for(const kind of ['movie','tv'])for(const page of [1,2,3])requests.push(discover(kind,page));
         // Region-specific shelves: do not infer country from the global top charts.
+        // India spans several original languages, so query each language rather
+        // than treating the global charts as an Indian catalogue.
+        for(const language of ['hi','ta','te','ml','bn','mr','kn'])for(const page of [1,2])
+          requests.push(discover('movie',page,{with_original_language:language,region:'IN'},'Indian'));
+        for(const page of [1,2])
+          requests.push(discover('tv',page,{with_origin_country:'IN'},'Indian'));
+        // Korean titles are reliably identified by their original language.
         for(const kind of ['movie','tv'])for(const page of [1,2])
-          requests.push(discover(kind,page,{with_origin_country:'IN'},'Indian'));
-        for(const kind of ['movie','tv'])for(const page of [1,2])
-          requests.push(discover(kind,page,{with_origin_country:'KR'},'Korean'));
+          requests.push(discover(kind,page,{with_original_language:'ko'},'Korean'));
         // Targeted genre discovery keeps specialist shelves populated even when
         // the global popular pages happen not to contain enough matching titles.
         const genreFeeds=[

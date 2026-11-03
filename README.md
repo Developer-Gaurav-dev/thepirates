@@ -11,6 +11,9 @@ A private movie, TV and anime discovery app built with React and Vite. Vercel ho
 - Direct movie/TV/episode routes, saved IMDb title navigation, episode guides and recently opened titles.
 - Mobile navigation, keyboard focus, reduced-motion support and artwork fallbacks.
 - Progressive catalogue loading with at most four concurrent initial requests.
+- Responsive SaaS-style workspace with Comic Neue headings, DM Sans controls, and Daylight, Midnight and High contrast themes.
+
+The frontend uses one shared token system in `src/style.css`, with login/member styles in `src/auth.css`. `AuthGate.jsx` owns account state and passes authenticated controls into the app shell. Existing preference keys remain compatible; `ocean` now displays Daylight and `violet` displays Midnight. Fonts load through Google Fonts with local fallbacks.
 
 ## Local development
 
@@ -25,6 +28,8 @@ npm run test:browser
 ```
 
 Vite alone serves the frontend. Use Vercel development/preview for real API and authentication flows. The browser suite starts its own built-app preview on port 4178 and uses deterministic mocked APIs; it needs no production credentials.
+
+The browser suite also exercises responsive navigation, account management, theme persistence, movie/TV details, episode selection and retry states. Screenshots under `output/playwright/fixture-*.png` use explicitly labeled synthetic artwork; they are layout/flow checks, not live-account evidence.
 
 ## Database setup
 

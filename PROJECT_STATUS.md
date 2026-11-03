@@ -13,6 +13,8 @@ Implemented:
 - Progressive catalogue loading, concurrent-load merge safety, permission refresh, scoped/validated recent history.
 - Mobile/keyboard improvements, pauseable/reduced-motion carousel, local artwork fallback and consistent branding.
 - Lockfile and GitHub Actions test/build/browser workflow.
+- Full frontend redesign: unified sidebar/search/account toolbar, Comic Neue headings, bright default and dark/high-contrast themes, cinematic login and feature panel, responsive poster grids, clearer search/watchlist/detail/settings/member views.
+- Removed layered legacy CSS; extracted AuthGate without changing its account handlers. Fixed carousel duplicate keys, mobile menu focus, unnamed settings switches, misleading title labels and stale built-in artwork links.
 
 ## Verification
 
@@ -23,6 +25,8 @@ Implemented:
 - Database scripts passed local PGlite schema/idempotency, throttle, grants, authorization and forced-failure rollback checks.
 - Both additive migrations were applied to qwerty-production on 2026-11-03. Live synthetic limiter/grant verification passed and rolled back its test writes. New tables have RLS enabled, no anon/authenticated table access and service-role access.
 - Vercel Preview already has all three required server environment variables configured.
+- Frontend browser coverage additionally checks admin invitation validation/create/status/reset/filter using mock accounts, theme and switch persistence, movie/TV episodes, title-detail retry, drawer focus and carousel DOM updates.
+- Desktop/mobile visual inspection includes real public film artwork and the loaded Comic Neue font with mocked authentication/catalogue data. Production accounts and third-party playback are not used in these checks.
 
 ## Rollout and remaining checks
 

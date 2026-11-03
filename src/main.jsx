@@ -77,7 +77,7 @@ function normaliseTmdb(meta, mediaType, forceAnime = false) {
   const backdrop = meta.backdrop_path ? `https://image.tmdb.org/t/p/w1280${meta.backdrop_path}` : poster;
   return {
     id: String(meta.id), tmdbId: String(meta.id), imdbId: meta.imdb_id || null,
-    name, year: date ? Number(String(date).slice(0, 4)) || '—' : '—',
+    name, year: date ? Number(String(date).slice(0, 4)) || '—' : '—', releaseDate: date || '', popularity: Number(meta.popularity) || 0, voteCount: Number(meta.vote_count) || 0,
     type: isAnime ? 'Anime' : (mediaType === 'tv' ? 'TV Show' : 'Movie'), mediaType,
     genres, genre: genres[0] || (isAnime ? 'Anime' : 'Explore'), language,
     country: (Array.isArray(meta.origin_country)?meta.origin_country:Array.isArray(meta.production_countries)?meta.production_countries.map(c=>c.iso_3166_1):[]).join(',').toLowerCase(), rating: meta.vote_average ? Number(meta.vote_average).toFixed(1) : '—',
@@ -154,9 +154,11 @@ function QwertyApp({user}){
   },[movies,shows,permissions,permissionsReady]);
 
   const featuredMovies = useMemo(()=>{
-    const recent=allTitles.filter(t=>t.mediaType==='movie'&&Number(t.year)>=2024&&t.backdrop);
-    const candidates=recent.length>=5?recent:allTitles.filter(t=>t.mediaType==='movie'&&Number(t.year)>=2023&&t.backdrop);
-    return [...candidates].sort((a,b)=>String(b.releaseDate||b.year).localeCompare(String(a.releaseDate||a.year))||((Number(b.rating)||0)-(Number(a.rating)||0))).slice(0,6);
+    // Only this calendar year's well-rated, popular theatrical releases qualify.
+    // The year rolls forward automatically (e.g. 2029 will show 2029 releases).
+    const currentYear=new Date().getFullYear();
+    const hits=allTitles.filter(t=>t.mediaType==='movie'&&Number(t.year)===currentYear&&t.backdrop&&(Number(t.rating)||0)>=6.5);
+    return [...hits].sort((a,b)=>(Number(b.popularity)||0)-(Number(a.popularity)||0)||(Number(b.voteCount)||0)-(Number(a.voteCount)||0)).slice(0,6);
   },[allTitles]);
   const heroSlides=featuredMovies.length?featuredMovies:allTitles.filter(t=>t.mediaType==='movie').slice(0,6);
   const featured=heroSlides[heroIndex%Math.max(1,heroSlides.length)]||SEED[1];
@@ -205,9 +207,10 @@ function QwertyApp({user}){
             .then(data=>({source:'cinemeta',kind,data})));
         }
         for(const kind of ['movie','tv'])for(const page of [1,2,3])requests.push(discover(kind,page));
-        // A dedicated recent-release feed powers the rotating home hero.
+        // Current-calendar-year hit feed powers the home hero. The year and end date roll forward automatically.
+        const currentYear=new Date().getFullYear();
         const today=new Date().toISOString().slice(0,10);
-        for(const page of [1,2])requests.push(discover('movie',page,{'primary_release_date.gte':'2024-01-01','primary_release_date.lte':today,'vote_count.gte':'25'},'latest',false,'primary_release_date.desc'));
+        for(const page of [1,2])requests.push(discover('movie',page,{'primary_release_date.gte':`${currentYear}-01-01`,'primary_release_date.lte':today,'vote_average.gte':'6.5','vote_count.gte':'25'},'latest',false,'popularity.desc'));
         // India spans several original languages; query each directly.
         for(const language of ['hi','ta','te','ml','bn','mr','kn'])for(const page of [1,2])
           requests.push(discover('movie',page,{with_original_language:language,region:'IN'},'Indian'));

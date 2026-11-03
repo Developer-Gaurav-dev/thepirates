@@ -493,7 +493,7 @@ function QwertyApp({user,onLogout,onManageAccess,onCloseAdmin,adminOpen,sessionN
         <span className="q-nav-label">Explore</span>
         {navItems.map(({label,path,icon:Icon},index)=>{
           const active=!adminOpen&&(path==='/'?route.kind==='home':path==='/movies'?route.section==='Movie'&&route.kind==='catalog':path==='/tv'?route.section==='TV Show'&&route.kind==='catalog':path==='/anime'?route.section==='Anime'&&route.kind==='catalog':path==='/settings'?route.kind==='settings':route.kind==='watchlist');
-          return <React.Fragment key={path}>{index===4&&<span className="q-nav-label">Your space</span>}<button aria-label={label} aria-current={active?'page':undefined} className={active?'active':''} onClick={()=>navigate(path)}><Icon size={19}/><span className="q-link-label">{label}</span>{path==='/watchlist'&&saved.length>0&&<span className="q-nav-count" aria-hidden="true">{saved.length}</span>}</button></React.Fragment>;
+          return <React.Fragment key={path}>{index===4&&<span className="q-nav-label">Your space</span>}<button aria-label={label} title={label} aria-current={active?'page':undefined} className={active?'active':''} onClick={()=>navigate(path)}><Icon size={19}/><span className="q-link-label">{label}</span>{path==='/watchlist'&&saved.length>0&&<span className="q-nav-count" aria-hidden="true">{saved.length}</span>}</button></React.Fragment>;
         })}
         {onManageAccess&&<button className={adminOpen?'active':''} aria-label="Manage access" title="Manage access" aria-current={adminOpen?'page':undefined} onClick={()=>{onManageAccess();setMenuOpen(false);}}><ShieldCheck size={19}/><span className="q-link-label">Manage access</span></button>}
       </nav>

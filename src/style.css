@@ -310,3 +310,40 @@ html,body,.q-app{background:#100b1d;color:#f4edff}.q-nav{background:linear-gradi
 .q-app[data-card-density="compact"] .q-card{flex-basis:clamp(112px,10.5vw,155px);}
 .q-app[data-show-ratings="no"] .q-card-rating{display:none;}
 @media(max-width:650px){.q-theme-options{grid-template-columns:1fr;}.q-theme-options button{grid-template-columns:74px 1fr;align-items:center;}.q-theme-swatch{grid-row:span 2;height:42px;}.q-settings-section{padding:17px;}.q-settings-footer{align-items:flex-start;flex-direction:column;}}
+
+
+/* GRAND LINE mobile search: keep the complete search field visible below the nav. */
+@media(max-width:760px){
+  .q-search{
+    position:relative!important;
+    top:auto!important;right:auto!important;bottom:auto!important;left:auto!important;
+    display:flex!important;
+    width:calc(100% - 32px)!important;
+    max-width:520px;
+    height:43px!important;min-height:43px;
+    margin:12px 16px 0!important;
+    padding:0 12px!important;
+    gap:10px;
+    border-radius:10px;
+    box-sizing:border-box;
+    justify-content:flex-start;
+  }
+  .q-search>svg{flex:none}
+  .q-search input{
+    display:block!important;
+    width:100%!important;min-width:0;flex:1;
+    opacity:1!important;
+    font-size:13px;
+  }
+  .q-search button{
+    display:inline-flex!important;
+    flex:none;
+    opacity:1!important;
+    width:auto!important;
+    padding:7px 5px;
+    white-space:nowrap;
+  }
+}
+@media(max-width:360px){
+  .q-search{width:calc(100% - 24px)!important;margin-left:12px!important;margin-right:12px!important;}
+}

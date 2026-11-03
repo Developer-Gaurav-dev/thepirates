@@ -378,3 +378,36 @@
 @media (prefers-reduced-motion: reduce) {
   .q-auth-screen *, .q-admin-panel * { transition: none !important; }
 }
+
+
+/* OPERATOR CONSOLE — member tools */
+.q-admin-toolbar { display:grid !important; grid-template-columns:minmax(180px,1fr) minmax(130px,.55fr) minmax(130px,.55fr) auto !important; gap:9px !important; align-items:center; }
+.q-admin-toolbar input,.q-admin-toolbar select { min-width:0; width:100% !important; }
+.q-admin-export,.q-admin-bulkbar button {
+  min-height:39px; padding:7px 12px; border:2px solid #7184ad; border-radius:2px;
+  background:#202f50; color:#fff0a8; font-family:'VT323',monospace; font-size:18px;
+  box-shadow:3px 3px #050812; cursor:pointer;
+}
+.q-admin-export:hover,.q-admin-bulkbar button:hover:not(:disabled) { border-color:#55f6d2; color:#55f6d2; transform:translateY(-1px); }
+.q-admin-bulkbar { display:flex; flex-wrap:wrap; align-items:center; gap:9px; padding:12px 20px; border-bottom:2px dashed #38466b; background:#0b1326; }
+.q-admin-bulkbar label { display:flex; align-items:center; gap:8px; color:#55f6d2; font:18px 'VT323',monospace; }
+.q-admin-bulkbar input,.q-admin-select-member { width:17px; height:17px; accent-color:#55f6d2; cursor:pointer; }
+.q-admin-bulkbar > span { margin-right:auto; color:#a9b8d2; font:18px 'VT323',monospace; }
+.q-admin-bulkbar button:disabled { opacity:.4; cursor:not-allowed; }
+.q-admin-bulkbar button.q-admin-danger { border-color:#ff4f87; color:#ff9ab8; }
+.q-admin-member-main { gap:12px; }
+.q-admin-select-member { flex:none; }
+.q-admin-member-actions { gap:10px; }
+.q-admin-member-actions > button:focus-visible,.q-admin-export:focus-visible,.q-admin-bulkbar button:focus-visible,.q-admin-bulkbar input:focus-visible,.q-admin-select-member:focus-visible { outline:2px solid #55f6d2; outline-offset:3px; }
+@media(max-width:900px) {
+  .q-admin-toolbar { grid-template-columns:1fr 1fr !important; }
+  .q-admin-toolbar input { grid-column:1/-1; }
+  .q-admin-export { width:100%; }
+}
+@media(max-width:680px) {
+  .q-admin-toolbar { grid-template-columns:1fr !important; }
+  .q-admin-toolbar input { grid-column:auto; }
+  .q-admin-bulkbar { padding:12px 14px; }
+  .q-admin-bulkbar > span { margin-right:0; }
+  .q-admin-bulkbar button { flex:1 1 42%; }
+}

@@ -32,7 +32,7 @@ export default async function handler(req, res) {
   for (const [key, value] of Object.entries(req.query || {})) {
     if (key === 'path' || typeof value !== 'string') continue;
     if (!['query', 'page', 'language', 'region', 'year', 'primary_release_year',
-      'first_air_date_year', 'sort_by', 'with_genres', 'with_original_language',
+      'first_air_date_year', 'sort_by', 'with_genres', 'with_original_language', 'with_origin_country',
       'include_adult', 'append_to_response'].includes(key)) continue;
     params.set(key, value);
   }

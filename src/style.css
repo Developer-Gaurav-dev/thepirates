@@ -424,3 +424,41 @@ p { line-height: 1.6; }
   *, *:before, *:after { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
 }
 .q-app[data-motion="reduced"] *, .q-app[data-motion="reduced"] *:before, .q-app[data-motion="reduced"] *:after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+
+
+/* Desktop: compact icon rail that expands on hover or keyboard focus. */
+@media (min-width: 761px) {
+  .q-workspace { margin-left: 68px; }
+  .q-nav {
+    width: 68px;
+    padding: 30px 9px 18px;
+    overflow-x: hidden;
+    transition: width .22s ease, box-shadow .22s ease;
+  }
+  .q-nav:hover, .q-nav:focus-within {
+    width: var(--q-sidebar);
+    box-shadow: 12px 0 32px #05091435;
+  }
+  .q-nav:not(:hover):not(:focus-within) .q-brand {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .q-nav:not(:hover):not(:focus-within) .q-brand-label,
+  .q-nav:not(:hover):not(:focus-within) .q-nav-label,
+  .q-nav:not(:hover):not(:focus-within) .q-link-label,
+  .q-nav:not(:hover):not(:focus-within) .q-nav-count,
+  .q-nav:not(:hover):not(:focus-within) .q-sidebar-note,
+  .q-nav:not(:hover):not(:focus-within) .q-sidebar-account > span:nth-child(2),
+  .q-nav:not(:hover):not(:focus-within) .q-sidebar-account .q-online-dot {
+    display: none;
+  }
+  .q-nav:not(:hover):not(:focus-within) .q-links > button {
+    justify-content: center;
+    gap: 0;
+    padding-inline: 0;
+  }
+  .q-nav:not(:hover):not(:focus-within) .q-sidebar-account {
+    justify-content: center;
+    padding-inline: 0;
+  }
+}

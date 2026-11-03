@@ -426,6 +426,16 @@ p { line-height: 1.6; }
 .q-app[data-motion="reduced"] *, .q-app[data-motion="reduced"] *:before, .q-app[data-motion="reduced"] *:after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 
 
+
+/* Let the desktop content use the space freed by the compact sidebar. */
+@media (min-width: 761px) {
+  .q-workspace > main {
+    max-width: none;
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+}
+
 /* Desktop: compact icon rail that expands on hover or keyboard focus. */
 @media (min-width: 761px) {
   .q-workspace { margin-left: 68px; }

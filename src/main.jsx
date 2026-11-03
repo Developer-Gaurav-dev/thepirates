@@ -391,7 +391,8 @@ function QwertyApp({user}){
   const remoteDetailAllowed = Boolean(tmdbDetail && (permissions.unrestricted || ((permissions.rules||[]).some(r=>r.effect==='allow' && (r.rule_type==='media_type' && r.rule_value===tmdbDetail.mediaType || r.rule_type==='title' && r.rule_value===`${tmdbDetail.mediaType}:${tmdbDetail.tmdbId}` || r.rule_type==='genre' && (tmdbDetail.genres||[]).some(g=>g.toLowerCase()===String(r.rule_value).toLowerCase()))) && !(permissions.rules||[]).some(r=>r.effect==='deny' && (r.rule_type==='media_type' && r.rule_value===tmdbDetail.mediaType || r.rule_type==='title' && r.rule_value===`${tmdbDetail.mediaType}:${tmdbDetail.tmdbId}` || r.rule_type==='genre' && (tmdbDetail.genres||[]).some(g=>g.toLowerCase()===String(r.rule_value).toLowerCase()))))));
   const selected=requestedTitle&&allTitles.some(t=>titleIdentity(t)===titleIdentity(requestedTitle))?requestedTitle:(remoteDetailAllowed?tmdbDetail:null);
   const listForRoute = useMemo(()=>{
-    if(route.kind==='watchlist'||route.kind==='settings'&&path==='/settings'){
+    if(route.kind==='settings') return [];
+    if(route.kind==='watchlist'){
       const live=allTitles.filter(t=>isTitleSaved(t,saved));
       const liveKeys=new Set(live.map(titleIdentity));
       const snapshots=savedSnapshots.filter(entry=>saved.includes(entry.key)&&!liveKeys.has(entry.key)&&entry.title).map(entry=>entry.title);
@@ -492,7 +493,7 @@ function QwertyApp({user}){
       <button className="q-brand" onClick={()=>navigate('/')} aria-label="GRAND LINE home"><span className="q-mark"><Play size={21} fill="currentColor"/></span><span className="q-brand-label">GRAND LINE</span></button>
       <button className="q-mobile-toggle" onClick={()=>setMenuOpen(v=>!v)} aria-label="Toggle menu">{menuOpen?<X/>:<Menu/>}</button>
       <nav className={menuOpen?'q-links open':'q-links'} aria-label="Main navigation">
-        {navItems.map(({label,path,icon:Icon})=><button title={label} key={path} className={(path==='/'?route.kind==='home':path==='/movies'?route.section==='Movie'&&route.kind==='catalog':path==='/tv'?route.section==='TV Show'&&route.kind==='catalog':path==='/anime'?route.section==='Anime'&&route.kind==='catalog':route.kind==='watchlist')?'active':''} onClick={()=>{navigate(path);setMenuOpen(false)}}><Icon size={19}/><span className="q-link-label">{label}</span></button>)}
+        {navItems.map(({label,path,icon:Icon})=><button title={label} key={path} className={(path==='/'?route.kind==='home':path==='/movies'?route.section==='Movie'&&route.kind==='catalog':path==='/tv'?route.section==='TV Show'&&route.kind==='catalog':path==='/anime'?route.section==='Anime'&&route.kind==='catalog':path==='/settings'?route.kind==='settings':route.kind==='watchlist')?'active':''} onClick={()=>{navigate(path);setMenuOpen(false)}}><Icon size={19}/><span className="q-link-label">{label}</span></button>)}
       </nav>
     </header>
     <form className="q-search" onSubmit={submitSearch}><Search size={19}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search titles..." aria-label="Search catalogue"/><button type="submit">Go</button></form>

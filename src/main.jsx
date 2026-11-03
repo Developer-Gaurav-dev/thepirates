@@ -169,6 +169,18 @@ function QwertyApp({user}){
     return ()=>clearInterval(timer);
   },[route.kind,heroSlides.length]);
 
+  // Warm the browser cache for all hero backdrops before the carousel advances.
+  useEffect(()=>{
+    const images=heroSlides.map(movie=>movie.backdrop||movie.poster).filter(Boolean).map(src=>{
+      const image=new Image();
+      image.decoding='async';
+      image.src=src;
+      if(image.decode)image.decode().catch(()=>{});
+      return image;
+    });
+    return ()=>{images.length=0;};
+  },[heroSlides]);
+
   useEffect(()=>{writeJsonStorage('qwerty-catalog-movies-v2',movies);},[movies]);
   useEffect(()=>{writeJsonStorage('qwerty-catalog-series-v2',shows);},[shows]);
   useEffect(()=>{writeJsonStorage('qwerty-watchlist-v4',saved);},[saved]);

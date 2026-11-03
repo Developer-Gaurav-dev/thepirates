@@ -485,3 +485,125 @@ p { line-height: 1.6; }
     margin-top: auto;
   }
 }
+
+
+
+/* =========================================================
+   GRAND LINE // 1990s ARCADE MODE
+   Visual-only theme layer: preserves existing app behaviour.
+   ========================================================= */
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap');
+
+:root {
+  --q-bg: #090d1b;
+  --q-surface: #141b31;
+  --q-text: #f8f2d8;
+  --q-muted: #a9b3c8;
+  --q-line: #38466b;
+  --q-accent: #55f6d2;
+  --q-tint: #1d3150;
+  --q-heading: 'Press Start 2P', monospace;
+  --q-body: 'VT323', monospace;
+  font-family: 'VT323', monospace;
+  background: #090d1b;
+  color: #f8f2d8;
+}
+.q-app, .q-app[data-theme="violet"], .q-app[data-theme="ocean"], .q-app[data-theme="contrast"] {
+  --q-bg: #090d1b;
+  --q-surface: #141b31;
+  --q-text: #f8f2d8;
+  --q-muted: #a9b3c8;
+  --q-line: #38466b;
+  --q-accent: #55f6d2;
+  --q-tint: #1d3150;
+  --q-heading: 'Press Start 2P', monospace;
+  --q-body: 'VT323', monospace;
+  background-color: var(--q-bg);
+  background-image: linear-gradient(#18223a22 1px, transparent 1px), linear-gradient(90deg, #18223a22 1px, transparent 1px), radial-gradient(ellipse at 50% 0%, #25345b55, transparent 58%);
+  background-size: 6px 6px, 6px 6px, auto;
+  font-family: var(--q-body);
+  letter-spacing: .02em;
+}
+.q-app::after {
+  content: '';
+  position: fixed;
+  z-index: 90;
+  inset: 0;
+  pointer-events: none;
+  opacity: .11;
+  background: repeating-linear-gradient(to bottom, transparent 0 3px, #000 4px);
+}
+.q-app :is(h1,h2,h3,.q-brand-label,.q-footer > span) {
+  font-family: var(--q-heading);
+  letter-spacing: -.06em;
+  text-transform: uppercase;
+  text-shadow: 2px 2px 0 #182a4c, 3px 3px 0 #050812;
+}
+.q-app h1 { font-size: clamp(17px, 2vw, 25px); line-height: 1.65; }
+.q-app h2 { font-size: clamp(13px, 1.4vw, 18px); line-height: 1.7; }
+.q-app h3 { font-size: 13px; line-height: 1.7; }
+.q-app :is(p,span,small,b,strong,label,button,input,select,a) { font-family: var(--q-body); letter-spacing: .02em; }
+.q-app :is(p,.q-eyebrow,.q-nav-label,.q-breadcrumb,.q-meta,.q-card-info,.q-statusline,.q-footer) { font-size: 19px; }
+.q-app button, .q-app input, .q-app select, .q-app .q-search, .q-app .q-settings-section,
+.q-app .q-tv-browser, .q-app .q-watchlist-status, .q-app .q-discovery-filters,
+.q-app .q-admin-create-card, .q-app .q-admin-members-card {
+  border-radius: 3px !important;
+}
+.q-app button { box-shadow: 3px 3px 0 #050812; transition: transform .12s steps(2), box-shadow .12s steps(2), background-color .12s steps(2); }
+.q-app button:hover:not(:disabled) { transform: translate(-1px,-1px); box-shadow: 4px 4px 0 #050812; }
+.q-app button:active:not(:disabled) { transform: translate(2px,2px); box-shadow: 1px 1px 0 #050812; }
+.q-nav {
+  background: #10182c !important;
+  border-right: 2px solid #52648c !important;
+  box-shadow: inset -4px 0 #070b16;
+}
+.q-brand-label { color: #fff0a8; font-size: 16px !important; line-height: 1.8 !important; }
+.q-mark { background: #ff4f87 !important; color: #090d1b !important; border: 2px solid #ffd66e; border-radius: 4px !important; box-shadow: 3px 3px 0 #050812; }
+.q-links > button { color: #b9c7e2 !important; border: 1px solid transparent !important; border-radius: 3px !important; font-size: 20px !important; }
+.q-links > button.active { color: #55f6d2 !important; background: #1c3151 !important; border: 1px solid #55f6d2 !important; box-shadow: inset 3px 0 #55f6d2, 2px 2px 0 #050812; }
+.q-links > button:hover { color: #fff0a8 !important; background: #202b48 !important; }
+.q-sidebar-account { border-top: 2px dashed #52648c !important; }
+.q-avatar { border-radius: 3px !important; color: #090d1b !important; background: #ffd66e !important; border: 2px solid #fff0a8 !important; }
+.q-topbar { background: #10182c !important; border-bottom: 2px solid #52648c !important; box-shadow: 0 4px 0 #070b16; }
+.q-search { background: #090d1b !important; border: 2px solid #52648c !important; }
+.q-search:focus-within { border-color: #55f6d2 !important; box-shadow: 0 0 0 3px #55f6d233; }
+.q-primary { background: #55f6d2 !important; color: #09101e !important; border: 2px solid #baffef !important; font-weight: 700 !important; }
+.q-secondary, .q-load-more { color: #fff0a8 !important; background: #253454 !important; border: 2px solid #7184ad !important; }
+.q-text-button, .q-back { color: #55f6d2 !important; }
+.q-hero, .q-detail-hero { border: 3px solid #7184ad; border-radius: 4px !important; box-shadow: 7px 7px 0 #050812, inset 0 0 0 2px #0a1020; }
+.q-hero-shade { background: linear-gradient(90deg, #090d1bf2 0%, #090d1bcf 36%, #090d1b52 100%), linear-gradient(0deg,#090d1b99,transparent 55%) !important; }
+.q-feature-label { border: 2px solid #ffd66e !important; background: #202b48 !important; color: #ffd66e !important; border-radius: 2px !important; }
+.q-hero h2 { font-size: clamp(19px, 2.5vw, 30px) !important; line-height: 1.55 !important; color: #fff0a8; }
+.q-hero .q-primary { background: #55f6d2 !important; color: #09101e !important; }
+.q-hero .q-secondary { background: #172440 !important; color: #fff0a8 !important; border: 2px solid #ffd66e !important; }
+.q-shelf-head h2 { color: #fff0a8; }
+.q-card-poster { border: 3px solid #52648c !important; border-radius: 3px !important; box-shadow: 4px 4px 0 #050812; }
+.q-card-poster:hover { border-color: #55f6d2 !important; }
+.q-card-rating { border: 1px solid #ffd66e; border-radius: 2px !important; background: #10182c !important; color: #ffd66e !important; }
+.q-card-info b { color: #fff0a8; font-size: 18px !important; }
+.q-discovery-filters, .q-settings-section, .q-tv-browser, .q-watchlist-status {
+  background: #121b31 !important;
+  border: 2px solid #52648c !important;
+  box-shadow: 5px 5px 0 #050812;
+}
+.q-discovery-filters label, .q-setting-row, .q-tv-toolbar, .q-tv-episode { font-size: 18px !important; }
+.q-app input, .q-app select { background: #080e1d !important; border: 2px solid #52648c !important; color: #fff0a8 !important; border-radius: 2px !important; }
+.q-app input:focus, .q-app select:focus { border-color: #55f6d2 !important; }
+.q-tv-episode.active { background: #1d3150 !important; border: 1px solid #55f6d2 !important; }
+.q-settings-section-head h2 { color: #fff0a8; }
+.q-settings-icon { background: #1d3150 !important; color: #55f6d2 !important; border-radius: 3px !important; }
+.q-footer { border-top: 2px dashed #52648c !important; }
+.q-footer > span { color: #fff0a8; font-size: 12px !important; line-height: 2; }
+.q-empty { border: 2px dashed #52648c; background: #111a2d; }
+.q-app .q-danger-button { background: #ff4f87 !important; border-color: #ff9ab8 !important; color: #170812 !important; }
+.q-app :focus-visible { outline-color: #ffd66e !important; }
+@media (max-width: 760px) {
+  .q-nav { background: #10182c !important; border-right: 2px solid #52648c !important; }
+  .q-menu-scrim { background: #050812bb !important; }
+  .q-hero { border-width: 2px; }
+  .q-app h1 { font-size: 17px; }
+  .q-app h2 { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .q-app button { transition: none !important; }
+}

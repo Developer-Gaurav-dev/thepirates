@@ -408,15 +408,11 @@ function QwertyApp({user,onLogout,onManageAccess,onCloseAdmin,adminOpen,sessionN
   const requestedTitle=resolveTitle(route);
   const remoteDetailAllowed = Boolean(tmdbDetail && canViewTitle(tmdbDetail,permissions));
   const selected=requestedTitle&&availableTitles.some(t=>titleIdentity(t)===titleIdentity(requestedTitle))?requestedTitle:(remoteDetailAllowed?tmdbDetail:null);
+  const selectedHistoryKey=selected?titleIdentity(selected):'';
   useEffect(()=>{
-    if(route.kind!=='detail'||!selected)return;
-    const key=titleIdentity(selected);
-    if(!key)return;
-    setRecentTitles(previous=>{
-      const next=[{key,title:makeTitleSnapshot(selected),watchedAt:Date.now(),season:selected.mediaType==='tv'?season:1,episode:selected.mediaType==='tv'?episode:1},...previous.filter(entry=>entry.key!==key)].slice(0,30);
-      return next;
-    });
-  },[route.kind,selected,season,episode]);
+    if(route.kind!=='detail'||!selected||!selectedHistoryKey)return;
+    setRecentTitles(previous=>[{key:selectedHistoryKey,title:makeTitleSnapshot(selected),watchedAt:Date.now(),season:selected.mediaType==='tv'?season:1,episode:selected.mediaType==='tv'?episode:1},...previous.filter(entry=>entry.key!==selectedHistoryKey)].slice(0,30));
+  },[route.kind,route.id,selectedHistoryKey,season,episode]);
   const listForRoute = useMemo(()=>{
     if(route.kind==='settings') return [];
     if(route.kind==='watchlist'){

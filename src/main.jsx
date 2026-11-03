@@ -10,6 +10,7 @@ import { parseRoute, routeToPath } from './lib/routes.js';
 import { readArrayStorage, readJsonStorage, writeJsonStorage } from './lib/storage.js';
 import { CATALOGUE_TARGET, CATALOGUE_PAGE_SIZE, mergeCatalogPage, nextCatalogOffset, hasCatalogueCapacity } from './lib/catalog.js';
 import './style.css';
+import Quarterdeck from './admin/Quarterdeck.jsx';
 
 const IMAGE = 'https://image.tmdb.org/t/p';
 const SEED = [
@@ -702,6 +703,7 @@ function AuthGate(){
       </div>
       <div className="q-admin-footnote"><span>🔒</span> Passwords are managed securely by Supabase Auth. Grand Line never displays existing passwords.</div>
     </section>}
+    {showAdmin&&user.role==='admin'&&<Quarterdeck/>}
     <QwertyApp user={user}/>
   </>;
 }

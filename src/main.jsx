@@ -151,6 +151,8 @@ function QwertyApp({user,onLogout,onManageAccess,onCloseAdmin,adminOpen,sessionN
   const watchlist = useWatchlist(user.userId, INITIAL_WATCHLIST);
   const { saved, savedSnapshots, toggleSaved } = watchlist;
   const [recentTitles,setRecentTitles] = useState(()=>readArrayStorage(`grand-line-recent:${user.userId}`).filter(entry=>entry&&entry.title&&typeof entry.title.name==='string'&&titleIdentity(entry.title)===entry.key));
+  const [confirmHistoryDelete,setConfirmHistoryDelete] = useState(false);
+  const clearWatchHistory=()=>{writeJsonStorage(`grand-line-recent:${user.userId}`,[]);setRecentTitles([]);setConfirmHistoryDelete(false);};
   const [menuOpen,setMenuOpen] = useState(false);
   useEffect(()=>{
     if(!menuOpen)return;
@@ -558,6 +560,9 @@ function QwertyApp({user,onLogout,onManageAccess,onCloseAdmin,adminOpen,sessionN
               <div className="q-setting-row"><div><b>Compact poster cards</b><small>Fit more titles across each shelf.</small></div><button type="button" role="switch" aria-label="Compact poster cards" aria-checked={preferences.compactCards} className={preferences.compactCards?'q-switch on':'q-switch'} onClick={()=>updatePreference('compactCards',!preferences.compactCards)}><span/></button></div>
               <div className="q-setting-row"><div><b>Show ratings</b><small>Display catalogue ratings on poster cards.</small></div><button type="button" role="switch" aria-label="Show ratings" aria-checked={preferences.showRatings} className={preferences.showRatings?'q-switch on':'q-switch'} onClick={()=>updatePreference('showRatings',!preferences.showRatings)}><span/></button></div>
             </div>
+          </section>
+          <section className="q-settings-section"><div className="q-settings-section-head"><span className="q-settings-icon"><RotateCcw size={20}/></span><div><h2>Watch history</h2><p>Manage the movies and shows you've recently opened on this browser.</p></div></div>
+            <div className="q-setting-row"><div><b>Delete watch history</b><small>Remove your {recentTitles.length} recently opened {recentTitles.length===1?'title':'titles'}, including saved TV season and episode progress. This cannot be undone.</small></div><div className="q-history-actions">{confirmHistoryDelete&&<button type="button" className="q-history-cancel" onClick={()=>setConfirmHistoryDelete(false)}>Cancel</button>}<button type="button" className="q-danger-button" onClick={()=>confirmHistoryDelete?clearWatchHistory():setConfirmHistoryDelete(true)}>{confirmHistoryDelete?'Confirm delete':'Delete history'}</button></div></div>
           </section>
           <div className="q-settings-footer"><span><b>Preferences are stored locally</b><small>They apply to this browser and device only.</small></span><button type="button" className="q-settings-reset" onClick={()=>setPreferences({theme:'violet',autoRotate:true,reduceMotion:false,compactCards:false,showRatings:true})}><RotateCcw size={14}/> Reset to defaults</button></div>
         </div>

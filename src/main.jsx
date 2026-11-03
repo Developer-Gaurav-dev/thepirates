@@ -3,7 +3,7 @@ import {createRoot} from 'react-dom/client';
 import {
   Search, Play, Plus, Check, ChevronRight, ChevronLeft, Film, Tv, Eye, EyeOff,
   Clapperboard, Menu, X, ArrowLeft, Bookmark, Star, Flame, Info,
-  LoaderCircle, Home, Compass
+  LoaderCircle, Home, Compass, Settings
 } from 'lucide-react';
 import { isTitleSaved, makeTitleSnapshot, migrateWatchlist, titleIdentity, titleMatchesRoute, titleAliases, parseMediaId } from './lib/identity.js';
 import { parseRoute, routeToPath } from './lib/routes.js';
@@ -32,6 +32,7 @@ const navItems = [
   {label:'TV Shows',path:'/tv',icon:Tv},
   {label:'Anime',path:'/anime',icon:Clapperboard},
   {label:'Watchlist',path:'/watchlist',icon:Bookmark},
+  {label:'Settings',path:'/settings',icon:Settings},
 ];
 
 function normalise(meta, mediaType) {
@@ -390,7 +391,7 @@ function QwertyApp({user}){
   const remoteDetailAllowed = Boolean(tmdbDetail && (permissions.unrestricted || ((permissions.rules||[]).some(r=>r.effect==='allow' && (r.rule_type==='media_type' && r.rule_value===tmdbDetail.mediaType || r.rule_type==='title' && r.rule_value===`${tmdbDetail.mediaType}:${tmdbDetail.tmdbId}` || r.rule_type==='genre' && (tmdbDetail.genres||[]).some(g=>g.toLowerCase()===String(r.rule_value).toLowerCase()))) && !(permissions.rules||[]).some(r=>r.effect==='deny' && (r.rule_type==='media_type' && r.rule_value===tmdbDetail.mediaType || r.rule_type==='title' && r.rule_value===`${tmdbDetail.mediaType}:${tmdbDetail.tmdbId}` || r.rule_type==='genre' && (tmdbDetail.genres||[]).some(g=>g.toLowerCase()===String(r.rule_value).toLowerCase()))))));
   const selected=requestedTitle&&allTitles.some(t=>titleIdentity(t)===titleIdentity(requestedTitle))?requestedTitle:(remoteDetailAllowed?tmdbDetail:null);
   const listForRoute = useMemo(()=>{
-    if(route.kind==='watchlist'){
+    if(route.kind==='watchlist'||route.kind==='settings'&&path==='/settings'){
       const live=allTitles.filter(t=>isTitleSaved(t,saved));
       const liveKeys=new Set(live.map(titleIdentity));
       const snapshots=savedSnapshots.filter(entry=>saved.includes(entry.key)&&!liveKeys.has(entry.key)&&entry.title).map(entry=>entry.title);
@@ -526,6 +527,7 @@ function QwertyApp({user}){
           {rows.map((row,i)=><Shelf key={row.title} row={row} onOpen={openTitle} saved={saved} onSave={toggleSaved} index={i}/>) }
         </div>
       </>}
+      {route.kind==='settings'&&<section className="q-results-page q-settings-page"><div className="q-results-heading"><div><span className="q-eyebrow">YOUR GRAND LINE</span><h1>Settings</h1><p>Manage your experience aboard GRAND LINE.</p></div></div><div className="q-settings-card"><div className="q-settings-icon"><Settings size={22}/></div><div><h2>Preferences</h2><p>Personalisation and playback controls will appear here as they become available.</p></div></div></section>}
       {route.kind==='notFound'&&<section className="q-results-page q-not-found"><div className="q-empty"><Compass size={30}/><h1>Lost at sea?</h1><p>Check the URL or head back to the GRAND LINE homepage.</p><button className="q-primary" onClick={()=>navigate('/')}>Return to the deck</button></div></section>}
       {(route.kind==='catalog'||route.kind==='watchlist'||route.kind==='search')&&<section className="q-results-page">
         <div className="q-results-heading"><div><span className="q-eyebrow">GRAND LINE LIBRARY</span><h1>{route.kind==='watchlist'?'My Watchlist':route.kind==='search'?`Search results`:route.section==='TV Show'?'TV Shows':route.section==='Anime'?'Anime':'Movies'}</h1><p>{route.kind==='search'?`Results for “${route.query}” · ${tmdbSearchState==='loading'?'Searching TMDb…':tmdbSearchState==='ready'?'TMDb catalogue search':''}`:route.kind==='watchlist'?'Your saved titles, ready for the next voyage.':'Chart the catalogue and discover your next favourite.'}</p></div><span>{listForRoute.length} TITLES</span></div>

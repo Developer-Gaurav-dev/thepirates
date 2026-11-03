@@ -62,19 +62,24 @@ function normalise(meta, mediaType) {
   };
 }
 
-function normaliseTmdb(meta, mediaType) {
+const TMDB_GENRES = {12:'Adventure',14:'Fantasy',16:'Animation',18:'Drama',27:'Horror',28:'Action',35:'Comedy',36:'History',37:'Western',53:'Thriller',80:'Crime',99:'Documentary',878:'Science Fiction',9648:'Mystery',10402:'Music',10749:'Romance',10751:'Family',10752:'War',10759:'Action & Adventure',10765:'Sci-Fi & Fantasy',10766:'Soap',10768:'War & Politics'};
+
+function normaliseTmdb(meta, mediaType, forceAnime = false) {
   if (!meta || !Number.isInteger(Number(meta.id))) return null;
   const name = mediaType === 'tv' ? meta.name : meta.title;
   if (!name) return null;
   const date = mediaType === 'tv' ? meta.first_air_date : meta.release_date;
-  const genres = Array.isArray(meta.genres) ? meta.genres.map(g => g.name).filter(Boolean) : [];
+  const genres = Array.isArray(meta.genres) ? meta.genres.map(g => typeof g === 'string' ? g : g.name).filter(Boolean)
+    : (Array.isArray(meta.genre_ids) ? meta.genre_ids.map(id => TMDB_GENRES[id]).filter(Boolean) : []);
+  const language = String(meta.original_language || '').toLowerCase();
+  const isAnime = forceAnime || (language === 'ja' && genres.includes('Animation'));
   const poster = meta.poster_path ? `https://image.tmdb.org/t/p/w500${meta.poster_path}` : '';
   const backdrop = meta.backdrop_path ? `https://image.tmdb.org/t/p/w1280${meta.backdrop_path}` : poster;
   return {
     id: String(meta.id), tmdbId: String(meta.id), imdbId: meta.imdb_id || null,
     name, year: date ? Number(String(date).slice(0, 4)) || '—' : '—',
-    type: mediaType === 'tv' ? 'TV Show' : 'Movie', mediaType,
-    genres, genre: genres[0] || 'Explore', language: String(meta.original_language || '').toLowerCase(),
+    type: isAnime ? 'Anime' : (mediaType === 'tv' ? 'TV Show' : 'Movie'), mediaType,
+    genres, genre: genres[0] || (isAnime ? 'Anime' : 'Explore'), language,
     country: '', rating: meta.vote_average ? Number(meta.vote_average).toFixed(1) : '—',
     runtime: meta.runtime ? `${meta.runtime} min` : mediaType === 'tv' ? 'Series' : 'Feature film',
     poster, backdrop, overview: meta.overview || 'Discover this title and explore its details.',
@@ -169,33 +174,60 @@ function QwertyApp({user}){
     const load=async()=>{
       const cachedMovies=(()=>{try{return JSON.parse(localStorage.getItem('qwerty-catalog-movies-v2')||'[]')}catch{return []}})();
       const cachedShows=(()=>{try{return JSON.parse(localStorage.getItem('qwerty-catalog-series-v2')||'[]')}catch{return []}})();
-      if(cachedMovies.length||cachedShows.length){setCatalogState('cached');}
+      if(cachedMovies.length||cachedShows.length)setCatalogState('cached');
+      const nextMovies=new Map(); const nextShows=new Map();
+      const add=(kind,item)=>{
+        if(!item)return;
+        const key=item.tmdbId||item.imdbId||item.id;
+        (kind==='movie'?nextMovies:nextShows).set(String(key),item);
+      };
       try{
-        const offsets=[0,20,40,60,80];
+        // Keep Cinemeta as a resilient fallback, but enrich the first paint with
+        // several pages of TMDb discovery instead of waiting for manual pagination.
         const requests=[];
-        for(const kind of ['movie','series']) for(const skip of offsets){
+        for(const kind of ['movie','series']) for(const skip of [0,20,40,60,80]){
           const suffix=skip?`/skip=${skip}`:'';
-          requests.push(fetch(`https://v3-cinemeta.strem.io/catalog/${kind}/top${suffix}.json`).then(r=>{if(!r.ok)throw new Error(`Catalog ${r.status}`);return r.json();}).then(data=>({kind,data})));
+          requests.push(fetch(`https://v3-cinemeta.strem.io/catalog/${kind}/top${suffix}.json`)
+            .then(r=>{if(!r.ok)throw new Error(`Catalog ${r.status}`);return r.json();})
+            .then(data=>({source:'cinemeta',kind,data})));
+        }
+        // Popular movies and shows populate the main shelves; Japanese animation
+        // is discovered separately so Anime Universe is not limited to seed titles.
+        for(const kind of ['movie','tv']) for(const page of [1,2,3]){
+          const params=new URLSearchParams({path:`discover/${kind}`,page:String(page),sort_by:'popularity.desc'});
+          requests.push(fetch(`/api/tmdb?${params.toString()}`,{credentials:'same-origin'})
+            .then(r=>r.json().then(data=>{if(!r.ok)throw new Error(data.error||'TMDb discovery failed');return data;}))
+            .then(data=>({source:'tmdb',kind,data,anime:false})));
+        }
+        for(const kind of ['movie','tv']) for(const page of [1,2,3]){
+          const params=new URLSearchParams({path:`discover/${kind}`,page:String(page),sort_by:'popularity.desc',with_genres:'16',with_original_language:'ja'});
+          requests.push(fetch(`/api/tmdb?${params.toString()}`,{credentials:'same-origin'})
+            .then(r=>r.json().then(data=>{if(!r.ok)throw new Error(data.error||'Anime discovery failed');return data;}))
+            .then(data=>({source:'tmdb',kind,data,anime:true})));
         }
         const results=await Promise.allSettled(requests);
-        const nextMovies=new Map(); const nextShows=new Map();
         for(const result of results){
-          if(result.status!=='fulfilled') continue;
-          const {kind,data}=result.value;
-          for(const raw of (data.metas||[])){
-            const item=normalise(raw,kind);
-            if(!item) continue;
-            const key=item.tmdbId||item.imdbId;
-            (kind==='movie'?nextMovies:nextShows).set(String(key),item);
+          if(result.status!=='fulfilled')continue;
+          const {source,kind,data,anime}=result.value;
+          const mediaType=kind==='series'?'series':kind;
+          const rawItems=Array.isArray(data.results)?data.results:(Array.isArray(data.metas)?data.metas:[]);
+          for(const raw of rawItems){
+            const item=source==='tmdb'
+              ?normaliseTmdb(raw,kind,anime)
+              :normalise(raw,mediaType);
+            add(kind==='tv'||kind==='series'?'series':'movie',item);
           }
         }
         if(cancelled)return;
         if(nextMovies.size)setMovies(previous=>mergeCatalogPage(previous,[...nextMovies.values()],CATALOGUE_TARGET));
         if(nextShows.size)setShows(previous=>mergeCatalogPage(previous,[...nextShows.values()],CATALOGUE_TARGET));
-        setCatalogState(nextMovies.size||nextShows.size?'ready':'offline');
-      }catch(err){console.warn('Catalogue unavailable',err);if(!cancelled)setCatalogState('offline');}
+        setCatalogState(nextMovies.size||nextShows.size||cachedMovies.length||cachedShows.length?'ready':'offline');
+      }catch(err){
+        console.warn('Catalogue enrichment failed',err);
+        if(!cancelled)setCatalogState(nextMovies.size||nextShows.size||cachedMovies.length||cachedShows.length?'ready':'offline');
+      }
     };
-    load(); return ()=>{cancelled=true;};
+    load();return()=>{cancelled=true;};
   },[]);
 
   const loadMore = useCallback(async(kind)=>{

@@ -408,6 +408,15 @@ function QwertyApp({user,onLogout,onManageAccess,onCloseAdmin,adminOpen,sessionN
   const requestedTitle=resolveTitle(route);
   const remoteDetailAllowed = Boolean(tmdbDetail && canViewTitle(tmdbDetail,permissions));
   const selected=requestedTitle&&availableTitles.some(t=>titleIdentity(t)===titleIdentity(requestedTitle))?requestedTitle:(remoteDetailAllowed?tmdbDetail:null);
+  useEffect(()=>{
+    if(route.kind!=='detail'||!selected)return;
+    const key=titleIdentity(selected);
+    if(!key)return;
+    setRecentTitles(previous=>{
+      const next=[{key,title:makeTitleSnapshot(selected),watchedAt:Date.now(),season:selected.mediaType==='tv'?season:1,episode:selected.mediaType==='tv'?episode:1},...previous.filter(entry=>entry.key!==key)].slice(0,30);
+      return next;
+    });
+  },[route.kind,selected,season,episode]);
   const listForRoute = useMemo(()=>{
     if(route.kind==='settings') return [];
     if(route.kind==='watchlist'){
@@ -435,8 +444,6 @@ function QwertyApp({user,onLogout,onManageAccess,onCloseAdmin,adminOpen,sessionN
     const path=routeToPath(type,id,resumeSeason,resumeEpisode);
     if(!path) return;
     setSeason(resumeSeason);setEpisode(resumeEpisode);
-    const key=titleIdentity(t);
-    if(key)setRecentTitles(previous=>[{key,title:makeTitleSnapshot(t),watchedAt:Date.now(),season:resumeSeason,episode:resumeEpisode},...previous.filter(entry=>entry.key!==key)].slice(0,30));
     navigate(path);
   };
   const playerId=selected?(selected.tmdbId||selected.imdbId||route.id):'';
@@ -450,8 +457,7 @@ function QwertyApp({user,onLogout,onManageAccess,onCloseAdmin,adminOpen,sessionN
     const nextEpisode=which==='season'?1:which==='episode'?Math.max(1,Math.min(999,Number(value)||1)):episode;
     setSeason(nextSeason);setEpisode(nextEpisode);
     if(selected){
-      const key=titleIdentity(selected);
-      if(key)setRecentTitles(previous=>[{key,title:makeTitleSnapshot(selected),watchedAt:Date.now(),season:nextSeason,episode:nextEpisode},...previous.filter(entry=>entry.key!==key)].slice(0,30));const id=selected.tmdbId||selected.imdbId||route.id;const path=routeToPath('tv',id,nextSeason,nextEpisode);if(path){window.history.replaceState({},'',path);setRoute(parseRoute(window.location.pathname,window.location.search));}}
+      const id=selected.tmdbId||selected.imdbId||route.id;const path=routeToPath('tv',id,nextSeason,nextEpisode);if(path){window.history.replaceState({},'',path);setRoute(parseRoute(window.location.pathname,window.location.search));}}
   };
   const rows=useMemo(()=>{
     const movieList=allTitles.filter(t=>t.mediaType==='movie');
@@ -497,7 +503,6 @@ function QwertyApp({user,onLogout,onManageAccess,onCloseAdmin,adminOpen,sessionN
         })}
         {onManageAccess&&<button className={adminOpen?'active':''} aria-label="Manage access" title="Manage access" aria-current={adminOpen?'page':undefined} onClick={()=>{onManageAccess();setMenuOpen(false);}}><ShieldCheck size={19}/><span className="q-link-label">Manage access</span></button>}
       </nav>
-      <div className="q-sidebar-note"><span className="q-sidebar-note-icon"><Bookmark size={18}/></span><b>A good film is worth saving.</b><p>Keep your next watch close. Your watchlist goes with you.</p><button onClick={()=>navigate('/watchlist')}>Open watchlist <ArrowRight size={15}/></button></div>
       <div className="q-sidebar-account"><span className="q-avatar" aria-hidden="true">{user.id.slice(0,1).toUpperCase()}</span><span><b>{user.id}</b><small>{user.role==='admin'?'Owner workspace':'Private workspace'}</small></span><span className="q-online-dot" title="Signed in"/></div>
     </aside>
     {menuOpen&&<button className="q-menu-scrim" aria-label="Close navigation" onClick={()=>{setMenuOpen(false);document.querySelector('.q-mobile-toggle')?.focus();}}/>}

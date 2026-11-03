@@ -153,6 +153,19 @@ function QwertyApp({user}){
     return catalogue.filter(t=>allows.some(r=>matches(r,t))&&!denies.some(r=>matches(r,t)));
   },[movies,shows,permissions,permissionsReady]);
 
+  const featuredMovies = useMemo(()=>{
+    const recent=allTitles.filter(t=>t.mediaType==='movie'&&Number(t.year)>=2024&&t.backdrop);
+    const candidates=recent.length>=5?recent:allTitles.filter(t=>t.mediaType==='movie'&&Number(t.year)>=2023&&t.backdrop);
+    return [...candidates].sort((a,b)=>String(b.releaseDate||b.year).localeCompare(String(a.releaseDate||a.year))||((Number(b.rating)||0)-(Number(a.rating)||0))).slice(0,6);
+  },[allTitles]);
+  const heroSlides=featuredMovies.length?featuredMovies:allTitles.filter(t=>t.mediaType==='movie').slice(0,6);
+  const featured=heroSlides[heroIndex%Math.max(1,heroSlides.length)]||SEED[1];
+  useEffect(()=>{
+    if(route.kind!=='home'||heroSlides.length<2)return;
+    const timer=setInterval(()=>setHeroIndex(i=>(i+1)%heroSlides.length),8500);
+    return ()=>clearInterval(timer);
+  },[route.kind,heroSlides.length]);
+
   useEffect(()=>{writeJsonStorage('qwerty-catalog-movies-v2',movies);},[movies]);
   useEffect(()=>{writeJsonStorage('qwerty-catalog-series-v2',shows);},[shows]);
   useEffect(()=>{writeJsonStorage('qwerty-watchlist-v4',saved);},[saved]);
@@ -177,8 +190,8 @@ function QwertyApp({user}){
       if(cachedMovies.length||cachedShows.length)setCatalogState('cached');
       const nextMovies=new Map(); const nextShows=new Map();
       const add=(kind,item)=>{if(!item)return;const key=item.tmdbId||item.imdbId||item.id;(kind==='movie'?nextMovies:nextShows).set(String(key),item);};
-      const discover=(kind,page,extra={},label='general',anime=false)=>{
-        const params=new URLSearchParams({path:`discover/${kind}`,page:String(page),sort_by:'popularity.desc',...extra});
+      const discover=(kind,page,extra={},label='general',anime=false,sortBy='popularity.desc')=>{
+        const params=new URLSearchParams({path:`discover/${kind}`,page:String(page),sort_by:sortBy,...extra});
         return fetch(`/api/tmdb?${params.toString()}`,{credentials:'same-origin'})
           .then(r=>r.json().then(data=>{if(!r.ok)throw new Error(data.error||`TMDb ${label} discovery failed`);return data;}))
           .then(data=>({source:'tmdb',kind,data,anime}));
@@ -192,6 +205,9 @@ function QwertyApp({user}){
             .then(data=>({source:'cinemeta',kind,data})));
         }
         for(const kind of ['movie','tv'])for(const page of [1,2,3])requests.push(discover(kind,page));
+        // A dedicated recent-release feed powers the rotating home hero.
+        const today=new Date().toISOString().slice(0,10);
+        for(const page of [1,2])requests.push(discover('movie',page,{'primary_release_date.gte':'2024-01-01','primary_release_date.lte':today,'vote_count.gte':'25'},'latest',false,'primary_release_date.desc'));
         // India spans several original languages; query each directly.
         for(const language of ['hi','ta','te','ml','bn','mr','kn'])for(const page of [1,2])
           requests.push(discover('movie',page,{with_original_language:language,region:'IN'},'Indian'));
@@ -357,7 +373,6 @@ function QwertyApp({user}){
   const requestedTitle=resolveTitle(route);
   const remoteDetailAllowed = Boolean(tmdbDetail && (permissions.unrestricted || ((permissions.rules||[]).some(r=>r.effect==='allow' && (r.rule_type==='media_type' && r.rule_value===tmdbDetail.mediaType || r.rule_type==='title' && r.rule_value===`${tmdbDetail.mediaType}:${tmdbDetail.tmdbId}` || r.rule_type==='genre' && (tmdbDetail.genres||[]).some(g=>g.toLowerCase()===String(r.rule_value).toLowerCase()))) && !(permissions.rules||[]).some(r=>r.effect==='deny' && (r.rule_type==='media_type' && r.rule_value===tmdbDetail.mediaType || r.rule_type==='title' && r.rule_value===`${tmdbDetail.mediaType}:${tmdbDetail.tmdbId}` || r.rule_type==='genre' && (tmdbDetail.genres||[]).some(g=>g.toLowerCase()===String(r.rule_value).toLowerCase()))))));
   const selected=requestedTitle&&allTitles.some(t=>titleIdentity(t)===titleIdentity(requestedTitle))?requestedTitle:(remoteDetailAllowed?tmdbDetail:null);
-  const featured=allTitles[heroIndex%Math.max(1,allTitles.length)]||SEED[1];
   const listForRoute = useMemo(()=>{
     if(route.kind==='watchlist'){
       const live=allTitles.filter(t=>isTitleSaved(t,saved));
@@ -485,9 +500,10 @@ function QwertyApp({user}){
       </section>
     </main> : <main>
       {route.kind==='home'&&<>
-        <section className="q-hero" style={{'--hero-backdrop':`url(${featured.backdrop||featured.poster||''})`}}>
-          <div className="q-hero-shade"/><div className="q-hero-copy"><span className="q-eyebrow"><span className="q-live-dot"/> DISCOVER SOMETHING GREAT</span><p className="q-feature-label">FEATURED TITLE</p><h1>{featured.name}</h1><div className="q-meta"><span><Star size={14} fill="currentColor"/> {featured.rating}</span><i/>{featured.year}<i/>{featured.mediaType==='tv'?'Series':'Movie'}<i/>{(featured.genres||[]).slice(0,2).join(' · ')}</div><p className="q-hero-desc">{featured.overview}</p><div className="q-detail-actions"><button className="q-primary" onClick={()=>openTitle(featured)}><Play size={17} fill="currentColor"/> Watch now</button><button className="q-secondary" onClick={()=>toggleSaved(featured)}><Plus size={16}/> My List</button><button className="q-icon-btn" title="Next featured title" onClick={()=>setHeroIndex(i=>(i+1)%allTitles.length)}><ChevronRight size={18}/></button></div></div>
-          <div className="q-hero-bottom"><span>GRAND LINE · THE SEA OF CINEMA</span><span>{allTitles.length.toLocaleString()} TITLES LOADED</span></div>
+        <section className="q-hero q-hero-carousel" style={{'--hero-backdrop':`url(${featured.backdrop||featured.poster||''})`}}>
+          <div key={featured.tmdbId||featured.id||featured.name} className="q-hero-art" style={{backgroundImage:`url("${featured.backdrop||featured.poster||''}")`}}/>
+          <div className="q-hero-shade"/><div className="q-hero-copy"><span className="q-eyebrow"><span className="q-live-dot"/> NOW BOARDING · LATEST FILMS</span><p className="q-feature-label">FEATURED MOVIE · {String(heroIndex%Math.max(1,heroSlides.length)+1).padStart(2,'0')} / {String(heroSlides.length).padStart(2,'0')}</p><h1>{featured.name}</h1><div className="q-meta"><span><Star size={14} fill="currentColor"/> {featured.rating}</span><i/>{featured.year}<i/>Movie<i/>{(featured.genres||[]).slice(0,2).join(' · ')}</div><p className="q-hero-desc">{featured.overview}</p><div className="q-detail-actions"><button className="q-primary" onClick={()=>openTitle(featured)}><Play size={17} fill="currentColor"/> Watch now</button><button className="q-secondary" onClick={()=>toggleSaved(featured)}><Plus size={16}/> My List</button><button className="q-icon-btn" title="Next featured movie" onClick={()=>setHeroIndex(i=>(i+1)%Math.max(1,heroSlides.length))}><ChevronRight size={18}/></button></div></div>
+          <div className="q-hero-bottom"><span>GRAND LINE · THE SEA OF CINEMA</span><div className="q-hero-controls"><button className="q-hero-arrow" aria-label="Previous featured movie" onClick={()=>setHeroIndex(i=>(i-1+heroSlides.length)%heroSlides.length)}>‹</button><div className="q-hero-dots">{heroSlides.map((movie,index)=><button key={movie.tmdbId||movie.id||index} className={index===heroIndex%heroSlides.length?'active':''} aria-label={`Show ${movie.name}`} onClick={()=>setHeroIndex(index)}/>)}</div><button className="q-hero-arrow" aria-label="Next featured movie" onClick={()=>setHeroIndex(i=>(i+1)%heroSlides.length)}>›</button></div></div>
         </section>
         <div className="q-catalog-shell">
           <div className="q-statusline">{catalogState==='loading'?<><LoaderCircle className="spin" size={14}/> Loading movie and series catalogues…</>:catalogState==='offline'?'Showing saved titles. Catalogue source unavailable.':catalogState==='cached'?'Showing cached catalogue while refreshing…':`Catalogue updated · ${allTitles.filter(t=>t.mediaType==='movie').length.toLocaleString()} movies · ${allTitles.filter(t=>t.mediaType==='tv').length.toLocaleString()} series`}</div>

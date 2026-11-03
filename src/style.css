@@ -474,5 +474,6 @@ p { line-height: 1.6; }
   .q-nav:not(:hover):not(:focus-within) .q-sidebar-account {
     justify-content: center;
     padding-inline: 0;
+    margin-top: auto;
   }
 }

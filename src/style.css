@@ -823,3 +823,141 @@ p { line-height: 1.6; }
   .q-app .q-mark, .q-app .q-links > button.active { animation: none !important; }
   .q-app :is(button,a,input,select) { transition: none !important; }
 }
+
+
+/* =========================================================
+   PIXEL CABINET — MOBILE REFINEMENT
+   Keep the arcade identity; make the small-screen layout calm,
+   readable, touch-friendly and free from horizontal overflow.
+   ========================================================= */
+@media (max-width: 760px) {
+  .q-app { overflow-x: clip; }
+  .q-app::before { opacity: .18; background-size: 28px 28px; }
+  .q-app::after { opacity: .035; }
+  .q-app .q-workspace { width: 100%; min-width: 0; }
+  .q-app .q-topbar {
+    min-height: 64px;
+    padding: 9px 12px;
+    gap: 9px;
+    border-bottom-width: 2px !important;
+    box-shadow: 0 3px 0 #050812;
+  }
+  .q-app .q-mobile-toggle { flex: 0 0 36px; min-width: 36px; width: 36px; height: 40px; color: var(--cabinet-cyan); }
+  .q-app .q-search { min-width: 0; height: 42px; flex: 1 1 auto; padding: 0 9px; }
+  .q-app .q-search input { min-width: 0; font-size: 18px !important; }
+  .q-app .q-search input::placeholder { font-size: 16px; }
+  .q-app .q-topbar-account { flex: 0 0 auto; }
+  .q-app .q-logout { width: 36px; min-width: 36px; height: 38px; padding: 0; }
+  .q-app .q-nav {
+    top: 64px;
+    bottom: 0;
+    width: min( min(82vw, 300px), 300px);
+    padding: 17px 13px 18px;
+    border-right-width: 2px !important;
+    box-shadow: 6px 0 0 #050812, 14px 0 30px #0008;
+  }
+  .q-app .q-nav .q-brand { padding: 8px 5px 13px; margin-bottom: 13px; }
+  .q-app .q-nav .q-brand-label { font-size: 12px !important; }
+  .q-app .q-nav .q-brand-label > span { font-size: 14px !important; }
+  .q-app .q-nav .q-nav-label { font-size: 8px !important; }
+  .q-app .q-nav .q-links { gap: 6px; }
+  .q-app .q-nav .q-links > button { min-height: 45px; padding: 9px 11px; font-size: 19px !important; }
+  .q-app .q-menu-scrim { inset: 64px 0 0; }
+  .q-app .q-workspace > main { min-width: 0; padding: 20px 14px 22px; }
+  .q-app .q-home-heading { gap: 8px; margin-bottom: 17px; padding-bottom: 12px; }
+  .q-app .q-home-heading h1, .q-app .q-results-heading h1 {
+    font-size: clamp(12px, 3.3vw, 16px) !important;
+    line-height: 1.9 !important;
+    overflow-wrap: anywhere;
+    text-shadow: 2px 2px #532b58, 3px 3px #050812;
+  }
+  .q-app .q-home-heading p, .q-app .q-results-heading p { font-size: 18px !important; line-height: 1.25; }
+  .q-app .q-hero.q-hero-carousel {
+    height: clamp(410px, 116vw, 470px);
+    min-height: 0;
+    border-width: 2px !important;
+    box-shadow: 0 0 0 2px #111a30, 4px 4px #050812 !important;
+  }
+  .q-app .q-hero-carousel .q-hero-slide { align-items: flex-end; }
+  .q-app .q-hero-carousel .q-hero-art { background-position: 62% center; }
+  .q-app .q-hero-carousel .q-hero-shade {
+    background: linear-gradient(0deg,#080d1b 0%,#080d1bf2 24%,#080d1bbd 54%,#080d1b25 100%) !important;
+  }
+  .q-app .q-hero-carousel .q-hero-copy {
+    width: 100%;
+    max-width: none;
+    padding: 20px 15px 78px;
+  }
+  .q-app .q-hero-carousel .q-feature-label { margin-bottom: 10px; font-size: 15px !important; }
+  .q-app .q-hero-carousel h2 {
+    max-width: 100%;
+    margin: 0 0 9px;
+    font-size: clamp(16px, 4.5vw, 21px) !important;
+    line-height: 1.9 !important;
+    letter-spacing: -.07em !important;
+    overflow-wrap: anywhere;
+    -webkit-line-clamp: 2;
+  }
+  .q-app .q-hero-carousel .q-meta { display: flex; flex-wrap: wrap; gap: 5px 8px; font-size: 17px !important; }
+  .q-app .q-hero-carousel .q-hero-desc {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    margin: 8px 0 12px;
+    font-size: 18px !important;
+    line-height: 1.2;
+  }
+  .q-app .q-hero-carousel .q-detail-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+  .q-app .q-hero-carousel .q-detail-actions button {
+    min-height: 40px;
+    padding: 7px 10px;
+    font-size: 16px !important;
+    line-height: 1.2;
+  }
+  .q-app .q-hero-carousel .q-hero-bottom { left: 12px; right: 12px; bottom: 10px; gap: 8px; }
+  .q-app .q-hero-carousel .q-hero-bottom > span { font-size: 15px !important; }
+  .q-app .q-hero-carousel .q-hero-controls { gap: 4px; }
+  .q-app .q-hero-carousel .q-hero-arrow, .q-app .q-hero-carousel .q-hero-pause { width: 32px; height: 32px; }
+  .q-app .q-hero-carousel .q-hero-dots { gap: 2px; }
+  .q-app .q-hero-carousel .q-hero-dots button,
+  .q-app .q-hero-carousel .q-hero-dots button.active { width: 17px; height: 25px; padding: 8px 5px; }
+  .q-app .q-statusline { margin: 13px 0 20px; text-align: left; font-size: 16px !important; line-height: 1.3; }
+  .q-app .q-shelf { margin-bottom: 27px; }
+  .q-app .q-shelf-head { gap: 8px; padding-bottom: 8px; margin-bottom: 11px; }
+  .q-app .q-shelf-head h2 { font-size: 9px !important; line-height: 1.9 !important; }
+  .q-app .q-shelf-actions { gap: 5px; }
+  .q-app .q-shelf-actions button { width: 32px; min-width: 32px; height: 32px; min-height: 32px; }
+  .q-app .q-row-track { grid-auto-columns: clamp(116px, 34vw, 150px); gap: 12px; }
+  .q-app[data-card-density="compact"] .q-row-track { grid-auto-columns: clamp(104px, 30vw, 132px); gap: 10px; }
+  .q-app .q-card-poster { border-width: 2px !important; box-shadow: 3px 3px #050812 !important; }
+  .q-app .q-card-rating { font-size: 14px !important; padding: 3px 5px; }
+  .q-app .q-card-info { min-height: 52px; gap: 5px; padding-top: 7px; }
+  .q-app .q-card-info b { font-size: 16px !important; line-height: 1.2 !important; }
+  .q-app .q-card-info small { font-size: 15px !important; }
+  .q-app .q-save { width: 30px; min-width: 30px; height: 32px; min-height: 32px; flex-basis: 30px; }
+  .q-app .q-results-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px 12px; }
+  .q-app[data-card-density="compact"] .q-results-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 17px 9px; }
+  .q-app .q-results-grid .q-card-info b { font-size: 16px !important; }
+  .q-app[data-card-density="compact"] .q-results-grid .q-card-info b { font-size: 14px !important; }
+  .q-app .q-footer { padding: 17px 14px; gap: 8px; }
+  .q-app .q-footer > span { font-size: 9px !important; }
+  .q-app .q-footer small { font-size: 15px !important; }
+}
+@media (max-width: 390px) {
+  .q-app .q-topbar { padding-inline: 9px; gap: 7px; }
+  .q-app .q-workspace > main { padding-inline: 11px; }
+  .q-app .q-hero.q-hero-carousel { height: 425px; }
+  .q-app .q-hero-carousel .q-hero-copy { padding: 16px 12px 73px; }
+  .q-app .q-hero-carousel h2 { font-size: 15px !important; }
+  .q-app .q-hero-carousel .q-hero-desc { font-size: 16px !important; }
+  .q-app .q-hero-carousel .q-detail-actions button { font-size: 14px !important; padding-inline: 8px; }
+  .q-app .q-hero-carousel .q-hero-bottom > span { display: none; }
+  .q-app .q-row-track { grid-auto-columns: 116px; }
+  .q-app[data-card-density="compact"] .q-row-track { grid-auto-columns: 105px; }
+  .q-app .q-shelf-head h2 { font-size: 8px !important; }
+  .q-app .q-results-heading { gap: 8px; }
+  .q-app .q-results-heading > span { font-size: 15px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .q-app .q-links > button.active { animation: none !important; }
+}

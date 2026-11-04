@@ -47,10 +47,11 @@ export default function AdminContentManager({username}) {
     if(globalRules.some(r=>r.rule_type===type&&r.rule_value.toLowerCase()===clean.toLowerCase()&&r.effect===effect)){setError('That global rule already exists.');return;}
     setGlobalRules(old=>[...old,{rule_type:type,rule_value:clean,effect,active:true}]);setValue('');setMessage('');
   };
+  const loadCollections=async()=>{try{const r=await fetch('/api/admin/collections',{credentials:'same-origin',cache:'no-store'});const d=await r.json();if(!r.ok)throw new Error(d.error||'Could not load collections.');setCollections(d.collections||[]);}catch(e){setError(e.message);}};
   const saveCollection=async()=>{
-    const name=window.prompt('Name for the new collection');if(!name)return;
-    try{const r=await fetch('/api/admin/collections',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,items:[]})});
-      const d=await r.json();if(!r.ok)throw new Error(d.error||'Could not create collection.');setMessage('Created collection '+d.collection.name+'.');}
+    const name=window.prompt('Name for the new collection');if(!name)return;const raw=window.prompt('TMDb items, e.g. movie:550,tv:1399. Leave empty for an empty collection.','');if(raw===null)return;const items=raw.split(',').map(x=>x.trim()).filter(Boolean).map(x=>{const m=x.match(/^(movie|tv):([1-9]\\d{0,11})$/);return m?{mediaType:m[1],tmdbId:m[2]}:null;});if(items.some(x=>!x)){setError('Use movie:550 or tv:1399, separated by commas.');return;}
+    try{const r=await fetch('/api/admin/collections',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,items})});
+      const d=await r.json();if(!r.ok)throw new Error(d.error||'Could not create collection.');setCollections(old=>[d.collection,...old]);setMessage('Created collection '+d.collection.name+'.');}
     catch(e){setError(e.message);}
   };
   const addRule=()=>{
@@ -165,7 +166,7 @@ export default function AdminContentManager({username}) {
           <p className="q-admin-content-hint">Recent administrator content-control changes.</p>
           <div className="q-admin-rule-list">{auditEvents.map(event=><div className="q-admin-rule" key={event.id}><b>{event.action}</b><code>{event.target}</code><span>{event.actor_username}</span><small>{new Date(event.created_at).toLocaleString()}</small></div>)}</div>
           {!auditEvents.length&&<p className="q-admin-content-empty">No audit events yet.</p>}
-          <button type="button" onClick={saveCollection}>Create empty collection</button>
+          <button type="button" onClick={()=>{loadCollections();saveCollection();}}>Create collection</button><div className="q-admin-rule-list">{collections.map(col=><div className="q-admin-rule" key={col.id}><b>{col.name}</b><code>{(col.items||[]).length} titles</code><span>{col.active?'ACTIVE':'HIDDEN'}</span></div>)}</div>
         </>}
         {tab==='backup'&&<div className="q-admin-content-actions q-admin-backup-actions">
           <button type="button" onClick={()=>downloadJson('grand-line-'+username+'-permissions.json',{username,rules,settings,expiresAt})}>Export member rules</button>

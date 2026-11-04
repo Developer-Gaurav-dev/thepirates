@@ -459,3 +459,54 @@
 .q-admin-import-button input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .q-admin-backup-actions{justify-content:flex-start}
 @media(max-width:680px){.q-admin-content-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.q-admin-content-tabs button{padding:8px 4px}.q-admin-restrictions>label{min-width:0}}
+
+
+/* CYBERPUNK // AUTH + ADMIN CONSOLE */
+.q-auth-screen{
+  background:radial-gradient(ellipse at 18% 15%,#ff2bd618,transparent 42%),radial-gradient(ellipse at 85% 80%,#00f5ff14,transparent 42%),#070914;
+  color:#e9f7ff;
+}
+.q-auth-art{
+  border:1px solid #34415f;
+  background:#101426;
+  box-shadow:0 0 36px #00f5ff18,0 22px 65px #0009;
+}
+.q-auth-art-shade{
+  background:linear-gradient(180deg,#07091455,#07091418 30%,#070914dd 100%);
+}
+.q-auth-brand,.q-auth-mobile-brand,.q-auth-intro h1,.q-admin-topline h1{
+  color:#f3fbff;text-shadow:0 0 18px #00f5ff24;
+}
+.q-auth-logo{background:linear-gradient(135deg,#00f5ff,#a855f7);color:#070914;box-shadow:0 0 22px #00f5ff55}
+.q-auth-form-panel{color:#e9f7ff}
+.q-auth-intro p,.q-auth-art-copy p,.q-auth-art-label,.q-auth-film-credit{color:#b7c9df}
+.q-auth-field>label,.q-admin-field>label{color:#dffaff}
+.q-auth-field input,.q-admin-panel input,.q-admin-panel select,.q-admin-panel textarea{
+  background:#090e1d;color:#e9f7ff;border:1px solid #33415e;
+}
+.q-auth-field input:focus,.q-admin-panel input:focus,.q-admin-panel select:focus{
+  outline:2px solid #00f5ff35;border-color:#00f5ff;box-shadow:0 0 16px #00f5ff20;
+}
+.q-auth-submit,.q-admin-content-save{
+  background:linear-gradient(110deg,#00ddeb,#9b5cff);border-color:#00f5ff;color:#070914;
+  font-weight:800;box-shadow:0 0 18px #00f5ff30;
+}
+.q-auth-submit:hover,.q-admin-content-save:hover{filter:brightness(1.12);box-shadow:0 0 24px #00f5ff55}
+.q-auth-access-note,.q-auth-bottom-note{color:#91a3bd}
+.q-auth-card .q-password-toggle,.q-admin-password-wrap>button{color:#91a3bd}
+.q-admin-panel{color:#e9f7ff}
+.q-admin-create-card,.q-admin-members-card,.q-admin-content-editor,.q-admin-member-card{
+  background:#101426;border-color:#293650;color:#e9f7ff;
+}
+.q-admin-stat>span,.q-admin-topline p,.q-admin-members-head p{color:#91a3bd}
+.q-admin-stat>strong{color:#00f5ff;text-shadow:0 0 16px #00f5ff35}
+.q-admin-section-icon,.q-admin-content-tabs button.active{background:#14283d;color:#00f5ff;border-color:#00f5ff}
+.q-admin-content-tabs button,.q-admin-rule,.q-admin-content-note{
+  background:#0a1020;border-color:#293650;color:#d9edff;
+}
+.q-admin-rule code{color:#00f5ff}
+.q-admin-rule .is-deny{color:#ff5b9d}
+.q-admin-rule .is-allow{color:#00f5ff}
+.q-admin-panel button{border-color:#33415e}
+.q-admin-panel button:hover{border-color:#00f5ff;color:#00f5ff}
+.q-admin-panel :where(button,input,select):focus-visible{outline-color:#ff2bd6}

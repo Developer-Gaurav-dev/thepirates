@@ -356,12 +356,12 @@ function QwertyApp({user,onLogout,onManageAccess,onCloseAdmin,adminOpen,sessionN
     const requested=new Map();
     for(const rule of permissions.rules||[]){
       if(rule.effect!=='allow')continue;
-      if(rule.rule_type==='tmdbid' && /^[1-9]\\d{0,11}$/.test(String(rule.rule_value||''))){
+      if(rule.rule_type==='tmdbid' && /^[1-9]\d{0,11}$/.test(String(rule.rule_value||''))){
         const id=String(rule.rule_value);
         requested.set('movie:'+id,{mediaType:'movie',id});
         requested.set('tv:'+id,{mediaType:'tv',id});
       }else if(rule.rule_type==='title'){
-        const match=String(rule.rule_value||'').match(/^(movie|tv):([1-9]\\d{0,11})$/);
+        const match=String(rule.rule_value||'').match(/^(movie|tv):([1-9]\d{0,11})$/);
         if(match)requested.set(match[1]+':'+match[2],{mediaType:match[1],id:match[2]});
       }
     }

@@ -74,7 +74,8 @@ export default function AuthGate({App}){
   }).sort((a,b)=>memberSort==='name'?a.username.localeCompare(b.username):memberSort==='oldest'?new Date(a.created_at||0)-new Date(b.created_at||0):memberSort==='online'?Number(isOnline(b))-Number(isOnline(a)):new Date(b.created_at||0)-new Date(a.created_at||0));
   const onlineCount=members.filter(isOnline).length;
   const activeCount=members.filter(member=>member.active).length,disabledCount=members.length-activeCount;
-  const neverSeenCount=members.filter(member=>!member.last_seen).length;\n  const staleCount=members.filter(member=>member.last_seen&&Date.now()-new Date(member.last_seen).getTime()>30*86400000).length;
+  const neverSeenCount=members.filter(member=>!member.last_seen).length;
+  const staleCount=members.filter(member=>member.last_seen&&Date.now()-new Date(member.last_seen).getTime()>30*86400000).length;
   const selectableMembers=visibleMembers.filter(member=>member.role!=='admin');
   const toggleMemberSelection=(username)=>setSelectedMembers(current=>current.includes(username)?current.filter(id=>id!==username):[...current,username]);
   const toggleAllVisible=()=>setSelectedMembers(current=>selectableMembers.every(member=>current.includes(member.username))?current.filter(id=>!selectableMembers.some(member=>member.username===id)):[...new Set([...current,...selectableMembers.map(member=>member.username)])]);

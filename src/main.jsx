@@ -348,6 +348,51 @@ function QwertyApp({user,onLogout,onManageAccess,onCloseAdmin,adminOpen,sessionN
     load();return()=>{cancelled=true;controller.abort();};
   },[]);
 
+  // Explicitly allowed TMDb IDs must be discoverable even when they are not
+  // present in the broad catalogue feed (or that feed is temporarily empty).
+  useEffect(()=>{
+    if(!permissionsReady || permissions.unrestricted)return;
+    const controller=new AbortController();
+    const requested=new Map();
+    for(const rule of permissions.rules||[]){
+      if(rule.effect!=='allow')continue;
+      if(rule.rule_type==='tmdbid' && /^[1-9]\\d{0,11}$/.test(String(rule.rule_value||''))){
+        const id=String(rule.rule_value);
+        requested.set('movie:'+id,{mediaType:'movie',id});
+        requested.set('tv:'+id,{mediaType:'tv',id});
+      }else if(rule.rule_type==='title'){
+        const match=String(rule.rule_value||'').match(/^(movie|tv):([1-9]\\d{0,11})$/);
+        if(match)requested.set(match[1]+':'+match[2],{mediaType:match[1],id:match[2]});
+      }
+    }
+    if(!requested.size)return ()=>controller.abort();
+    const loadExplicitTitles=async()=>{
+      const results=await Promise.allSettled([...requested.values()].map(async({mediaType,id})=>{
+        const response=await fetch('/api/tmdb?'+new URLSearchParams({path:mediaType+'/'+id}).toString(),{
+          credentials:'same-origin',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(12000)])
+        });
+        if(!response.ok)throw new Error('TMDb title lookup failed.');
+        const data=await response.json();
+        const title=normaliseTmdb(data,mediaType);
+        if(!title || !canViewTitle(title,permissions))return null;
+        return title;
+      }));
+      if(controller.signal.aborted)return;
+      const moviesToAdd=[],showsToAdd=[];
+      for(const result of results){
+        if(result.status!=='fulfilled'||!result.value)continue;
+        (result.value.mediaType==='tv'?showsToAdd:moviesToAdd).push(result.value);
+      }
+      if(moviesToAdd.length)setMovies(previous=>mergeCatalogPage(previous,moviesToAdd,CATALOGUE_TARGET));
+      if(showsToAdd.length)setShows(previous=>mergeCatalogPage(previous,showsToAdd,CATALOGUE_TARGET));
+      if(moviesToAdd.length||showsToAdd.length)setCatalogState('ready');
+    };
+    loadExplicitTitles().catch(error=>{
+      if(!controller.signal.aborted)console.warn('Could not load explicitly allowed titles:',error);
+    });
+    return ()=>controller.abort();
+  },[permissions,permissionsReady]);
+
   const loadMore = useCallback(async(kind)=>{
     if(kind!=='movie' && kind!=='series') return;
     if(pageRequests.current.has(kind)) return;

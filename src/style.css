@@ -997,24 +997,9 @@ p { line-height: 1.6; }
 .q-seasonal-shelf .q-shelf-head{border-left:3px solid #bd704b;padding-left:12px}
 
 
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&family=Nunito:wght@400;500;600;700;800&family=Roboto+Mono:wght@400;500;600;700&display=swap');
-.q-app{font-family:var(--q-body)}
-.q-app h1,.q-app h2,.q-app h3{font-family:var(--q-heading)}
-.q-app[data-font="cinema"]{--q-body:'DM Sans',sans-serif;--q-heading:'Comic Neue','Comic Sans MS',cursive}
-.q-app[data-font="outfit"]{--q-body:'Outfit',sans-serif;--q-heading:'Outfit',sans-serif}
-.q-app[data-font="space"]{--q-body:'Space Grotesk',sans-serif;--q-heading:'Space Grotesk',sans-serif}
-.q-app[data-font="nunito"]{--q-body:'Nunito',sans-serif;--q-heading:'Nunito',sans-serif}
-.q-app[data-font="mono"]{--q-body:'Roboto Mono',monospace;--q-heading:'Roboto Mono',monospace}
-.q-font-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px}
-.q-font-options>button{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0;padding:13px;text-align:left;border:1px solid var(--q-line);background:var(--q-surface);transition:border-color .15s,background .15s}
-.q-font-options>button:hover,.q-font-options>button.selected{border-color:var(--q-accent);background:var(--q-tint)}
-.q-font-options>button.selected{box-shadow:inset 0 0 0 1px var(--q-accent)}
-.q-font-sample{display:block;width:100%;font-size:35px;line-height:1.2;color:var(--q-text);padding:7px 0 9px}
-.q-font-sample.cinema{font-family:'DM Sans',sans-serif}
-.q-font-sample.outfit{font-family:'Outfit',sans-serif}
-.q-font-sample.space{font-family:'Space Grotesk',sans-serif}
-.q-font-sample.nunito{font-family:'Nunito',sans-serif}
-.q-font-sample.mono{font-family:'Roboto Mono',monospace}
-.q-font-options b{font-size:14px}
-.q-font-options small{font-size:11px;color:var(--q-muted);line-height:1.4}
-@media(max-width:600px){.q-font-options{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* GRAND LINE global typeface */
+html,body,#root,.q-app,.q-auth-screen,.q-auth-screen *,
+.q-app *,.q-app *::before,.q-app *::after,
+button,input,select,textarea,option{
+  font-family:"Comic Sans MS","Comic Sans",cursive !important;
+}

@@ -96,6 +96,49 @@ function normaliseTmdb(meta, mediaType, forceAnime = false) {
   };
 }
 
+const SEASONAL_COLLECTIONS = {
+  halloween: {
+    label: 'HALLOWEEN EDITION',
+    description: 'A little fright, a lot of movie night.',
+    ids: ['424139','9487','1091','419430','493922','346364','474350','694','348','23827','4232','138843','91586','882598'],
+    genres: ['horror','thriller','mystery']
+  },
+  winter: {
+    label: 'WINTER WATCHLIST',
+    description: 'Big adventures and cosy nights in.',
+    ids: ['106','107','1585','508943','329865'],
+    genres: ['fantasy','adventure','family']
+  },
+  spring: {
+    label: 'SPRING PICKS',
+    description: 'Fresh starts, bright stories and new adventures.',
+    ids: [],
+    genres: ['comedy','romance','adventure']
+  },
+  summer: {
+    label: 'SUMMER EDITION',
+    description: 'Sunny escapes, road trips and blockbuster nights.',
+    ids: [],
+    genres: ['adventure','comedy','action']
+  },
+  valentine: {
+    label: 'VALENTINE EDITION',
+    description: 'For the hopeless romantics and happy endings.',
+    ids: [],
+    genres: ['romance']
+  }
+};
+
+function getCurrentSeasonalCollection(date = new Date()) {
+  const month = date.getMonth();
+  const day = date.getDate();
+  if (month === 9 || (month === 10 && day <= 5)) return SEASONAL_COLLECTIONS.halloween;
+  if (month === 11 || month === 0) return SEASONAL_COLLECTIONS.winter;
+  if (month === 1) return SEASONAL_COLLECTIONS.valentine;
+  if (month >= 2 && month <= 4) return SEASONAL_COLLECTIONS.spring;
+  return SEASONAL_COLLECTIONS.summer;
+}
+
 const INITIAL_CATALOG_PROGRESS = readJsonStorage('qwerty-catalog-progress-v1', {});
 const INITIAL_MOVIES = readArrayStorage('qwerty-catalog-movies-v2').filter(item => item && typeof item === 'object' && item.mediaType === 'movie' && typeof item.name === 'string' && titleIdentity(item));
 const INITIAL_SHOWS = readArrayStorage('qwerty-catalog-series-v2').filter(item => item && typeof item === 'object' && item.mediaType === 'tv' && typeof item.name === 'string' && titleIdentity(item));
@@ -466,8 +509,19 @@ function QwertyApp({user,onLogout,onManageAccess,onCloseAdmin,adminOpen,sessionN
     const india = allTitles.filter(t=>['hi','ta','te','ml','bn','mr','kn'].includes(t.language) || /india|in/.test(t.country));
     const korean = allTitles.filter(t=>t.language==='ko' || /korea|kr/.test(t.country));
     const continueItems=recentTitles.filter(entry=>entry.title&&canViewTitle(entry.title,permissions)).map(entry=>({...entry.title,_resumeSeason:entry.season||1,_resumeEpisode:entry.episode||1}));
+    const seasonal = getCurrentSeasonalCollection();
+    const seasonalMovies = movieList.filter(title => {
+      const id = String(title.tmdbId || title.id || '');
+      return seasonal.ids.includes(id) || (title.genres||[]).some(genre => seasonal.genres.includes(String(genre).toLowerCase()));
+    }).sort((a,b) => {
+      const aId=String(a.tmdbId||a.id||''), bId=String(b.tmdbId||b.id||'');
+      const aRank=seasonal.ids.indexOf(aId), bRank=seasonal.ids.indexOf(bId);
+      if(aRank>=0||bRank>=0)return (aRank<0?999:aRank)-(bRank<0?999:bRank);
+      return Number(b.rating||0)-Number(a.rating||0);
+    });
     return [
       ...(continueItems.length?[{title:'Recently opened',items:continueItems.slice(0,12)}]:[]),
+      {title:'Seasonal Hitt',subtitle:seasonal.label,description:seasonal.description,items:seasonalMovies.slice(0,24)},
       {title:'Popular movies',items:movieList.slice(0,24)},
       {title:'Worth staying in for',items:showList.slice(0,24)},
       {title:'The anime collection',items:animeList.slice(0,24)},

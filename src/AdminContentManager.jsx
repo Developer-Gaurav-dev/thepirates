@@ -27,7 +27,7 @@ export default function AdminContentManager({username}) {
     const clean=value.trim();
     if(!clean)return;
     if(type==='media_type'&&!['movie','tv'].includes(clean)){setError('Choose Movies or TV shows.');return;}
-    if(type==='title'&&!/^(movie|tv):([1-9]\\d{0,11}|tt\\d{6,12})$/.test(clean)){setError('Use movie:550 or tv:1399 (TMDb ID).');return;}
+    if(type==='title'&&!/^(movie|tv):([1-9]\d{0,11}|tt\d{6,12})$/.test(clean)){setError('Use movie:550 or tv:1399 (TMDb ID).');return;}
     if(rules.some(rule=>rule.rule_type===type&&rule.rule_value.toLowerCase()===clean.toLowerCase()&&rule.effect===effect)){setError('That rule already exists.');return;}
     if(rules.length>=200){setError('The limit is 200 rules per account.');return;}
     setRules(current=>[...current,{rule_type:type,rule_value:clean,effect}]);

@@ -211,7 +211,7 @@ function QwertyApp({user,onLogout,onManageAccess,onCloseAdmin,adminOpen,sessionN
   const [preferences,setPreferences]=useState(()=>{
     const legacy=readJsonStorage('grand-line-preferences-v1',{});
     const stored=readJsonStorage('grand-line-preferences-v2',{...legacy,theme:legacy?.theme==='contrast'?'contrast':'violet'});
-    return {theme:'violet',font:'cinema',autoRotate:true,reduceMotion:false,compactCards:false,showRatings:true,...stored};
+    return {theme:'violet',autoRotate:true,reduceMotion:false,compactCards:false,showRatings:true,...stored};
   });
   const [settingsSaved,setSettingsSaved]=useState(false);
   const updatePreference=(key,value)=>setPreferences(previous=>({...previous,[key]:value}));
@@ -541,7 +541,7 @@ function QwertyApp({user,onLogout,onManageAccess,onCloseAdmin,adminOpen,sessionN
   },[allTitles,recentTitles,permissions]);
 
   if(!permissionsReady)return <div className="q-auth-screen q-auth-checking"><div className="q-auth-loading"><LoaderCircle className="spin" size={24}/><p>Opening your library…</p></div></div>;
-  return <div className="q-app" data-font={preferences.font||'cinema'} data-theme={preferences.theme} data-motion={preferences.reduceMotion?'reduced':'full'} data-card-density={preferences.compactCards?'compact':'comfortable'} data-show-ratings={preferences.showRatings?'yes':'no'}>
+  return <div className="q-app" data-theme={preferences.theme} data-motion={preferences.reduceMotion?'reduced':'full'} data-card-density={preferences.compactCards?'compact':'comfortable'} data-show-ratings={preferences.showRatings?'yes':'no'}>
     <a className="q-skip-link" href="#main-content">Skip to content</a>
     {permissionError&&<div className="q-watchlist-status q-global-notice" role="alert"><p>{permissionError}</p><button onClick={()=>setPermissionRetry(value=>value+1)}>Retry access</button></div>}
     {watchlist.error&&<div className="q-watchlist-status q-global-notice" role="alert"><p>{watchlist.error}</p><button onClick={watchlist.retry}>Retry sync</button></div>}
@@ -601,15 +601,6 @@ function QwertyApp({user,onLogout,onManageAccess,onCloseAdmin,adminOpen,sessionN
               <button type="button" aria-pressed={preferences.theme==='ocean'} className={preferences.theme==='ocean'?'selected':''} onClick={()=>updatePreference('theme','ocean')}><span className="q-theme-swatch ocean"/><b>Daylight</b><small>Clean & bright</small></button>
               <button type="button" aria-pressed={preferences.theme==='violet'} className={preferences.theme==='violet'?'selected':''} onClick={()=>updatePreference('theme','violet')}><span className="q-theme-swatch violet"/><b>Midnight</b><small>Easy on the eyes</small></button>
               <button type="button" aria-pressed={preferences.theme==='contrast'} className={preferences.theme==='contrast'?'selected':''} onClick={()=>updatePreference('theme','contrast')}><span className="q-theme-swatch contrast"/><b>High contrast</b><small>Sharper definition</small></button>
-            </div>
-          </section>
-          <section className="q-settings-section"><div className="q-settings-section-head"><span className="q-settings-icon"><Palette size={20}/></span><div><h2>Typography</h2><p>Try a different look across the entire library. Changes apply instantly and save on this device.</p></div></div>
-            <div className="q-font-options" role="group" aria-label="Choose website font">
-              <button type="button" aria-pressed={(preferences.font||'cinema')==='cinema'} className={(preferences.font||'cinema')==='cinema'?'selected':''} onClick={()=>updatePreference('font','cinema')}><span className="q-font-sample cinema">Aa</span><b>Cinema</b><small>DM Sans · clean & familiar</small></button>
-              <button type="button" aria-pressed={preferences.font==='outfit'} className={preferences.font==='outfit'?'selected':''} onClick={()=>updatePreference('font','outfit')}><span className="q-font-sample outfit">Aa</span><b>Outfit</b><small>Modern · rounded</small></button>
-              <button type="button" aria-pressed={preferences.font==='space'} className={preferences.font==='space'?'selected':''} onClick={()=>updatePreference('font','space')}><span className="q-font-sample space">Aa</span><b>Space Grotesk</b><small>Geometric · futuristic</small></button>
-              <button type="button" aria-pressed={preferences.font==='nunito'} className={preferences.font==='nunito'?'selected':''} onClick={()=>updatePreference('font','nunito')}><span className="q-font-sample nunito">Aa</span><b>Nunito</b><small>Soft · friendly</small></button>
-              <button type="button" aria-pressed={preferences.font==='mono'} className={preferences.font==='mono'?'selected':''} onClick={()=>updatePreference('font','mono')}><span className="q-font-sample mono">Aa</span><b>Mono</b><small>Retro terminal</small></button>
             </div>
           </section>
           <section className="q-settings-section"><div className="q-settings-section-head"><span className="q-settings-icon"><SlidersHorizontal size={20}/></span><div><h2>Experience</h2><p>Control motion and browsing behaviour.</p></div></div>

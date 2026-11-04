@@ -57,7 +57,8 @@ export default function AdminContentManager({username}) {
   const addRule=()=>{
     const clean=value.trim();if(!clean)return;
     if(type==='media_type'&&!['movie','tv'].includes(clean)){setError('Choose Movies or TV shows.');return;}
-    if(['title','tmdbid'].includes(type)&&!/^[1-9]\d{0,11}$/.test(clean)){setError('Enter a numeric TMDb ID, for example 550.');return;}
+    if(type==='tmdbid'&&!/^[1-9]\d{0,11}$/.test(clean)){setError('Enter a numeric TMDb ID, for example 550.');return;}
+    if(type==='title'&&!/^(movie|tv):([1-9]\d{0,11}|tt\d{6,12})$/.test(clean)){setError('Use movie:550 or tv:1399 for a legacy title rule.');return;}
     if(type==='language'&&!/^[a-z]{2,3}$/i.test(clean)){setError('Use a 2–3 letter language code.');return;}
     if(type==='country'&&!/^[a-z]{2}$/i.test(clean)){setError('Use a 2-letter country code.');return;}
     if(rules.some(rule=>rule.rule_type===type&&rule.rule_value.toLowerCase()===clean.toLowerCase()&&rule.effect===effect)){setError('That rule already exists.');return;}

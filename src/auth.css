@@ -426,3 +426,12 @@
 .q-admin-utility-row button:hover{border-color:#55f6d2;color:#55f6d2}
 @media(max-width:900px){.q-admin-toolbar{grid-template-columns:1fr 1fr!important}.q-admin-toolbar input{grid-column:1/-1}}
 @media(max-width:680px){.q-admin-toolbar{grid-template-columns:1fr!important}.q-admin-toolbar input{grid-column:auto}.q-admin-details dl div{display:grid;gap:1px}.q-admin-details dd{text-align:left}.q-admin-utility-row button{flex:1 1 100%}}
+
+
+/* Admin dashboard expansion */
+.q-admin-stats{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+.q-admin-password-tools{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+.q-admin-password-tools button{min-height:34px;padding:5px 9px;border:1px solid #7184ad;background:#202f50;color:#55f6d2;font:17px 'VT323',monospace;cursor:pointer}
+.q-admin-password-tools button:hover{border-color:#55f6d2;color:#fff0a8}
+.q-admin-bulkbar button{white-space:normal}
+@media(max-width:680px){.q-admin-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}.q-admin-password-tools button{flex:1 1 auto}}

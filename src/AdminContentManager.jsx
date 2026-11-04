@@ -1,7 +1,7 @@
 import React, {useEffect, useMemo, useState} from 'react';
 
 const LANGUAGES='en,hi,ta,te,ml,bn,mr,kn,ja,ko,zh,es,fr,de,it,pt,ar'.split(',');
-const COUNTRIES='IN,US,GB,JP,KR,CN,FR,DE,IT,ES,CA,AU'.map(x=>x.toLowerCase());
+const COUNTRIES='IN,US,GB,JP,KR,CN,FR,DE,IT,ES,CA,AU'.split(',').map(x=>x.toLowerCase());
 const downloadJson=(name,data)=>{
   const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();URL.revokeObjectURL(url);

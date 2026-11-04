@@ -9,8 +9,8 @@ const cleanRules = rules => {
     const value = rule.rule_value.trim();
     if (value.length > 120) throw new Error('Permission value is too long.');
     if (rule.rule_type === 'media_type' && !['movie','tv'].includes(value)) throw new Error('Invalid media type.');
-    if (['title','tmdbid'].includes(rule.rule_type) && !/^[1-9]\d{0,11}$/.test(value))
-      throw new Error('TMDb rules must use a numeric TMDb ID.');
+    if (rule.rule_type === 'tmdbid' && !/^[1-9]\\d{0,11}$/.test(value)) throw new Error('TMDb rules must use a numeric TMDb ID.');
+    if (rule.rule_type === 'title' && !/^(movie|tv):([1-9]\\d{0,11}|tt\\d{6,12})$/.test(value)) throw new Error('Use movie:550 or tv:1399 for legacy title rules.');
     if (rule.rule_type === 'language' && !/^[a-z]{2,3}$/i.test(value)) throw new Error('Use a 2–3 letter language code.');
     if (rule.rule_type === 'country' && !/^[a-z]{2}$/i.test(value)) throw new Error('Use a 2-letter country code.');
     return { rule_type: rule.rule_type, rule_value: value, effect: rule.effect };

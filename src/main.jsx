@@ -89,7 +89,7 @@ function normaliseTmdb(meta, mediaType, forceAnime = false) {
     name, year: date ? Number(String(date).slice(0, 4)) || '—' : '—', releaseDate: date || '', popularity: Number(meta.popularity) || 0, voteCount: Number(meta.vote_count) || 0,
     type: isAnime ? 'Anime' : (mediaType === 'tv' ? 'TV Show' : 'Movie'), mediaType,
     genres, genre: genres[0] || (isAnime ? 'Anime' : 'Explore'), language,
-    country: (Array.isArray(meta.origin_country)?meta.origin_country:Array.isArray(meta.production_countries)?meta.production_countries.map(c=>c.iso_3166_1):[]).join(',').toLowerCase(), rating: meta.vote_average ? Number(meta.vote_average).toFixed(1) : '—',
+    country: (Array.isArray(meta.origin_country)?meta.origin_country:Array.isArray(meta.production_countries)?meta.production_countries.map(c=>c.iso_3166_1):[]).join(',').toLowerCase(), certification: String(meta.certification || meta.content_rating || (mediaType==='tv' ? meta.content_ratings?.results?.find(x=>x.iso_3166_1==='US')?.rating : meta.release_dates?.results?.find(x=>x.iso_3166_1==='US')?.release_dates?.find(x=>x.certification)?.certification) || '').toUpperCase(), rating: meta.vote_average ? Number(meta.vote_average).toFixed(1) : '—',
     runtime: meta.runtime ? `${meta.runtime} min` : mediaType === 'tv' ? 'Series' : 'Feature film',
     poster, backdrop, overview: meta.overview || 'Discover this title and explore its details.',
     tagline: meta.tagline || 'DISCOVER YOUR NEXT FAVOURITE'

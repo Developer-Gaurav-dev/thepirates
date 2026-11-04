@@ -10,7 +10,7 @@ const downloadJson=(name,data)=>{
 export default function AdminContentManager({username}) {
   const [open,setOpen]=useState(false),[tab,setTab]=useState('rules');
   const [rules,setRules]=useState([]),[settings,setSettings]=useState({maxRating:'',languages:[],countries:[]}),[expiresAt,setExpiresAt]=useState('');
-  const [globalRules,setGlobalRules]=useState([]),[loading,setLoading]=useState(false),[saving,setSaving]=useState(false);
+  const [globalRules,setGlobalRules]=useState([]),[auditEvents,setAuditEvents]=useState([]),[collections,setCollections]=useState([]),[loading,setLoading]=useState(false),[saving,setSaving]=useState(false);
   const [error,setError]=useState(''),[message,setMessage]=useState('');
   const [type,setType]=useState('genre'),[value,setValue]=useState(''),[effect,setEffect]=useState('deny');
   const [preview,setPreview]=useState({name:'',tmdbId:'',mediaType:'movie',genres:'',language:'en',country:'in',certification:''});
@@ -27,6 +27,32 @@ export default function AdminContentManager({username}) {
     return ()=>{alive=false;};
   },[open,username]);
 
+  useEffect(()=>{
+    if(!open||!['global','audit'].includes(tab))return;
+    let alive=true;
+    const url=tab==='global'?'/api/admin/content':'/api/admin/audit';
+    fetch(url,{credentials:'same-origin',cache:'no-store'}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||'Could not load admin data.');return d;})
+      .then(d=>{if(!alive)return;if(tab==='global')setGlobalRules(d.rules||[]);else setAuditEvents(d.events||[]);})
+      .catch(e=>{if(alive)setError(e.message);});
+    return ()=>{alive=false;};
+  },[open,tab]);
+  const saveGlobal=async()=>{
+    setSaving(true);setError('');setMessage('');
+    try{const r=await fetch('/api/admin/content',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({rules:globalRules})});
+      const d=await r.json();if(!r.ok)throw new Error(d.error||'Could not save global rules.');setMessage('Saved '+d.count+' global rules.');}
+    catch(e){setError(e.message);}finally{setSaving(false);}
+  };
+  const addGlobal=()=>{
+    const clean=value.trim();if(!clean)return;
+    if(globalRules.some(r=>r.rule_type===type&&r.rule_value.toLowerCase()===clean.toLowerCase()&&r.effect===effect)){setError('That global rule already exists.');return;}
+    setGlobalRules(old=>[...old,{rule_type:type,rule_value:clean,effect,active:true}]);setValue('');setMessage('');
+  };
+  const saveCollection=async()=>{
+    const name=window.prompt('Name for the new collection');if(!name)return;
+    try{const r=await fetch('/api/admin/collections',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,items:[]})});
+      const d=await r.json();if(!r.ok)throw new Error(d.error||'Could not create collection.');setMessage('Created collection '+d.collection.name+'.');}
+    catch(e){setError(e.message);}
+  };
   const addRule=()=>{
     const clean=value.trim();if(!clean)return;
     if(type==='media_type'&&!['movie','tv'].includes(clean)){setError('Choose Movies or TV shows.');return;}
@@ -79,7 +105,7 @@ export default function AdminContentManager({username}) {
     {open&&<section className="q-admin-content-editor" aria-label={'Content access for '+username}>
       <div className="q-admin-content-heading"><div><h4>CONTENT CONTROL · {username}</h4><p>Member-specific rules, restrictions and access preview. Block rules win.</p></div></div>
       <nav className="q-admin-content-tabs" aria-label="Content manager sections">
-        {['rules','restrictions','preview','backup'].map(item=><button type="button" key={item} className={tab===item?'active':''} onClick={()=>setTab(item)}>{item}</button>)}
+        {['rules','restrictions','preview','global','audit','backup'].map(item=><button type="button" key={item} className={tab===item?'active':''} onClick={()=>setTab(item)}>{item}</button>)}
       </nav>
       {loading?<p className="q-admin-content-status">Loading saved rules…</p>:<>
         {tab==='rules'&&<>
@@ -125,6 +151,22 @@ export default function AdminContentManager({username}) {
           <div className="q-admin-rule-builder"><input placeholder="Language code" value={preview.language} onChange={e=>setPreview(p=>({...p,language:e.target.value}))}/><input placeholder="Country code" value={preview.country} onChange={e=>setPreview(p=>({...p,country:e.target.value}))}/><input placeholder="Certification" value={preview.certification} onChange={e=>setPreview(p=>({...p,certification:e.target.value}))}/></div>
           <div className={previewResult.allowed?'q-admin-preview-result allowed':'q-admin-preview-result denied'}><b>{previewResult.allowed?'ALLOWED':'BLOCKED'}</b>{previewResult.reasons.map(reason=><span key={reason}>{reason}</span>)}</div>
         </div>}
+        {tab==='global'&&<>
+          <p className="q-admin-content-note">Global rules affect every viewer. Any matching global Block overrides member allows. If global Allow rules exist, titles must match one.</p>
+          <div className="q-admin-rule-builder">
+            <select value={type} onChange={e=>setType(e.target.value)}><option value="genre">Genre</option><option value="media_type">Media type</option><option value="tmdbid">TMDb ID</option><option value="language">Language</option><option value="country">Country</option></select>
+            {type==='media_type'?<select value={value} onChange={e=>setValue(e.target.value)}><option value="">Choose</option><option value="movie">Movies</option><option value="tv">TV</option></select>:<input value={value} onChange={e=>setValue(e.target.value)} placeholder="Rule value"/>}
+            <select value={effect} onChange={e=>setEffect(e.target.value)}><option value="deny">Block</option><option value="allow">Allow</option></select><button type="button" onClick={addGlobal}>Add global</button>
+          </div>
+          <div className="q-admin-rule-list">{globalRules.map((r,i)=><div className="q-admin-rule" key={r.id||i}><span className={r.effect==='deny'?'is-deny':'is-allow'}>{r.effect.toUpperCase()}</span><b>{r.rule_type}</b><code>{r.rule_value}</code><button type="button" onClick={()=>setGlobalRules(old=>old.filter((_,n)=>n!==i))}>Remove</button></div>)}</div>
+          <div className="q-admin-content-actions"><button type="button" onClick={saveGlobal} disabled={saving}>Save global rules</button></div>
+        </>}
+        {tab==='audit'&&<>
+          <p className="q-admin-content-hint">Recent administrator content-control changes.</p>
+          <div className="q-admin-rule-list">{auditEvents.map(event=><div className="q-admin-rule" key={event.id}><b>{event.action}</b><code>{event.target}</code><span>{event.actor_username}</span><small>{new Date(event.created_at).toLocaleString()}</small></div>)}</div>
+          {!auditEvents.length&&<p className="q-admin-content-empty">No audit events yet.</p>}
+          <button type="button" onClick={saveCollection}>Create empty collection</button>
+        </>}
         {tab==='backup'&&<div className="q-admin-content-actions q-admin-backup-actions">
           <button type="button" onClick={()=>downloadJson('grand-line-'+username+'-permissions.json',{username,rules,settings,expiresAt})}>Export member rules</button>
           <label className="q-admin-import-button">Import member rules<input type="file" accept="application/json,.json" onChange={async e=>{try{const file=e.target.files?.[0];if(!file)return;const data=JSON.parse(await file.text());if(!Array.isArray(data.rules)||data.rules.length>200)throw new Error('Invalid rules file.');setRules(data.rules);setSettings({...settings,...(data.settings||{})});setExpiresAt(data.expiresAt?new Date(data.expiresAt).toISOString().slice(0,16):'');setMessage('Imported locally. Save to apply changes.');}catch(err){setError(err.message);}e.target.value='';}}/></label>

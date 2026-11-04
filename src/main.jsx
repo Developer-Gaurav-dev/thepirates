@@ -660,8 +660,8 @@ function QwertyApp({user,onLogout,onManageAccess,onCloseAdmin,adminOpen,sessionN
 
 function Shelf({row,onOpen,saved,onSave,saveReady}){
   const viewport=useRef(null);
-  return <section className="q-shelf">
-    <div className="q-shelf-head"><h2>{row.title}</h2><div className="q-shelf-actions"><button onClick={()=>viewport.current?.scrollBy({left:-650,behavior:'smooth'})} aria-label="Scroll left"><ChevronLeft size={17}/></button><button onClick={()=>viewport.current?.scrollBy({left:650,behavior:'smooth'})} aria-label="Scroll right"><ChevronRight size={17}/></button></div></div>
+  return <section className={row.subtitle?'q-shelf q-seasonal-shelf':'q-shelf'}>
+    <div className="q-shelf-head"><div className="q-shelf-title-wrap">{row.subtitle&&<span className="q-shelf-kicker">{row.subtitle}</span>}<h2>{row.title}</h2>{row.description&&<p className="q-shelf-description">{row.description}</p>}</div><div className="q-shelf-actions"><button onClick={()=>viewport.current?.scrollBy({left:-650,behavior:'smooth'})} aria-label="Scroll left"><ChevronLeft size={17}/></button><button onClick={()=>viewport.current?.scrollBy({left:650,behavior:'smooth'})} aria-label="Scroll right"><ChevronRight size={17}/></button></div></div>
     <div className="q-row-viewport" ref={viewport}><div className="q-row-track">{row.items.map(item=><PosterCard key={`${item.mediaType}-${item.tmdbId||item.imdbId||item.id}`} item={item} onOpen={onOpen} saved={saved} onSave={onSave} saveReady={saveReady}/>)}</div></div>
   </section>;
 }

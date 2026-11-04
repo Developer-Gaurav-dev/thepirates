@@ -988,3 +988,10 @@ p { line-height: 1.6; }
  .q-app .q-card-info b{font-size:14px!important}
  .q-app .q-shelf-head h2{font-size:9px!important}
 }
+
+
+.q-shelf-title-wrap{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.q-shelf-kicker{color:#f0a66b;font-size:10px;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
+.q-shelf-description{margin:1px 0 0;color:var(--q-muted);font-size:12px;line-height:1.4}
+.q-seasonal-shelf .q-shelf-head h2{color:#f4c28f}
+.q-seasonal-shelf .q-shelf-head{border-left:3px solid #bd704b;padding-left:12px}

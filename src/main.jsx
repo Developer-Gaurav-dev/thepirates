@@ -521,7 +521,28 @@ function QwertyApp({user}){
     const india = allTitles.filter(t=>['hi','ta','te','ml','bn','mr','kn'].includes(t.language) || /india|in/.test(t.country));
     const korean = allTitles.filter(t=>t.language==='ko' || /korea|kr/.test(t.country));
     const continueItems=recentTitles.map(entry=>({...entry.title,_resumeSeason:entry.season||1,_resumeEpisode:entry.episode||1}));
+    // A transparent, on-device recommendation model: learn genre affinity from
+    // recently opened and saved titles, then rank unseen titles by affinity and rating.
+    const tasteTitles=[...recentTitles.map(entry=>entry.title),...savedSnapshots.filter(entry=>saved.includes(entry.key)).map(entry=>entry.title)];
+    const genreAffinity=new Map();
+    tasteTitles.forEach(title=>(title?.genres||[]).forEach(genre=>{
+      const key=String(genre).toLowerCase();
+      if(key)genreAffinity.set(key,(genreAffinity.get(key)||0)+1);
+    }));
+    const seenKeys=new Set([...recentTitles.map(entry=>entry.key),...saved]);
+    const pickedForYou=allTitles
+      .filter(title=>!seenKeys.has(titleIdentity(title)))
+      .map(title=>{
+        const affinity=(title.genres||[]).reduce((score,genre)=>score+(genreAffinity.get(String(genre).toLowerCase())||0),0);
+        const rating=Number(title.rating)||0;
+        return {title,score:affinity*2+Math.max(0,rating-5)*0.35};
+      })
+      .filter(entry=>entry.score>0)
+      .sort((a,b)=>b.score-a.score)
+      .slice(0,24)
+      .map(entry=>entry.title);
     return [
+      ...(pickedForYou.length?[{title:'✨ Picked for Your Crew',items:pickedForYou}]:[]),
       ...(continueItems.length?[{title:'Continue Watching',items:continueItems.slice(0,12)}]:[]),
       {title:'🔥 Trending Movies',items:movieList.slice(0,24)},
       {title:'Popular TV Shows',items:showList.slice(0,24)},

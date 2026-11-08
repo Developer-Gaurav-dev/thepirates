@@ -186,15 +186,28 @@ function QwertyApp({user}){
     return catalogue.filter(t=>allows.some(r=>matches(r,t))&&!denies.some(r=>matches(r,t)));
   },[movies,shows,permissions,permissionsReady]);
 
+  const [heroDay,setHeroDay]=useState(()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()));
+  useEffect(()=>{
+    const refreshDay=()=>setHeroDay(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()));
+    const timer=setInterval(refreshDay,60000);
+    window.addEventListener('focus',refreshDay);
+    return ()=>{clearInterval(timer);window.removeEventListener('focus',refreshDay);};
+  },[]);
   const featuredMovies = useMemo(()=>{
-    // Only this calendar year's well-rated, popular theatrical releases qualify.
-    // The year rolls forward automatically (e.g. 2029 will show 2029 releases).
-    const currentYear=new Date().getFullYear();
-    const hits=allTitles.filter(t=>t.mediaType==='movie'&&Number(t.year)===currentYear&&t.backdrop&&(Number(t.rating)||0)>=6.5);
-    return [...hits].sort((a,b)=>(Number(b.popularity)||0)-(Number(a.popularity)||0)||(Number(b.voteCount)||0)-(Number(a.voteCount)||0)).slice(0,6);
-  },[allTitles]);
-  const currentYearMovies=allTitles.filter(t=>t.mediaType==='movie'&&Number(t.year)===new Date().getFullYear()&&t.backdrop);
-  const heroSlides=featuredMovies.length?featuredMovies:[...currentYearMovies].sort((a,b)=>(Number(b.popularity)||0)-(Number(a.popularity)||0)).slice(0,6);
+    const today=new Date();
+    const recentCutoff=new Date(today);
+    recentCutoff.setDate(recentCutoff.getDate()-365);
+    const recent=allTitles.filter(t=>t.mediaType==='movie'&&t.backdrop&&Number(t.rating)>=8&&Number(t.voteCount)>=50&&t.releaseDate&&new Date(t.releaseDate)>=recentCutoff&&new Date(t.releaseDate)<=today);
+    const highlyRated=allTitles.filter(t=>t.mediaType==='movie'&&t.backdrop&&Number(t.rating)>=8&&Number(t.voteCount)>=100);
+    const pool=recent.length>=6?recent:highlyRated;
+    const dailyHash=value=>{
+      let hash=2166136261;
+      for(let i=0;i<value.length;i++){hash^=value.charCodeAt(i);hash=Math.imul(hash,16777619);}
+      return hash>>>0;
+    };
+    return [...pool].sort((a,b)=>dailyHash(`${heroDay}:${a.tmdbId||a.id}`)-dailyHash(`${heroDay}:${b.tmdbId||b.id}`)).slice(0,12);
+  },[allTitles,heroDay]);
+  const heroSlides=featuredMovies;
   const featured=heroSlides[heroIndex%Math.max(1,heroSlides.length)]||{name:`This year's hits are loading`,year:new Date().getFullYear(),mediaType:'movie',rating:'—',genres:[],overview:'The latest releases for this year are being gathered. Please refresh shortly.',backdrop:'',poster:''};
   useEffect(()=>{
     if(route.kind!=='home'||heroSlides.length<2||!preferences.autoRotate||preferences.reduceMotion)return;
@@ -258,10 +271,13 @@ function QwertyApp({user}){
             .then(data=>({source:'cinemeta',kind,data})));
         }
         for(const kind of ['movie','tv'])for(const page of [1,2,3])requests.push(discover(kind,page));
-        // Current-calendar-year hit feed powers the home hero. The year and end date roll forward automatically.
-        const currentYear=new Date().getFullYear();
+        // High-quality recent releases feed the home hero. Fetch independently of the
+        // general catalogue so new 8+ rated films can enter the daily rotation.
         const today=new Date().toISOString().slice(0,10);
-        for(const page of [1,2])requests.push(discover('movie',page,{'primary_release_date.gte':`${currentYear}-01-01`,'primary_release_date.lte':today,'vote_average.gte':'6.5','vote_count.gte':'25'},'latest',false,'popularity.desc'));
+        const recentStart=new Date();recentStart.setDate(recentStart.getDate()-365);
+        const recentStartKey=recentStart.toISOString().slice(0,10);
+        for(const page of [1,2,3])requests.push(discover('movie',page,{'primary_release_date.gte':recentStartKey,'primary_release_date.lte':today,'vote_average.gte':'8','vote_count.gte':'50'},'highly-rated-recent',false,'primary_release_date.desc'));
+        for(const page of [1,2])requests.push(discover('movie',page,{'vote_average.gte':'8','vote_count.gte':'100'},'highly-rated',false,'vote_average.desc'));
         // Region-specific shelves: do not infer country from the global top charts.
         // India spans several original languages, so query each language rather
         // than treating the global charts as an Indian catalogue.

@@ -1,4 +1,6 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import '@fontsource/comic-neue/400.css';
+import '@fontsource/comic-neue/700.css';
 import {createRoot} from 'react-dom/client';
 import {
   Search, Play, Plus, Check, ChevronRight, ChevronLeft, Film, Tv,

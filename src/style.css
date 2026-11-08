@@ -347,3 +347,12 @@ html,body,.q-app{background:#100b1d;color:#f4edff}.q-nav{background:linear-gradi
 @media(max-width:360px){
   .q-search{width:calc(100% - 24px)!important;margin-left:12px!important;margin-right:12px!important;}
 }
+
+
+/* Discovery 2.0 — compact, responsive catalogue filters */
+.q-discovery-filters{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 22px;padding:13px 15px;border:1px solid rgba(167,123,255,.18);border-radius:11px;background:rgba(25,17,42,.72)}
+.q-discovery-filters label{display:flex;align-items:center;gap:7px;color:#bcaed0;font-size:11px;font-weight:700}
+.q-discovery-filters select{max-width:180px;min-width:105px;padding:8px 10px;border:1px solid #493568;border-radius:7px;background:#100b1d;color:#f4edff;font:inherit}
+.q-discovery-filters button{padding:8px 10px;border:1px solid rgba(196,165,255,.22);border-radius:7px;background:rgba(167,123,255,.1);color:#d9c5ff;font-size:10px;font-weight:700;cursor:pointer}
+.q-discovery-filters>span{margin-left:auto;color:#a99fba;font-size:10px}
+@media(max-width:600px){.q-discovery-filters{display:grid;grid-template-columns:1fr 1fr;gap:10px}.q-discovery-filters label{display:grid;align-items:start}.q-discovery-filters select{width:100%;max-width:none}.q-discovery-filters>span{margin:0;grid-column:1/-1}}

@@ -8,6 +8,7 @@ import {
 import { isTitleSaved, makeTitleSnapshot, migrateWatchlist, titleIdentity, titleMatchesRoute, titleAliases, parseMediaId } from './lib/identity.js';
 import { parseRoute, routeToPath } from './lib/routes.js';
 import { readArrayStorage, readJsonStorage, writeJsonStorage } from './lib/storage.js';
+import { getFestivalTheme } from './lib/festivals.js';
 import { CATALOGUE_TARGET, CATALOGUE_PAGE_SIZE, mergeCatalogPage, nextCatalogOffset, hasCatalogueCapacity } from './lib/catalog.js';
 import './style.css';
 
@@ -136,8 +137,11 @@ function QwertyApp({user}){
   const [season,setSeason] = useState(route.season||1);
   const [episode,setEpisode] = useState(route.episode||1);
   const [heroIndex,setHeroIndex] = useState(1);
-  const [preferences,setPreferences]=useState(()=>({...{theme:'ocean',autoRotate:true,reduceMotion:false,compactCards:false,showRatings:true},...readJsonStorage('grand-line-preferences-v1',{})}));
+  const [preferences,setPreferences]=useState(()=>({...{theme:'ocean',autoFestivalTheme:true,autoRotate:true,reduceMotion:false,compactCards:false,showRatings:true},...readJsonStorage('grand-line-preferences-v1',{})}));
+  const [currentFestival,setCurrentFestival]=useState(()=>getFestivalTheme());
   const [settingsSaved,setSettingsSaved]=useState(false);
+  useEffect(()=>{const refreshFestival=()=>setCurrentFestival(getFestivalTheme());window.addEventListener('focus',refreshFestival);document.addEventListener('visibilitychange',refreshFestival);return ()=>{window.removeEventListener('focus',refreshFestival);document.removeEventListener('visibilitychange',refreshFestival);};},[]);
+  const activeTheme=preferences.autoFestivalTheme&&currentFestival?currentFestival.id:preferences.theme;
   const updatePreference=(key,value)=>setPreferences(previous=>({...previous,[key]:value}));
   useEffect(()=>{writeJsonStorage('grand-line-preferences-v1',preferences);setSettingsSaved(true);const timer=setTimeout(()=>setSettingsSaved(false),1600);return ()=>clearTimeout(timer);},[preferences]);
 
@@ -541,7 +545,7 @@ function QwertyApp({user}){
   },[allTitles]);
 
   if(!permissionsReady)return <div className="q-auth-screen"><div className="q-auth-card"><span className="q-mark">☠</span><p>Loading your content permissions…</p></div></div>;
-  return <div className="q-app" data-theme={preferences.theme} data-motion={preferences.reduceMotion?'reduced':'full'} data-card-density={preferences.compactCards?'compact':'comfortable'} data-show-ratings={preferences.showRatings?'yes':'no'}>
+  return <div className="q-app" data-theme={activeTheme} data-festival={preferences.autoFestivalTheme&&currentFestival?currentFestival.id:""} data-motion={preferences.reduceMotion?'reduced':'full'} data-card-density={preferences.compactCards?'compact':'comfortable'} data-show-ratings={preferences.showRatings?'yes':'no'}>
     <header className="q-nav">
       <button className="q-brand" onClick={(event)=>{navigate('/');event.currentTarget.blur();}} aria-label="GRAND LINE home"><span className="q-mark"><Play size={21} fill="currentColor"/></span><span className="q-brand-label">GRAND LINE</span></button>
       <button className="q-mobile-toggle" onClick={()=>setMenuOpen(v=>!v)} aria-label="Toggle menu">{menuOpen?<X/>:<Menu/>}</button>
@@ -593,6 +597,7 @@ function QwertyApp({user}){
           </section>
           <section className="q-settings-section"><div className="q-settings-section-head"><span className="q-settings-icon"><SlidersHorizontal size={20}/></span><div><h2>Experience</h2><p>Control motion and browsing behaviour.</p></div></div>
             <div className="q-setting-list">
+              <div className="q-setting-row"><div><b>Automatic festival themes</b><small>{currentFestival?`Currently celebrating ${currentFestival.label} · India time`:'Automatically switch the site atmosphere for Indian and seasonal festivals.'}</small></div><button type="button" role="switch" aria-checked={preferences.autoFestivalTheme} className={preferences.autoFestivalTheme?'q-switch on':'q-switch'} onClick={()=>updatePreference('autoFestivalTheme',!preferences.autoFestivalTheme)}><span/></button></div>
               <div className="q-setting-row"><div><b>Auto-rotate featured movies</b><small>Automatically advance the home hero carousel.</small></div><button type="button" role="switch" aria-checked={preferences.autoRotate} className={preferences.autoRotate?'q-switch on':'q-switch'} onClick={()=>updatePreference('autoRotate',!preferences.autoRotate)}><span/></button></div>
               <div className="q-setting-row"><div><b>Reduce motion</b><small>Disable automatic movement and minimise transitions.</small></div><button type="button" role="switch" aria-checked={preferences.reduceMotion} className={preferences.reduceMotion?'q-switch on':'q-switch'} onClick={()=>updatePreference('reduceMotion',!preferences.reduceMotion)}><span/></button></div>
             </div>
@@ -603,7 +608,7 @@ function QwertyApp({user}){
               <div className="q-setting-row"><div><b>Show ratings</b><small>Display TMDb scores on poster cards.</small></div><button type="button" role="switch" aria-checked={preferences.showRatings} className={preferences.showRatings?'q-switch on':'q-switch'} onClick={()=>updatePreference('showRatings',!preferences.showRatings)}><span/></button></div>
             </div>
           </section>
-          <div className="q-settings-footer"><span><b>Preferences are stored locally</b><small>They apply to this browser and device only.</small></span><button type="button" className="q-settings-reset" onClick={()=>setPreferences({theme:'ocean',autoRotate:true,reduceMotion:false,compactCards:false,showRatings:true})}><RotateCcw size={14}/> Reset to defaults</button></div>
+          <div className="q-settings-footer"><span><b>Preferences are stored locally</b><small>They apply to this browser and device only.</small></span><button type="button" className="q-settings-reset" onClick={()=>setPreferences({theme:'ocean',autoFestivalTheme:true,autoRotate:true,reduceMotion:false,compactCards:false,showRatings:true})}><RotateCcw size={14}/> Reset to defaults</button></div>
         </div>
       </section>}
       {route.kind==='notFound'&&<section className="q-results-page q-not-found"><div className="q-empty"><Compass size={30}/><h1>Lost at sea?</h1><p>Check the URL or head back to the GRAND LINE homepage.</p><button className="q-primary" onClick={()=>navigate('/')}>Return to the deck</button></div></section>}

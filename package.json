@@ -15,6 +15,7 @@
     "test:browser": "node e2e/smoke.mjs"
   },
   "dependencies": {
+    "@fontsource/comic-neue": "5.3.0",
     "@supabase/supabase-js": "^2.80.0",
     "lucide-react": "1.61.0",
     "react": "19.3.1",

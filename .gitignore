@@ -7,3 +7,12 @@ dist/
 output/
 .playwright-cli/
 .vercel/
+
+# Android / Gradle local build state
+android/.gradle/
+android/local.properties
+android/**/build/
+android/captures/
+android/.idea/
+*.jks
+*.keystore

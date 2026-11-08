@@ -1,57 +1,36 @@
-import { activeProfile, send, sessionFor } from './lib/auth.js';
+import { requireActive, send } from '../server/auth.js';
+import { tmdbQuery } from '../server/tmdb-query.js';
 
 const TMDB_BASE = 'https://api.themoviedb.org/3';
-const ALLOWED_PATHS = [
-  /^search\/(movie|tv)$/,
-  /^discover\/(movie|tv)$/,
-  /^(movie|tv)\/\d+$/,
-  /^(movie|tv)\/\d+\/credits$/,
-  /^tv\/\d+\/season\/\d+$/
-];
-
 export default async function handler(req, res) {
-  if (req.method !== 'GET') {
-    res.setHeader('Allow', 'GET');
-    return res.status(405).json({ error: 'Method not allowed.' });
-  }
+  if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed.' }, { Allow: 'GET' });
 
-  const session = await sessionFor(req, res);
-  if (!session) return send(res, 401, { error: 'Please log in.' });
-  const profile = await activeProfile(session.user.id);
-  if (!profile) return send(res, 403, { error: 'Account disabled.' });
+  const session = await requireActive(req, res);
+  if (!session) return;
 
   const token = process.env.TMDB_BEARER_TOKEN;
-  if (!token) return res.status(503).json({ error: 'TMDb is not configured on the server.' });
+  if (!token) return send(res, 503, { error: 'The catalogue is temporarily unavailable. Try again later.' });
 
-  const rawPath = String(req.query?.path || '').replace(/^\/+|\/+$/g, '');
-  if (!ALLOWED_PATHS.some(pattern => pattern.test(rawPath))) {
-    return res.status(400).json({ error: 'Unsupported TMDb endpoint.' });
+  let path, params;
+  try { ({ path, params } = tmdbQuery(req.query)); }
+  catch (error) {
+    return send(res, 400, { error: error.message });
   }
-
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(req.query || {})) {
-    if (key === 'path' || typeof value !== 'string') continue;
-    if (!['query', 'page', 'language', 'region', 'year', 'primary_release_year',
-      'first_air_date_year', 'sort_by', 'with_genres', 'with_original_language', 'with_origin_country',
-      'include_adult', 'append_to_response'].includes(key)) continue;
-    params.set(key, value);
-  }
-  if (!params.has('language')) params.set('language', 'en-US');
-  if (rawPath.startsWith('search/')) params.set('include_adult', 'false');
 
   try {
-    const upstream = await fetch(`${TMDB_BASE}/${rawPath}?${params.toString()}`, {
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }
+    const upstream = await fetch(`${TMDB_BASE}/${path}?${params.toString()}`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      signal: AbortSignal.timeout(10000)
     });
-    const payload = await upstream.json().catch(() => ({}));
     if (!upstream.ok) {
-      console.error('TMDb request failed:', upstream.status, payload?.status_message);
-      return res.status(upstream.status).json({ error: payload?.status_message || 'TMDb request failed.' });
+      if (upstream.status === 404) return send(res, 404, { error: 'Title not found.' });
+      if (upstream.status === 429) return send(res, 429, { error: 'The catalogue is busy. Try again shortly.' }, { 'Retry-After': '30' });
+      return send(res, 502, { error: 'The catalogue could not load. Try again shortly.' });
     }
-    res.setHeader('Cache-Control', 'private, max-age=300');
-    return res.status(200).json(payload);
-  } catch (error) {
-    console.error('TMDb proxy error:', error);
-    return res.status(502).json({ error: 'Could not reach TMDb.' });
+    const payload = await upstream.json();
+    if (!payload || typeof payload !== 'object' || (/^(search|discover)\//.test(path) && !Array.isArray(payload.results))) throw new Error('Invalid catalogue response');
+    return send(res, 200, payload);
+  } catch {
+    return send(res, 502, { error: 'The catalogue could not be reached. Try again shortly.' });
   }
 }

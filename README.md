@@ -1,94 +1,74 @@
-# PRISM — Netflix-style discovery + Nxsha embeds
+# GRAND LINE
 
-React + Vite movie, TV and anime discovery app with route-based detail pages, a local watchlist, TMDb-powered search and title details, a Cinemeta discovery cache and documented Nxsha iframe embeds.
+A private movie, TV and anime discovery app built with React and Vite. Vercel hosts the UI and authenticated APIs; Supabase stores accounts, access rules and watchlists. TMDb supplies search/details and Cinemeta supplements browse shelves.
 
-## Requirements
+## What it does
 
-- Node.js 22.12+ (or Node.js 20.19+)
-- npm
+- Invite-only sign-in and owner account management; no public signup.
+- Independent, paginated movie and TV search with partial-failure retries.
+- Type, genre, original-language, year and sorting controls for loaded search results.
+- Account watchlists shared across devices, with explicit import of existing browser saves.
+- Direct movie/TV/episode routes, saved IMDb title navigation, episode guides and recently opened titles.
+- Mobile navigation, keyboard focus, reduced-motion support and artwork fallbacks.
+- Progressive catalogue loading with at most four concurrent initial requests.
+- Responsive SaaS-style workspace with Comic Neue headings, DM Sans controls, and Daylight, Midnight and High contrast themes.
+- Featured movies slide together with their artwork in either direction, including first/last wrap and queued navigation. Autoplay pauses on hover/focus; system and app reduced-motion settings switch slides instantly.
 
-## Run locally
+The frontend uses one shared token system in `src/style.css`, with login/member styles in `src/auth.css`. `AuthGate.jsx` owns account state and passes authenticated controls into the app shell. Midnight is the default, including login/loading screens; `ocean` displays Daylight and `violet` displays Midnight. Preferences migrate to v2 once, switching the old automatic light theme to Midnight while preserving other settings and high contrast. Later explicit theme choices persist. Fonts load through Google Fonts with local fallbacks.
 
-1. Extract this project and open the `PRISM-Takeover` folder in VS Code.
-2. Open Terminal in that folder.
-3. Run `npm install`.
-4. Run `npm run dev`.
-5. Open the local URL printed by Vite (usually `http://localhost:5173`).
+## Local development
 
-## Useful commands
+Use Node.js 22.12+ (Node 24 is used in CI) and npm.
 
-```bash
-npm test       # focused route, identity and storage tests
-npm run build  # production build
-npm run check  # tests followed by production build
+```sh
+npm ci
+npm run dev
+npm run check
+npx playwright install chromium
+npm run test:browser
 ```
 
-## Direct title URLs
+Vite alone serves the frontend. Use Vercel development/preview for real API and authentication flows. The browser suite starts its own built-app preview on port 4178 and uses deterministic mocked APIs; it needs no production credentials.
 
-- Movie: `http://localhost:5173/movie/550`
-- TV show: `http://localhost:5173/tv/1399`
-- TV episode: `http://localhost:5173/tv/1399/1/1`
+The browser suite also exercises responsive navigation, account management, theme persistence, movie/TV details, episode selection and retry states. Screenshots under `output/playwright/fixture-*.png` use explicitly labeled synthetic artwork; they are layout/flow checks, not live-account evidence.
 
-IDs may be numeric TMDb IDs or valid IMDb IDs (`tt...`). Movie and TV identities are kept separate even if their numeric IDs match.
+## Database setup
 
-## Catalogue data
+For a fresh installation, run these SQL scripts in order:
 
-The app starts with curated titles and uses Cinemeta for its initial browse shelves. Search queries are sent to TMDb for both movies and TV shows, and direct numeric TMDb detail URLs are resolved on demand. TMDb results are paginated by the upstream API (the current UI requests the first page for each media type). This makes the TMDb catalogue searchable; it does not download or mirror the entire catalogue into PRISM or prove that every title is playable through Nxsha. The Nxsha embed integration remains a playback URL integration, not a catalogue API.
+1. `supabase/schema.sql`: private member table and owner-bootstrap instructions.
+2. `supabase/online-status.sql`: member presence timestamp.
+3. `supabase/api-hardening.sql`: shared login throttle and atomic permission replacement.
+4. `supabase/watchlist.sql`: per-account saved titles.
 
-## Nxsha playback
+Existing installations need the two new scripts before enabling this upgrade. They preserve member and permission rows. Login deliberately returns a retryable 503 if the shared throttle is missing. Run `supabase/verify-api-hardening.sql` to exercise synthetic throttle buckets and check grants; the verification rolls back its writes.
 
-- Movie: `https://nxsha.space/embed/movie/{TMDB_OR_IMDB_ID}`
-- TV episode: `https://nxsha.space/embed/tv/{TMDB_OR_IMDB_ID}/{SEASON}/{EPISODE}`
+Create the owner in Supabase Auth with a confirmed email of `yourid@login.qwerty.invalid`, then follow the explicit bootstrap SQL in `schema.sql`. The member role is authoritative; editable user metadata is never used for authorization.
 
-The player is displayed in an iframe. Availability depends on Nxsha and its upstream providers. Only embed content you are authorized to access or make available; access to an embed service does not grant rights to the underlying media.
+## Vercel setup
 
-## Deployment
+Set these server-only environment variables for each required environment (Production and Preview):
 
-The included `vercel.json` and `public/_redirects` send application routes to the SPA entry point so direct links such as `/movie/550` can work after deployment.
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `TMDB_BEARER_TOKEN`
 
-## Current status
+Never prefix these with `VITE_` or commit their values. Public API handlers live under `api/`; shared server code lives under `server/`. The existing SPA rewrite supports direct title URLs.
 
-See [`PROJECT_STATUS.md`](./PROJECT_STATUS.md) for completed work, verification and known limitations.
+Work is reviewed on `codex/grand-line-upgrade`. Pushes and pull requests run unit/API tests, a production build, and browser checks. A preview uses its configured Supabase project; a preview connected to the production database shares accounts and saved data.
 
+## Accounts and saved titles
 
-## Large catalogue target
+Owner-created/reset passwords must contain 12–128 characters. Existing passwords are not changed. Login attempts, including successful ones, count toward a fixed 15-minute window: 30 per IP and 8 per account. Bucket identifiers are HMAC hashes; usernames/IPs are not stored in the throttle table. Session cookies are HttpOnly, Secure and SameSite=Strict. Expired access cookies can be restored through a valid refresh cookie.
 
-PRISM now has an application catalogue capacity target of **999,999 entries**. This is a ceiling, not a fabricated live count or a guarantee that Cinemeta/Nxsha contains that many titles. The app loads the first catalogue batches and provides on-demand pagination for additional real source results. Each batch is deduplicated using media-type-qualified identity and cached locally. Movies and series can be paginated separately; Anime views can request both types. The source may return fewer titles, stop paging, or be unavailable.
+Watchlist writes always use the authenticated UUID. A browser account hint rejects stale requests after account changes; it is never accepted as identity. Each title is saved/deleted independently so one device does not replace another device's whole list. Sync refreshes on focus and every 30 seconds while visible. Failed writes retain the desired state with a Retry control.
 
-Current source: Cinemeta's public catalogue endpoint. Nxsha's embed integration remains a playback URL integration, not a full catalogue API. A complete Nxsha catalogue mirror still requires an authorized official feed/API and terms permitting external display.
+The old browser watchlist is offered for explicit import once on that device. Original keys remain untouched. Legacy entries without enough metadata are retained and become resolvable when their title appears. Recently opened titles are account-scoped local history; they do not claim elapsed playback/resume support.
 
+## Limits
 
-## Private invite-only access (new)
+Search filters and sorting apply to loaded titles, not the entire remote catalogue. TMDb pages are capped at the upstream limit of 500. The 999,999-entry catalogue target is a ceiling, not a claimed title count; browser storage is still finite.
 
-PRISM now includes an invite-only login gate and an owner-only access panel. There is no public sign-up route. Authentication and member administration run through Vercel serverless functions backed by Supabase Auth and a private `qwerty_members` table.
+The login gate and owner APIs enforce account access server-side. Per-title content rules filter the client interface and are not a secrecy boundary for public metadata or third-party player URLs. Nxsha is an external iframe provider; playback availability, player behavior and rights are controlled upstream. Only use content you are authorized to access or distribute. TMDb usage must comply with its API terms.
 
-### One-time setup
-
-1. Create a Supabase project.
-2. Open Supabase **SQL Editor** and run [`supabase/schema.sql`](./supabase/schema.sql).
-3. In Supabase **Authentication → Users**, create your owner user with an email in this exact format: `yourchosenid@login.qwerty.invalid`. Confirm it and copy its UUID.
-4. Uncomment the bootstrap SQL at the bottom of `supabase/schema.sql`, replace the UUID and username, and run it. Use the same username as the email prefix.
-5. In Vercel → Project → Settings → Environment Variables, add:
-   - `SUPABASE_URL`
-   - `SUPABASE_SERVICE_ROLE_KEY` (server-side only; never use a `VITE_` prefix)
-6. Deploy the project. Install dependencies with `npm install` before building.
-
-### Owner workflow
-
-Log in using the owner ID and password. Open **Manage access** to create friend IDs and passwords, disable/restore accounts, and inspect the member list. Friend passwords must be at least 12 characters. Share credentials privately.
-
-### Security notes
-
-- No public registration endpoint exists.
-- Passwords are handled by Supabase Auth and are not stored in PRISM's member table.
-- Session tokens are stored in `HttpOnly`, `Secure`, `SameSite=Strict` cookies.
-- Admin APIs check the authenticated user's active owner role server-side.
-- The service-role key belongs only in Vercel server environment variables.
-- This protects access to the PRISM website. It cannot prevent a user from sharing a third-party player URL or bypassing Nxsha directly; the upstream media provider controls that content.
-- This initial version does not yet include automated brute-force throttling beyond Supabase Auth's own protections. Add edge/WAF rate limits before opening access beyond a small trusted group.
-- Local Vite preview alone does not provide the `/api` serverless functions; deploy to Vercel for end-to-end authentication testing.
-
-
-## TMDb integration
-
-PRISM proxies TMDb requests through `/api/tmdb`. The Vercel function requires an active PRISM login and reads `TMDB_BEARER_TOKEN` only on the server. The token must never be placed in browser code, a `VITE_` variable, or committed to Git. Search currently queries TMDb movie and TV endpoints; numeric TMDb detail routes are resolved from the matching detail endpoint. TMDb discovery/search is on-demand and does not bulk-import the entire database. Review and comply with [TMDb API terms](https://www.themoviedb.org/api-terms-of-use).
+See `PROJECT_STATUS.md` for validation and rollout details.

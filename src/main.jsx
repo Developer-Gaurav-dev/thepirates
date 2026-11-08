@@ -648,8 +648,18 @@ function AuthGate(){
   const [resetTarget,setResetTarget]=useState(''),[resetPassword,setResetPassword]=useState(''),[busyAction,setBusyAction]=useState('');
 
   const refreshUser=useCallback(async()=>{
-    try{const response=await fetch('/api/auth/me',{credentials:'same-origin'});const data=await response.json();setUser(response.ok?data.user:null);}
-    catch{setUser(null);}finally{setChecking(false);}
+    try{
+      const response=await fetch('/api/auth/me',{credentials:'same-origin'});
+      const data=await response.json();
+      const nextUser=response.ok?data.user:null;
+      setUser(previous=>{
+        // Keep the existing user object when the authenticated identity has not changed.
+        // This avoids needless app/permissions updates on the 30-second session check.
+        if(previous&&nextUser&&previous.id===nextUser.id&&previous.role===nextUser.role)return previous;
+        if(!previous&&!nextUser)return previous;
+        return nextUser;
+      });
+    }catch{setUser(null);}finally{setChecking(false);}
   },[]);
   useEffect(()=>{refreshUser();const timer=setInterval(refreshUser,30000);return ()=>clearInterval(timer);},[refreshUser]);
   const login=async(event)=>{

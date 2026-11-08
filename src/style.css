@@ -1,8 +1,7 @@
 
-@import url('https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&family=DM+Sans:wght@400;450;500;550;600;650;700&display=swap');
 
 :root {
-  font-family: 'DM Sans', sans-serif;
+  font-family: 'Comic Neue', cursive;
   color: #edf1fa;
   background: #121722;
   color-scheme: dark;
@@ -17,7 +16,7 @@
   --q-accent: #97b8ff;
   --q-tint: #243956;
   --q-heading: 'Comic Neue', 'Comic Sans MS', cursive;
-  --q-body: 'DM Sans', sans-serif;
+  --q-body: 'Comic Neue', cursive;
   --q-sidebar: 224px;
 }
 * { box-sizing: border-box; }

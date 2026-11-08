@@ -347,3 +347,38 @@ html,body,.q-app{background:#100b1d;color:#f4edff}.q-nav{background:linear-gradi
 @media(max-width:360px){
   .q-search{width:calc(100% - 24px)!important;margin-left:12px!important;margin-right:12px!important;}
 }
+
+
+/* Automatic festival atmospheres — selected from the Indian calendar. */
+.q-app[data-festival="diwali"]{
+  --red:#e87924;--orange:#ffc45b;--muted:#d8b995;--line:rgba(255,190,95,.2);
+  color:#fff4df;
+  background:radial-gradient(ellipse at 50% -12%,rgba(180,83,19,.32),transparent 52%),linear-gradient(180deg,#170d09,#100a08 70%,#0b0807);
+}
+.q-app[data-festival="diwali"] .q-nav{background:rgba(20,11,7,.86);border-color:rgba(255,183,82,.2)}
+.q-app[data-festival="diwali"] .q-mark{background:linear-gradient(145deg,#a83c13,#ed8b28);border-color:#ffbd63;box-shadow:0 0 24px rgba(255,145,44,.3)}
+.q-app[data-festival="diwali"] .q-links button.active,
+.q-app[data-festival="diwali"] .q-links button:hover{color:#ffe0a6;background:rgba(190,91,23,.18);border-color:rgba(255,187,91,.28)}
+.q-app[data-festival="diwali"] .q-eyebrow,
+.q-app[data-festival="diwali"] .q-feature-label,
+.q-app[data-festival="diwali"] .q-card-rating{color:#ffc46b}
+.q-app[data-festival="diwali"] .q-primary{background:linear-gradient(135deg,#b94718,#ed8a28 60%,#ffc45b);color:#1c0d05;box-shadow:0 5px 24px rgba(237,138,40,.2)}
+.q-app[data-festival="diwali"] .q-secondary,
+.q-app[data-festival="diwali"] .q-search,
+.q-app[data-festival="diwali"] .q-shelf-actions button,
+.q-app[data-festival="diwali"] .q-browse-chips button{background:rgba(68,34,17,.68);border-color:rgba(255,190,95,.24)}
+.q-app[data-festival="diwali"] .q-settings-section,
+.q-app[data-festival="diwali"] .q-settings-card{background:linear-gradient(135deg,rgba(67,35,17,.82),rgba(22,12,8,.94));border-color:rgba(255,190,95,.2)}
+.q-app[data-festival="diwali"] .q-settings-icon{background:rgba(237,138,40,.12);border-color:rgba(255,190,95,.25);color:#ffc46b}
+.q-app[data-festival="diwali"] .q-live-dot{background:#ffc45b;box-shadow:0 0 12px #ff9b38}
+.q-app[data-festival="diwali"] .q-hero:after{background:radial-gradient(ellipse at 80% 42%,rgba(238,133,37,.2),transparent 44%)}
+.q-app[data-festival="diwali"] .q-footer{border-color:rgba(255,190,95,.18)}
+.q-app[data-festival="halloween"]{--red:#f07820;--orange:#b56aff}
+.q-app[data-festival="halloween"] .q-primary{background:linear-gradient(135deg,#a94c12,#f07820);color:#fff}
+.q-app[data-festival="christmas"]{--red:#b52b39;--orange:#4da878}
+.q-app[data-festival="christmas"] .q-primary{background:linear-gradient(135deg,#9f1f32,#25865b);color:#fff}
+.q-app[data-festival="holi"]{--red:#e34f9a;--orange:#f2a52d}
+.q-app[data-festival="holi"] .q-primary{background:linear-gradient(110deg,#d83f92,#e88c2c,#6b64d9);color:#fff}
+.q-app[data-festival="ganesh-chaturthi"],
+.q-app[data-festival="dussehra"]{--red:#d66a22;--orange:#d9a44c}
+.q-app[data-festival="independence-day"]{--red:#e47c28;--orange:#398b62}

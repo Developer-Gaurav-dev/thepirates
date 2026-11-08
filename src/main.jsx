@@ -129,6 +129,10 @@ function QwertyApp({user}){
   const [tmdbSearchState,setTmdbSearchState] = useState('idle');
   const pageRequests = useRef(new Set());
   const [query,setQuery] = useState('');
+  const [filterGenre,setFilterGenre]=useState('all');
+  const [filterYear,setFilterYear]=useState('all');
+  const [filterType,setFilterType]=useState('all');
+  const [minimumRating,setMinimumRating]=useState('0');
   const [saved,setSaved] = useState(INITIAL_WATCHLIST.keys);
   const [savedSnapshots,setSavedSnapshots] = useState(INITIAL_WATCHLIST.snapshots);
   const [recentTitles,setRecentTitles] = useState(INITIAL_RECENT);
@@ -473,6 +477,14 @@ function QwertyApp({user}){
     return allTitles;
   },[allTitles,route,query,saved,savedSnapshots,tmdbResults,permissions]);
 
+  const filteredListForRoute=useMemo(()=>listForRoute.filter(item=>{
+    if(filterGenre!=='all'&&!(item.genres||[]).some(genre=>genre.toLowerCase()===filterGenre.toLowerCase()))return false;
+    if(filterYear!=='all'&&String(item.year)!==filterYear)return false;
+    if(filterType!=='all'&&item.mediaType!==filterType)return false;
+    if((Number(item.rating)||0)<Number(minimumRating))return false;
+    return true;
+  }),[listForRoute,filterGenre,filterYear,filterType,minimumRating]);
+
   const toggleSaved=(t)=>{
     const key=titleIdentity(t);
     if(!key) return;
@@ -631,7 +643,15 @@ function QwertyApp({user}){
       {route.kind==='notFound'&&<section className="q-results-page q-not-found"><div className="q-empty"><Compass size={30}/><h1>Lost at sea?</h1><p>Check the URL or head back to the GRAND LINE homepage.</p><button className="q-primary" onClick={()=>navigate('/')}>Return to the deck</button></div></section>}
       {(route.kind==='catalog'||route.kind==='watchlist'||route.kind==='search')&&<section className="q-results-page">
         <div className="q-results-heading"><div><span className="q-eyebrow">GRAND LINE LIBRARY</span><h1>{route.kind==='watchlist'?'My Watchlist':route.kind==='search'?`Search results`:route.section==='TV Show'?'TV Shows':route.section==='Anime'?'Anime':'Movies'}</h1><p>{route.kind==='search'?`Results for “${route.query}” · ${tmdbSearchState==='loading'?'Searching TMDb…':tmdbSearchState==='ready'?'TMDb catalogue search':''}`:route.kind==='watchlist'?'Your saved titles, ready for the next voyage.':'Chart the catalogue and discover your next favourite.'}</p></div><span>{listForRoute.length} TITLES</span></div>
-        <div className="q-results-grid">{listForRoute.map((item,i)=><PosterCard key={`${item.mediaType}-${item.tmdbId||item.imdbId||item.id}`} item={item} onOpen={openTitle} saved={saved} onSave={toggleSaved}/>)}</div>
+        {(route.kind==='catalog'||route.kind==='search')&&<div className="q-discovery-filters" aria-label="Catalogue filters">
+          <label>Genre <select value={filterGenre} onChange={e=>setFilterGenre(e.target.value)}><option value="all">All genres</option>{[...new Set(listForRoute.flatMap(item=>item.genres||[]))].sort().map(genre=><option key={genre} value={genre}>{genre}</option>)}</select></label>
+          <label>Year <select value={filterYear} onChange={e=>setFilterYear(e.target.value)}><option value="all">Any year</option>{[...new Set(listForRoute.map(item=>String(item.year)).filter(year=>/^\\d{4}$/.test(year)))].sort((a,b)=>Number(b)-Number(a)).map(year=><option key={year} value={year}>{year}</option>)}</select></label>
+          <label>Type <select value={filterType} onChange={e=>setFilterType(e.target.value)}><option value="all">All types</option><option value="movie">Movies</option><option value="tv">TV shows</option></select></label>
+          <label>Rating <select value={minimumRating} onChange={e=>setMinimumRating(e.target.value)}><option value="0">Any rating</option><option value="6">6.0+</option><option value="7">7.0+</option><option value="8">8.0+</option><option value="9">9.0+</option></select></label>
+          <button type="button" onClick={()=>{setFilterGenre('all');setFilterYear('all');setFilterType('all');setMinimumRating('0');}}>Clear filters</button>
+          <span>{filteredListForRoute.length} matching titles</span>
+        </div>}
+        <div className="q-results-grid">{filteredListForRoute.map((item,i)=><PosterCard key={`${item.mediaType}-${item.tmdbId||item.imdbId||item.id}`} item={item} onOpen={openTitle} saved={saved} onSave={toggleSaved}/>)}</div>
         {!listForRoute.length&&<div className="q-empty">{route.kind==='search'&&tmdbSearchState==='loading'?<><LoaderCircle className="spin"/><h2>Searching TMDb…</h2></>:route.kind==='search'&&tmdbSearchState==='error'?<><Compass size={28}/><h2>TMDb search unavailable</h2><p>Check the TMDB_BEARER_TOKEN Vercel setting and redeploy GRAND LINE.</p></>:catalogState==='loading'?<><LoaderCircle className="spin"/><h2>Loading catalogue…</h2></>:<><Compass size={28}/><h2>No titles found</h2><p>Try another search or visit another section.</p></>}</div>}
         {(route.kind==='catalog'||route.kind==='search')&&<div className="q-load-more-wrap">
           {catalogNotice&&<p className="q-load-more-note" role="status">{catalogNotice}</p>}

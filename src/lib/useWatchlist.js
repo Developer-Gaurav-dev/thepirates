@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { createWatchlistStore } from './watchlist-store.js';
 
-export function useWatchlist(accountId, legacy) {
+export function useWatchlist(accountId, profileId, legacy) {
   const store = useMemo(() => {
     let storage;
     try { storage = window.localStorage; } catch { /* Account sync works without local storage. */ }
-    return createWatchlistStore({ accountId, legacy, storage });
-  }, [accountId, legacy]);
+    return createWatchlistStore({ accountId, profileId, legacy, storage });
+  }, [accountId, profileId, legacy]);
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
   useEffect(() => {
     const release = store.retain();

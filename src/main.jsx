@@ -191,7 +191,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
   const [tmdbSeasonState,setTmdbSeasonState] = useState('idle');
   const pageRequests = useRef(new Set());
   const [query,setQuery] = useState('');
-  const watchlist = useWatchlist(user.userId, INITIAL_WATCHLIST);
+  const watchlist = useWatchlist(user.userId, profile.id, INITIAL_WATCHLIST);
   const { saved, savedSnapshots, toggleSaved } = watchlist;
   const [recentTitles,setRecentTitles] = useState(()=>readArrayStorage(`grand-line-recent:${profile.id}`).filter(entry=>entry&&entry.title&&typeof entry.title.name==='string'&&titleIdentity(entry.title)===entry.key));
   const [confirmHistoryDelete,setConfirmHistoryDelete] = useState(false);

@@ -1,0 +1,49 @@
+-- Netflix-style profiles and profile-scoped viewing data for Grand Line.
+-- Additive migration: existing accounts and watchlists are preserved.
+begin;
+
+create table if not exists public.qwerty_profiles (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 32),
+  avatar text not null default 'blue',
+  is_kids boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (user_id, id)
+);
+create index if not exists qwerty_profiles_user_created_idx
+  on public.qwerty_profiles(user_id, created_at);
+
+create table if not exists public.qwerty_watch_history (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  profile_id uuid not null,
+  title_key text not null check (title_key ~ '^(movie|tv):(tmdb:[1-9][0-9]{0,11}|imdb:tt[0-9]{6,12})$'),
+  title jsonb not null check (jsonb_typeof(title) = 'object' and octet_length(title::text) <= 32000),
+  media_type text not null check (media_type in ('movie','tv')),
+  season integer check (season is null or season >= 1),
+  episode integer check (episode is null or episode >= 1),
+  progress_seconds integer not null default 0 check (progress_seconds >= 0),
+  duration_seconds integer check (duration_seconds is null or duration_seconds > 0),
+  completed boolean not null default false,
+  last_watched_at timestamptz not null default now(),
+  device_label text,
+  constraint qwerty_history_profile_owner_fk
+    foreign key (user_id, profile_id) references public.qwerty_profiles(user_id, id) on delete cascade
+);
+create index if not exists qwerty_history_profile_recent_idx
+  on public.qwerty_watch_history(profile_id, last_watched_at desc);
+create index if not exists qwerty_history_user_recent_idx
+  on public.qwerty_watch_history(user_id, last_watched_at desc);
+
+-- Existing watchlists become profile-scoped; a default profile is created lazily by the API.
+alter table public.qwerty_watchlist add column if not exists profile_id uuid;
+create index if not exists qwerty_watchlist_profile_idx on public.qwerty_watchlist(profile_id, title_key);
+
+alter table public.qwerty_profiles enable row level security;
+alter table public.qwerty_watch_history enable row level security;
+revoke all on public.qwerty_profiles, public.qwerty_watch_history from public, anon, authenticated;
+grant all on public.qwerty_profiles, public.qwerty_watch_history to service_role;
+
+commit;

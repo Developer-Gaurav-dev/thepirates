@@ -4,7 +4,7 @@ const IMPORT_MARKER = 'qwerty-watchlist-device-import-v1';
 const validKey = key => typeof key === 'string' && /^(?:(?:movie|tv):(?:tmdb:[1-9]\d{0,11}|imdb:tt\d{6,12})|legacy:(?:[1-9]\d{0,11}|tt\d{6,12}))$/.test(key);
 
 // Keep requests and optimistic changes inside one account's lifetime.
-export function createWatchlistStore({ accountId, legacy = { keys: [], snapshots: [] }, fetcher = fetch, storage }) {
+export function createWatchlistStore({ accountId, profileId, legacy = { keys: [], snapshots: [] }, fetcher = fetch, storage }) {
   const listeners = new Set();
   const confirmed = new Map();
   const desired = new Map();
@@ -64,7 +64,7 @@ export function createWatchlistStore({ accountId, legacy = { keys: [], snapshots
       let cursor = null;
       const cursors = new Set();
       do {
-        const data = await request(`/api/watchlist${cursor ? `?after=${encodeURIComponent(cursor)}` : ''}`);
+        const data = await request(`/api/watchlist?profileId=${encodeURIComponent(profileId)}${cursor ? `&after=${encodeURIComponent(cursor)}` : ''}`);
         if (!Array.isArray(data.entries)) throw new Error('The watchlist response was incomplete. Please retry.');
         for (const entry of data.entries) if (validKey(entry?.key)) remote.set(entry.key, entry.title || null);
         cursor = data.nextCursor || null;
@@ -89,7 +89,7 @@ export function createWatchlistStore({ accountId, legacy = { keys: [], snapshots
       while (!disposed && desired.has(key) && !failures.has(key)) {
         const operation = desired.get(key);
         try {
-          await request('/api/watchlist', { method: operation.remove ? 'DELETE' : 'PUT', body: JSON.stringify({ key, ...(operation.remove ? {} : { title: operation.title }) }) });
+          await request('/api/watchlist', { method: operation.remove ? 'DELETE' : 'PUT', body: JSON.stringify({ profileId, key, ...(operation.remove ? {} : { title: operation.title }) }) });
           if (disposed) return false;
           operation.remove ? confirmed.delete(key) : confirmed.set(key, operation.title);
           if (desired.get(key) === operation) desired.delete(key);

@@ -2,6 +2,7 @@ import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {Eye, EyeOff, LoaderCircle, Plus, Play, ShieldCheck, X} from 'lucide-react';
 import './auth.css';
 import AdminContentManager from './AdminContentManager.jsx';
+import ProfileGate from './ProfileGate.jsx';
 
 export default function AuthGate({App}){
   const [user,setUser]=useState(null),[checking,setChecking]=useState(true);
@@ -16,6 +17,7 @@ export default function AuthGate({App}){
   const [memberSearch,setMemberSearch]=useState(''),[memberFilter,setMemberFilter]=useState('all');
   const [resetTarget,setResetTarget]=useState(''),[resetPassword,setResetPassword]=useState(''),[busyAction,setBusyAction]=useState('');
   const [selectedMembers,setSelectedMembers]=useState([]),[memberSort,setMemberSort]=useState('recent'),[memberRole,setMemberRole]=useState('all'),[showResetPassword,setShowResetPassword]=useState(false);
+  const [selectedProfile,setSelectedProfile]=useState(null);
 
   const refreshUser=useCallback(async()=>{
     if(refreshing.current)return;
@@ -33,12 +35,13 @@ export default function AuthGate({App}){
     finally{refreshing.current=false;setChecking(false);}
   },[]);
   useEffect(()=>{refreshUser();const checkVisible=()=>{if(document.visibilityState==='visible')refreshUser();};const timer=setInterval(checkVisible,30000);window.addEventListener('focus',checkVisible);return ()=>{clearInterval(timer);window.removeEventListener('focus',checkVisible);};},[refreshUser]);
+  useEffect(()=>{setSelectedProfile(null);},[user?.userId]);
   const login=async(event)=>{
     event.preventDefault();setBusy(true);setError('');
     try{const response=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({id,password})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Login failed.');authVersion.current++;setUser(data.user);setPassword('');setSessionError('');}
     catch(err){setError(err.message||'Unable to log in.');}finally{setBusy(false);}
   };
-  const logout=async()=>{authVersion.current++;try{const response=await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin',signal:AbortSignal.timeout(12000)});if(!response.ok)throw new Error();setUser(null);setShowAdmin(false);setSessionError('');}catch{setSessionError('Could not log out. Check your connection and try again.');}};
+  const logout=async()=>{setSelectedProfile(null);authVersion.current++;try{const response=await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin',signal:AbortSignal.timeout(12000)});if(!response.ok)throw new Error();setUser(null);setShowAdmin(false);setSessionError('');}catch{setSessionError('Could not log out. Check your connection and try again.');}};
   const loadMembers=async()=>{
     setAdminError('');setMembersLoading(true);
     try{const response=await fetch('/api/admin/members',{credentials:'same-origin'});const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not load accounts.');setMembers(data.members||[]);}
@@ -126,6 +129,7 @@ export default function AuthGate({App}){
     </section>
   </main>;
 
+  if(user&&!selectedProfile)return <ProfileGate onChoose={setSelectedProfile} onLogout={logout}/>;
   const sessionNotice=sessionError?<div className="q-session-error" role="status"><span>{sessionError}</span><button type="button" onClick={refreshUser}>Retry</button></div>:null;
   const adminPanel=showAdmin&&user.role==='admin'?<section className="q-admin-panel" aria-labelledby="q-admin-heading">
     <div className="q-admin-topline"><div><h1 id="q-admin-heading">Access management</h1><p>Invite your people and manage their accounts.</p></div><div className="q-admin-top-actions"><button className="q-admin-refresh q-secondary" onClick={()=>loadMembers().catch(e=>setAdminError(e.message))} disabled={membersLoading}>{membersLoading&&<LoaderCircle className="spin" size={16} aria-hidden="true"/>} Refresh</button><button className="q-admin-close" onClick={()=>setShowAdmin(false)} aria-label="Close access management"><X size={20}/></button></div></div>
@@ -153,5 +157,5 @@ export default function AuthGate({App}){
     </div>
     <div className="q-admin-utility-row"><button type="button" onClick={()=>{setMemberSearch('');setMemberFilter('all');setMemberRole('all');setMemberSort('recent');setSelectedMembers([]);}}>Reset all filters</button></div><p className="q-admin-footnote"><ShieldCheck size={17} aria-hidden="true"/><span>Existing passwords are kept private. Use a password reset to help someone regain access. Account details are based on recorded sign-in activity.</span></p>
   </section>:null;
-  return <App key={user.userId||user.id} user={user} onLogout={logout} onManageAccess={user.role==='admin'?()=>setShowAdmin(true):undefined} onCloseAdmin={()=>setShowAdmin(false)} adminOpen={showAdmin&&user.role==='admin'} sessionNotice={sessionNotice} adminPanel={adminPanel}/>;
+  return <><button type="button" onClick={()=>setSelectedProfile(null)} title="Switch profile" style={{position:'fixed',right:16,top:12,zIndex:120,background:'#1b2231',border:'1px solid #52617a',borderRadius:999,padding:'8px 12px',color:'#fff',display:'flex',alignItems:'center',gap:8}}><span style={{width:22,height:22,borderRadius:7,display:'grid',placeItems:'center',background:'#2856a6',fontWeight:800}}>{selectedProfile.name.slice(0,1).toUpperCase()}</span>{selectedProfile.name} · Switch</button><App key={(user.userId||user.id)+':'+selectedProfile.id} user={user} profile={selectedProfile} onSwitchProfile={()=>setSelectedProfile(null)} onLogout={logout} onManageAccess={user.role==='admin'?()=>setShowAdmin(true):undefined} onCloseAdmin={()=>setShowAdmin(false)} adminOpen={showAdmin&&user.role==='admin'} sessionNotice={sessionNotice} adminPanel={adminPanel}/></>;
 }

@@ -1,7 +1,7 @@
 import { requireActive, requireSameOrigin, send, supabase } from '../server/auth.js';
 import { makeTitleSnapshot, titleIdentity } from '../src/lib/identity.js';
 
-const validKey = key => typeof key === 'string' && /^(movie|tv):(tmdb:[1-9]\\d{0,11}|imdb:tt\\d{6,12})$/.test(key);
+const validKey = key => typeof key === 'string' && /^(movie|tv):(tmdb:[1-9]\d{0,11}|imdb:tt\d{6,12})$/.test(key);
 export default async function handler(req,res) {
   if (!['GET','POST','DELETE'].includes(req.method)) return send(res,405,{error:'Method not allowed.'},{Allow:'GET, POST, DELETE'});
   if (req.method !== 'GET' && !requireSameOrigin(req,res)) return;
@@ -19,10 +19,13 @@ export default async function handler(req,res) {
     const body=typeof req.body==='string'?JSON.parse(req.body||'{}'):(req.body||{});
     if(!body||typeof body!=='object'||Array.isArray(body))return send(res,400,{error:'Invalid request.'});
     if(req.method==='DELETE'){
+      if(typeof body.profileId!=='string')return send(res,400,{error:'A profile is required.'});
+      const {data:profile,error:profileError}=await supabase.from('qwerty_profiles').select('id').eq('id',body.profileId).eq('user_id',userId).maybeSingle();
+      if(profileError)throw profileError;if(!profile)return send(res,404,{error:'Profile not found.'});
       const {error}=await supabase.from('qwerty_watch_history').delete().eq('user_id',userId).eq('profile_id',body.profileId);
       if(error)throw error; return send(res,200,{ok:true});
     }
-    if(!validKey(body.key)||!body.profileId||!body.title||typeof body.title!=='object')return send(res,400,{error:'Invalid viewing record.'});
+    if(!validKey(body.key)||typeof body.profileId!=='string'||!body.title||typeof body.title!=='object')return send(res,400,{error:'Invalid viewing record.'});
     const title=makeTitleSnapshot(body.title);
     if(titleIdentity(body.title)!==body.key)return send(res,400,{error:'Title identity does not match.'});
     const {data:profile,error:profileError}=await supabase.from('qwerty_profiles').select('id').eq('id',body.profileId).eq('user_id',userId).maybeSingle();

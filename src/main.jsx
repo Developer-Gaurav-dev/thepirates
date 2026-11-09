@@ -147,7 +147,7 @@ const INITIAL_WATCHLIST = Array.isArray(STORED_WATCHLIST_V4)
   ? { keys: STORED_WATCHLIST_V4.filter(value => typeof value === 'string'), snapshots: readArrayStorage('qwerty-watchlist-snapshots-v1').filter(entry => entry && typeof entry.key === 'string' && entry.title && typeof entry.title === 'object') }
   : migrateWatchlist(readArrayStorage('qwerty-watchlist-v3'), [...SEED, ...INITIAL_MOVIES, ...INITIAL_SHOWS]);
 
-function QwertyApp({user,onLogout,onManageAccess,onCloseAdmin,adminOpen,sessionNotice,adminPanel}){
+function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onCloseAdmin,adminOpen,sessionNotice,adminPanel}){
   const [permissions,setPermissions]=useState(user.role==='admin'?{unrestricted:true,rules:[]}:{unrestricted:false,rules:[]});
   const [permissionsReady,setPermissionsReady]=useState(user.role==='admin');
   const [permissionError,setPermissionError]=useState('');
@@ -193,9 +193,18 @@ function QwertyApp({user,onLogout,onManageAccess,onCloseAdmin,adminOpen,sessionN
   const [query,setQuery] = useState('');
   const watchlist = useWatchlist(user.userId, INITIAL_WATCHLIST);
   const { saved, savedSnapshots, toggleSaved } = watchlist;
-  const [recentTitles,setRecentTitles] = useState(()=>readArrayStorage(`grand-line-recent:${user.userId}`).filter(entry=>entry&&entry.title&&typeof entry.title.name==='string'&&titleIdentity(entry.title)===entry.key));
+  const [recentTitles,setRecentTitles] = useState(()=>readArrayStorage(`grand-line-recent:${profile.id}`).filter(entry=>entry&&entry.title&&typeof entry.title.name==='string'&&titleIdentity(entry.title)===entry.key));
   const [confirmHistoryDelete,setConfirmHistoryDelete] = useState(false);
-  const clearWatchHistory=()=>{writeJsonStorage(`grand-line-recent:${user.userId}`,[]);setRecentTitles([]);setConfirmHistoryDelete(false);};
+  const recordRecent=(title,resumeSeason=1,resumeEpisode=1)=>{
+    const key=titleIdentity(title);if(!key)return;
+    const snapshot=makeTitleSnapshot(title);
+    setRecentTitles(previous=>[{key,title:snapshot,watchedAt:Date.now(),season:resumeSeason,episode:resumeEpisode},...previous.filter(entry=>entry.key!==key)].slice(0,30));
+    fetch('/api/watch-history',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({profileId:profile.id,key,title:snapshot,season:resumeSeason,episode:resumeEpisode})}).catch(()=>{});
+  };
+  const clearWatchHistory=async()=>{
+    writeJsonStorage(`grand-line-recent:${profile.id}`,[]);setRecentTitles([]);setConfirmHistoryDelete(false);
+    try{await fetch('/api/watch-history',{method:'DELETE',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({profileId:profile.id})});}catch{}
+  };
   const [menuOpen,setMenuOpen] = useState(false);
   useEffect(()=>{
     if(!menuOpen)return;
@@ -255,7 +264,12 @@ function QwertyApp({user,onLogout,onManageAccess,onCloseAdmin,adminOpen,sessionN
   useEffect(()=>{if(writeJsonStorage('qwerty-catalog-movies-v2',movies))writeJsonStorage('qwerty-catalog-progress-v1',{...readJsonStorage('qwerty-catalog-progress-v1',{}),movies:movieOffset,moviesDone:!movieHasMore});},[movies,movieOffset,movieHasMore]);
   useEffect(()=>{if(writeJsonStorage('qwerty-catalog-series-v2',shows))writeJsonStorage('qwerty-catalog-progress-v1',{...readJsonStorage('qwerty-catalog-progress-v1',{}),series:seriesOffset,seriesDone:!seriesHasMore});},[shows,seriesOffset,seriesHasMore]);
 
-  useEffect(()=>{writeJsonStorage(`grand-line-recent:${user.userId}`,recentTitles.slice(0,30));},[recentTitles]);
+  useEffect(()=>{writeJsonStorage(`grand-line-recent:${profile.id}`,recentTitles.slice(0,30));},[recentTitles,profile.id]);
+  useEffect(()=>{
+    let cancelled=false;
+    fetch(`/api/watch-history?profileId=${encodeURIComponent(profile.id)}`,{credentials:'same-origin',cache:'no-store'}).then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||'History unavailable');if(cancelled||!Array.isArray(data.entries))return;const remote=data.entries.map(row=>({key:row.title_key,title:row.title,watchedAt:new Date(row.last_watched_at).getTime(),season:row.season||1,episode:row.episode||1}));setRecentTitles(previous=>{const merged=new Map(remote.map(entry=>[entry.key,entry]));previous.forEach(entry=>{if(!merged.has(entry.key))merged.set(entry.key,entry);});return [...merged.values()].sort((a,b)=>(b.watchedAt||0)-(a.watchedAt||0)).slice(0,30);});}).catch(error=>console.warn('Cloud watch history unavailable',error));
+    return()=>{cancelled=true;};
+  },[profile.id]);
 
   useEffect(()=>{
     const onPop=()=>{setRoute(parseRoute(window.location.pathname, window.location.search));setMenuOpen(false);};

@@ -34,10 +34,15 @@ export async function handleWatchlist(req, res, { requireActive, send, supabase 
     const userId = session.user.id;
     // The account hint only guards stale browser requests; session identity owns every query.
     if (req.headers['x-qwerty-account'] !== userId) return send(res, 409, { error: 'Your account changed. Reload your watchlist.' });
+    const profileId = String(req.method === 'GET' ? req.query?.profileId || '' : (typeof req.body === 'string' ? (()=>{try{return JSON.parse(req.body).profileId}catch{return ''}})() : req.body?.profileId) || '');
+    if (!profileId) return send(res,400,{error:'A profile is required.'});
+    const {data:profile,error:profileError}=await supabase.from('qwerty_profiles').select('id').eq('id',profileId).eq('user_id',userId).maybeSingle();
+    if(profileError) return send(res,503,{error:'Could not verify profile.'});
+    if(!profile) return send(res,404,{error:'Profile not found.'});
     if (req.method === 'GET') {
       const cursor = req.query?.after;
       if (cursor !== undefined && !validWatchlistKey(cursor)) return send(res, 400, { error: 'Invalid watchlist cursor.' });
-      let query = supabase.from('qwerty_watchlist').select('title_key, title').eq('user_id', userId).order('title_key').limit(200);
+      let query = supabase.from('qwerty_watchlist').select('title_key, title').eq('user_id', userId).eq('profile_id',profileId).order('title_key').limit(200);
       if (cursor) query = query.gt('title_key', cursor);
       const { data, error } = await query;
       if (error) return send(res, 503, { error: 'Watchlist is temporarily unavailable. Please retry.' });
@@ -49,12 +54,12 @@ export async function handleWatchlist(req, res, { requireActive, send, supabase 
     try { body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body; } catch { return send(res, 400, { error: 'Invalid JSON.' }); }
     if (!body || typeof body !== 'object' || Array.isArray(body) || !validWatchlistKey(body.key)) return send(res, 400, { error: 'Invalid watchlist key.' });
     if (req.method === 'DELETE') {
-      const { error } = await supabase.from('qwerty_watchlist').delete().eq('user_id', userId).eq('title_key', body.key);
+      const { error } = await supabase.from('qwerty_watchlist').delete().eq('user_id', userId).eq('profile_id',profileId).eq('title_key', body.key);
       return error ? send(res, 503, { error: 'Could not remove this title. Please retry.' }) : send(res, 200, { ok: true });
     }
     let title;
     try { title = watchlistTitle(body.key, body.title); } catch (error) { return send(res, 400, { error: error.message }); }
-    const { error } = await supabase.from('qwerty_watchlist').upsert({ user_id: userId, title_key: body.key, title, updated_at: new Date().toISOString() }, { onConflict: 'user_id,title_key' });
+    const { error } = await supabase.from('qwerty_watchlist').upsert({ user_id: userId, profile_id:profileId, title_key: body.key, title, updated_at: new Date().toISOString() }, { onConflict: 'user_id,title_key' });
     return error ? send(res, 503, { error: 'Could not save this title. Please retry.' }) : send(res, 200, { ok: true });
   } catch {
     return send(res, 503, { error: 'Watchlist is temporarily unavailable. Please retry.' });

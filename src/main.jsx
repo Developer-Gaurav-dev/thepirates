@@ -3,7 +3,7 @@ import {createRoot} from 'react-dom/client';
 import {
   Search, Play, Plus, Check, ChevronRight, ChevronLeft, Film, Tv, Eye, EyeOff,
   Clapperboard, Menu, X, ArrowLeft, Bookmark, Star, Flame, Info,
-  LoaderCircle, Home, Compass, Settings, Palette, SlidersHorizontal, RotateCcw
+  LoaderCircle, Home, Compass, Settings, Palette, SlidersHorizontal, RotateCcw, ShieldCheck, LogOut
 } from 'lucide-react';
 import { isTitleSaved, makeTitleSnapshot, migrateWatchlist, titleIdentity, titleMatchesRoute, titleAliases, parseMediaId } from './lib/identity.js';
 import { parseRoute, routeToPath } from './lib/routes.js';
@@ -11,6 +11,7 @@ import { readArrayStorage, readJsonStorage, writeJsonStorage } from './lib/stora
 import { getFestivalTheme } from './lib/festivals.js';
 import { CATALOGUE_TARGET, CATALOGUE_PAGE_SIZE, mergeCatalogPage, nextCatalogOffset, hasCatalogueCapacity } from './lib/catalog.js';
 import './style.css';
+import Quarterdeck from './admin/Quarterdeck.jsx';
 
 const IMAGE = 'https://image.tmdb.org/t/p';
 const SEED = [
@@ -98,7 +99,7 @@ const INITIAL_WATCHLIST = Array.isArray(STORED_WATCHLIST_V4)
   ? { keys: STORED_WATCHLIST_V4.filter(value => typeof value === 'string'), snapshots: readArrayStorage('qwerty-watchlist-snapshots-v1').filter(entry => entry && typeof entry.key === 'string' && entry.title && typeof entry.title === 'object') }
   : migrateWatchlist(readArrayStorage('qwerty-watchlist-v3'), [...SEED, ...INITIAL_MOVIES, ...INITIAL_SHOWS]);
 
-function QwertyApp({user}){
+function QwertyApp({user,showAdmin,onToggleAdmin,onLogout}){
   const [permissions,setPermissions]=useState(user.role==='admin'?{unrestricted:true,rules:[]}:{unrestricted:false,rules:[]});
   const [permissionsReady,setPermissionsReady]=useState(user.role==='admin');
   useEffect(()=>{
@@ -567,6 +568,8 @@ function QwertyApp({user}){
       <button className="q-mobile-toggle" onClick={()=>setMenuOpen(v=>!v)} aria-label="Toggle menu">{menuOpen?<X/>:<Menu/>}</button>
       <nav className={menuOpen?'q-links open':'q-links'} aria-label="Main navigation">
         {navItems.map(({label,path,icon:Icon})=><button title={label} key={path} className={(path==='/'?route.kind==='home':path==='/movies'?route.section==='Movie'&&route.kind==='catalog':path==='/tv'?route.section==='TV Show'&&route.kind==='catalog':path==='/anime'?route.section==='Anime'&&route.kind==='catalog':path==='/settings'?route.kind==='settings':route.kind==='watchlist')?'active':''} onClick={(event)=>{navigate(path);setMenuOpen(false);event.currentTarget.blur();}}><Icon size={19}/><span className="q-link-label">{label}</span></button>)}
+        {user.role==='admin'&&<button title="Admin Panel" className={showAdmin?'active':''} onClick={()=>{onToggleAdmin();setMenuOpen(false);}}><ShieldCheck size={19}/><span className="q-link-label">Admin Panel</span></button>}
+        <button title="Log out" className="q-sidebar-logout" onClick={()=>{onLogout();setMenuOpen(false);}}><LogOut size={19}/><span className="q-link-label">Log out</span></button>
       </nav>
     </header>
     <form className="q-search" onSubmit={submitSearch}><Search size={19}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search titles..." aria-label="Search catalogue"/><button type="submit">Go</button></form>
@@ -732,7 +735,7 @@ function AuthGate(){
     <button className="q-primary q-auth-submit" disabled={busy}>{busy?'Signing in…':'Log in'}</button>
     <small>Access is issued by the Grand Line owner. Public registration is disabled.</small>
   </form></div>;
-  return <><div className="q-session-bar"><span>Signed in as <b>{user.id}</b>{user.role==='admin'?' · Owner':''}</span><div>{user.role==='admin'&&<button onClick={()=>setShowAdmin(v=>!v)}>{showAdmin?'Close admin':'Manage access'}</button>}<button onClick={logout}>Log out</button></div></div>
+  return <><div className="q-session-bar"><span>Signed in as <b>{user.id}</b>{user.role==='admin'?' · Owner':''}</span></div>
     {showAdmin&&user.role==='admin'&&<section className="q-admin-panel">
       <div className="q-admin-topline"><div><span className="q-eyebrow">GRAND LINE QUARTERDECK</span><h2>Access management</h2><p>Manage invitations, credentials and account access from one place.</p></div><div className="q-admin-top-actions"><span className="q-admin-owner"><span className="q-admin-live-dot"/> OWNER MODE</span><button className="q-admin-refresh" onClick={()=>loadMembers().catch(e=>setAdminError(e.message))} disabled={membersLoading}>{membersLoading?<LoaderCircle className="spin" size={14}/>:<span>↻</span>} Refresh</button></div></div>
       <div className="q-admin-stats"><article className="q-admin-stat"><span>Total members</span><strong>{members.length}</strong><small>Registered crew accounts</small></article><article className="q-admin-stat"><span>Enabled accounts</span><strong className="q-stat-active">{activeCount}</strong><small>Allowed to sign in</small></article><article className="q-admin-stat"><span>Online now</span><strong className="q-stat-online">{onlineCount}</strong><small>Seen in the last 90 seconds</small></article><article className="q-admin-stat"><span>Disabled accounts</span><strong className="q-stat-disabled">{disabledCount}</strong><small>Access currently blocked</small></article></div>
@@ -757,7 +760,8 @@ function AuthGate(){
       </div>
       <div className="q-admin-footnote"><span>🔒</span> Passwords are managed securely by Supabase Auth. Grand Line never displays existing passwords.</div>
     </section>}
-    <QwertyApp user={user}/>
+    {showAdmin&&user.role==='admin'&&<Quarterdeck/>}
+    <QwertyApp user={user} showAdmin={showAdmin} onToggleAdmin={()=>setShowAdmin(v=>!v)} onLogout={logout}/>
   </>;
 }
 createRoot(document.getElementById('root')).render(<AuthGate/>);

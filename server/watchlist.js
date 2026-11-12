@@ -61,7 +61,7 @@ export async function handleWatchlist(req, res, { requireActive, send, supabase 
     }
     let title;
     try { title = watchlistTitle(body.key, body.title); } catch (error) { return send(res, 400, { error: error.message }); }
-    const { error } = await supabase.from('qwerty_watchlist').upsert({ user_id: userId, profile_id:profileId, title_key: body.key, title, updated_at: new Date().toISOString() }, { onConflict: 'user_id,title_key' });
+    const { error } = await supabase.from('qwerty_watchlist').upsert({ user_id: userId, profile_id:profileId, title_key: body.key, title, updated_at: new Date().toISOString() }, { onConflict: 'user_id,profile_id,title_key' });
     return error ? send(res, 503, { error: 'Could not save this title. Please retry.' }) : send(res, 200, { ok: true });
   } catch {
     return send(res, 503, { error: 'Watchlist is temporarily unavailable. Please retry.' });

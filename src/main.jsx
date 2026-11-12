@@ -191,7 +191,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
   const [tmdbSeasonState,setTmdbSeasonState] = useState('idle');
   const pageRequests = useRef(new Set());
   const [query,setQuery] = useState('');
-  const watchlist = useWatchlist(user.userId, profile.id, INITIAL_WATCHLIST);
+  const watchlist = useWatchlist(user.userId, profile.id, profile.accessToken, INITIAL_WATCHLIST);
   const { saved, savedSnapshots, toggleSaved } = watchlist;
   const [recentTitles,setRecentTitles] = useState(()=>readArrayStorage(`grand-line-recent:${profile.id}`).filter(entry=>entry&&entry.title&&typeof entry.title.name==='string'&&titleIdentity(entry.title)===entry.key));
   const [confirmHistoryDelete,setConfirmHistoryDelete] = useState(false);
@@ -199,11 +199,11 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
     const key=titleIdentity(title);if(!key)return;
     const snapshot=makeTitleSnapshot(title);
     setRecentTitles(previous=>[{key,title:snapshot,watchedAt:Date.now(),season:resumeSeason,episode:resumeEpisode},...previous.filter(entry=>entry.key!==key)].slice(0,30));
-    fetch('/api/watch-history',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({profileId:profile.id,key,title:snapshot,season:resumeSeason,episode:resumeEpisode})}).catch(()=>{});
+    fetch('/api/watch-history',{method:'POST',headers:{'Content-Type':'application/json','X-Profile-Access':profile.accessToken},credentials:'same-origin',body:JSON.stringify({profileId:profile.id,key,title:snapshot,season:resumeSeason,episode:resumeEpisode})}).catch(()=>{});
   };
   const clearWatchHistory=async()=>{
     writeJsonStorage(`grand-line-recent:${profile.id}`,[]);setRecentTitles([]);setConfirmHistoryDelete(false);
-    try{await fetch('/api/watch-history',{method:'DELETE',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({profileId:profile.id})});}catch{}
+    try{await fetch('/api/watch-history',{method:'DELETE',headers:{'Content-Type':'application/json','X-Profile-Access':profile.accessToken},credentials:'same-origin',body:JSON.stringify({profileId:profile.id})});}catch{}
   };
   const [menuOpen,setMenuOpen] = useState(false);
   useEffect(()=>{
@@ -267,7 +267,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
   useEffect(()=>{writeJsonStorage(`grand-line-recent:${profile.id}`,recentTitles.slice(0,30));},[recentTitles,profile.id]);
   useEffect(()=>{
     let cancelled=false;
-    fetch(`/api/watch-history?profileId=${encodeURIComponent(profile.id)}`,{credentials:'same-origin',cache:'no-store'}).then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||'History unavailable');if(cancelled||!Array.isArray(data.entries))return;const remote=data.entries.map(row=>({key:row.title_key,title:row.title,watchedAt:new Date(row.last_watched_at).getTime(),season:row.season||1,episode:row.episode||1}));setRecentTitles(previous=>{const merged=new Map(remote.map(entry=>[entry.key,entry]));previous.forEach(entry=>{if(!merged.has(entry.key))merged.set(entry.key,entry);});return [...merged.values()].sort((a,b)=>(b.watchedAt||0)-(a.watchedAt||0)).slice(0,30);});}).catch(error=>console.warn('Cloud watch history unavailable',error));
+    fetch(`/api/watch-history?profileId=${encodeURIComponent(profile.id)}`,{credentials:'same-origin',cache:'no-store',headers:{'X-Profile-Access':profile.accessToken}}).then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||'History unavailable');if(cancelled||!Array.isArray(data.entries))return;const remote=data.entries.map(row=>({key:row.title_key,title:row.title,watchedAt:new Date(row.last_watched_at).getTime(),season:row.season||1,episode:row.episode||1}));setRecentTitles(previous=>{const merged=new Map(remote.map(entry=>[entry.key,entry]));previous.forEach(entry=>{if(!merged.has(entry.key))merged.set(entry.key,entry);});return [...merged.values()].sort((a,b)=>(b.watchedAt||0)-(a.watchedAt||0)).slice(0,30);});}).catch(error=>console.warn('Cloud watch history unavailable',error));
     return()=>{cancelled=true;};
   },[profile.id]);
 

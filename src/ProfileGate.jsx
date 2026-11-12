@@ -21,7 +21,7 @@ export default function ProfileGate({onChoose,onLogout}){
   const create=async event=>{
     event.preventDefault();setError('');setBusy(true);
     try{
-      const response=await fetch('/api/profiles',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',headers:{'Content-Type':'application/json','X-Profile-Access':mainAccessToken},body:JSON.stringify({name,actorProfileId:main?.id})});
+      const response=await fetch('/api/profiles',{method:'POST',headers:{'Content-Type':'application/json','X-Profile-Access':mainAccessToken},credentials:'same-origin',body:JSON.stringify({name,actorProfileId:main?.id})});
       const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not create profile.');
       setProfiles(current=>[...current,data.profile]);setName('');setManageOpen(false);
       await unlock(data.profile,'');

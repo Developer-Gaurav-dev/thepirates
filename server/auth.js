@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 
 const URL = process.env.SUPABASE_URL;
 const KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -115,4 +116,40 @@ export async function requireAdmin(req, res) {
 
 export function validUsername(value) {
   return typeof value === 'string' && /^[a-zA-Z0-9._-]{3,32}$/.test(value);
+}
+
+
+// A short-lived proof that a password-protected profile was unlocked.
+// The service-role key is server-only and is already required by this module.
+export function createProfileAccessToken(userId, profileId) {
+  const payload = Buffer.from(JSON.stringify({ userId, profileId, expiresAt: Date.now() + 12 * 60 * 60 * 1000 })).toString('base64url');
+  const signature = createHmac('sha256', KEY).update(payload).digest('base64url');
+  return `${payload}.${signature}`;
+}
+
+function validProfileAccessToken(token, userId, profileId) {
+  if (typeof token !== 'string' || token.length > 2048) return false;
+  const [payload, signature, extra] = token.split('.');
+  if (!payload || !signature || extra) return false;
+  const expected = createHmac('sha256', KEY).update(payload).digest();
+  let supplied;
+  try { supplied = Buffer.from(signature, 'base64url'); } catch { return false; }
+  if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return false;
+  try {
+    const value = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    return value.userId === userId && value.profileId === profileId && Number(value.expiresAt) > Date.now();
+  } catch { return false; }
+}
+
+export async function requireProfileAccess(req, res, userId, profileId) {
+  const { data, error } = await supabase.from('qwerty_profiles')
+    .select('id,password_hash').eq('id', profileId).eq('user_id', userId).maybeSingle();
+  if (error) { send(res, 503, { error: 'Could not verify profile access.' }); return false; }
+  if (!data) { send(res, 404, { error: 'Profile not found.' }); return false; }
+  if (!data.password_hash) return true;
+  if (!validProfileAccessToken(req.headers?.['x-profile-access'], userId, profileId)) {
+    send(res, 423, { error: 'Unlock this profile to continue.' });
+    return false;
+  }
+  return true;
 }

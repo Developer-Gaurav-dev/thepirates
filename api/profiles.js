@@ -104,6 +104,8 @@ export default async function handler(req, res) {
     const {count,error:countError}=await supabase.from('qwerty_profiles').select('id',{count:'exact',head:true}).eq('user_id',userId);
     if(countError)throw countError;
     if((count||0)<=1)return send(res,409,{error:'An account must keep at least one profile.'});
+    const {error:watchlistError}=await supabase.from('qwerty_watchlist').delete().eq('user_id',userId).eq('profile_id',body.profileId);
+    if(watchlistError)throw watchlistError;
     const {error}=await supabase.from('qwerty_profiles').delete().eq('user_id',userId).eq('id',body.profileId).eq('is_primary',false);
     if(error)throw error;
     return send(res,200,{ok:true});

@@ -55,6 +55,22 @@ create index if not exists qwerty_history_user_recent_idx
 
 -- Existing watchlists become profile-scoped; a default profile is created lazily by the API.
 alter table public.qwerty_watchlist add column if not exists profile_id uuid;
+
+-- Create Main Profiles for provisioned accounts and preserve their existing saved titles.
+insert into public.qwerty_profiles(user_id,name,avatar,is_primary)
+select m.user_id, m.username, 'blue', true
+from public.qwerty_members m
+where not exists (select 1 from public.qwerty_profiles p where p.user_id = m.user_id);
+
+update public.qwerty_watchlist w
+set profile_id = p.id
+from public.qwerty_profiles p
+where w.user_id = p.user_id and p.is_primary and w.profile_id is null;
+
+-- A title can now be saved independently by each profile in the same account.
+alter table public.qwerty_watchlist drop constraint if exists qwerty_watchlist_pkey;
+create unique index if not exists qwerty_watchlist_user_profile_title_key_idx
+  on public.qwerty_watchlist(user_id, profile_id, title_key);
 create index if not exists qwerty_watchlist_profile_idx on public.qwerty_watchlist(profile_id, title_key);
 
 alter table public.qwerty_profiles enable row level security;

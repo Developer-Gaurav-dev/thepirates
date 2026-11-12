@@ -82,7 +82,7 @@ export default async function handler(req, res) {
       if(!data)return send(res,404,{error:'Profile not found.'});
       if(!data.password_hash)return send(res,200,{ok:true,token:createProfileAccessToken(userId,data.id,data.password_hash || null)});
       const attempt=await consumeLoginAttempt(supabase,req,`profile:${data.id}`);
-      if(!attempt.allowed)return send(res,429,{error:'Too many profile unlock attempts. Try again later.'},{'Retry-After':String(Math.max(1,Number(attempt.retryAfter)||900))});
+      if(!attempt.allowed)return send(res,429,{error:'Too many profile unlock attempts. Try again later.'},{'Retry-After':String(Math.max(1,Number(attempt.retry_after)||900))});
       if(!validPassword(body.password) || !await verifyPassword(body.password,data.password_hash))return send(res,401,{error:'That profile password is incorrect.'});
       return send(res,200,{ok:true,token:createProfileAccessToken(userId,data.id)});
     }

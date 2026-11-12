@@ -60,6 +60,18 @@ export default async function handler(req, res) {
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
     if (!body || typeof body !== 'object' || Array.isArray(body)) return send(res,400,{error:'Invalid request.'});
 
+    if (req.method === 'POST' && body.action === 'set-main-password') {
+      if (typeof body.profileId !== 'string' || !validPassword(body.password)) return send(res,400,{error:'Main Profile password must be 8–128 characters.'});
+      const {data:main,error:mainError}=await supabase.from('qwerty_profiles').select('id,is_primary,password_hash').eq('id',body.profileId).eq('user_id',userId).maybeSingle();
+      if(mainError)throw mainError;
+      if(!main?.is_primary)return send(res,403,{error:'Only the Main Profile can have the owner password.'});
+      if(main.password_hash)return send(res,409,{error:'The Main Profile password is already set. Unlock it to manage profiles.'});
+      const password_hash=await hashPassword(body.password);
+      const {error}=await supabase.from('qwerty_profiles').update({password_hash,updated_at:new Date().toISOString()}).eq('id',body.profileId).eq('user_id',userId).eq('is_primary',true).is('password_hash',null);
+      if(error)throw error;
+      return send(res,200,{ok:true});
+    }
+
     if (req.method === 'POST' && body.action === 'unlock') {
       if (typeof body.profileId !== 'string' || (body.password !== undefined && typeof body.password !== 'string')) return send(res,400,{error:'Enter the profile password.'});
       const {data,error}=await supabase.from('qwerty_profiles').select('id,password_hash')

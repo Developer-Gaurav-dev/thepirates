@@ -61,13 +61,13 @@ export default async function handler(req, res) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) return send(res,400,{error:'Invalid request.'});
 
     if (req.method === 'POST' && body.action === 'unlock') {
-      if (typeof body.profileId !== 'string' || !validPassword(body.password)) return send(res,400,{error:'Enter the profile password.'});
+      if (typeof body.profileId !== 'string' || (body.password !== undefined && typeof body.password !== 'string')) return send(res,400,{error:'Enter the profile password.'});
       const {data,error}=await supabase.from('qwerty_profiles').select('id,password_hash')
         .eq('id',body.profileId).eq('user_id',userId).maybeSingle();
       if(error)throw error;
       if(!data)return send(res,404,{error:'Profile not found.'});
       if(!data.password_hash)return send(res,200,{ok:true,token:createProfileAccessToken(userId,data.id)});
-      if(!await verifyPassword(body.password,data.password_hash))return send(res,401,{error:'That profile password is incorrect.'});
+      if(!validPassword(body.password) || !await verifyPassword(body.password,data.password_hash))return send(res,401,{error:'That profile password is incorrect.'});
       return send(res,200,{ok:true,token:createProfileAccessToken(userId,data.id)});
     }
 

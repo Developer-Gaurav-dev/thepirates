@@ -8,10 +8,26 @@ create table if not exists public.qwerty_profiles (
   name text not null check (char_length(name) between 1 and 32),
   avatar text not null default 'blue',
   is_kids boolean not null default false,
+  is_primary boolean not null default false,
+  password_hash text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (user_id, id)
 );
+alter table public.qwerty_profiles add column if not exists is_primary boolean not null default false;
+alter table public.qwerty_profiles add column if not exists password_hash text;
+
+-- Existing accounts get a stable Main Profile (their earliest profile).
+with ranked as (
+  select id, row_number() over (partition by user_id order by created_at, id) as position
+  from public.qwerty_profiles
+)
+update public.qwerty_profiles p set is_primary = true from ranked r where p.id = r.id and r.position = 1
+  and not exists (select 1 from public.qwerty_profiles x where x.user_id = p.user_id and x.is_primary);
+
+create unique index if not exists qwerty_profiles_one_primary_per_user_idx
+  on public.qwerty_profiles(user_id) where is_primary;
+
 create index if not exists qwerty_profiles_user_created_idx
   on public.qwerty_profiles(user_id, created_at);
 

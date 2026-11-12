@@ -6,7 +6,7 @@ export default function ProfileGate({onChoose,onLogout}){
   const [profiles,setProfiles]=useState([]),[loading,setLoading]=useState(true),[name,setName]=useState(''),[error,setError]=useState('');
   const [unlockTarget,setUnlockTarget]=useState(null),[unlockPassword,setUnlockPassword]=useState('');
   const [manageOpen,setManageOpen]=useState(false),[passwordTarget,setPasswordTarget]=useState(null),[newPassword,setNewPassword]=useState('');
-  const [busy,setBusy]=useState(false);
+  const [busy,setBusy]=useState(false),[mainAccessToken,setMainAccessToken]=useState('');
   const main=profiles.find(profile=>profile.isPrimary);
   const load=async()=>{setLoading(true);setError('');try{const response=await fetch('/api/profiles',{credentials:'same-origin',cache:'no-store'});const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not load profiles.');setProfiles(data.profiles||[]);}catch(e){setError(e.message);}finally{setLoading(false);}};
   useEffect(()=>{load();},[]);
@@ -21,7 +21,7 @@ export default function ProfileGate({onChoose,onLogout}){
   const create=async event=>{
     event.preventDefault();setError('');setBusy(true);
     try{
-      const response=await fetch('/api/profiles',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({name,actorProfileId:main?.id})});
+      const response=await fetch('/api/profiles',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',headers:{'Content-Type':'application/json','X-Profile-Access':mainAccessToken},body:JSON.stringify({name,actorProfileId:main?.id})});
       const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not create profile.');
       setProfiles(current=>[...current,data.profile]);setName('');setManageOpen(false);
       await unlock(data.profile,'');
@@ -30,7 +30,7 @@ export default function ProfileGate({onChoose,onLogout}){
   const setProfilePassword=async event=>{
     event.preventDefault();if(!passwordTarget)return;setError('');setBusy(true);
     try{
-      const response=await fetch('/api/profiles',{method:'PATCH',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({profileId:passwordTarget.id,actorProfileId:main?.id,password:newPassword})});
+      const response=await fetch('/api/profiles',{method:'PATCH',headers:{'Content-Type':'application/json','X-Profile-Access':mainAccessToken},credentials:'same-origin',body:JSON.stringify({profileId:passwordTarget.id,actorProfileId:main?.id,password:newPassword})});
       const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not set profile password.');
       setProfiles(current=>current.map(profile=>profile.id===passwordTarget.id?data.profile:profile));setPasswordTarget(null);setNewPassword('');
     }catch(e){setError(e.message);}finally{setBusy(false);}
@@ -39,7 +39,7 @@ export default function ProfileGate({onChoose,onLogout}){
     if(!window.confirm(`Delete the profile “${profile.name}”? Its watch history and watchlist will also be deleted.`))return;
     setError('');setBusy(true);
     try{
-      const response=await fetch('/api/profiles',{method:'DELETE',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({profileId:profile.id,actorProfileId:main?.id})});
+      const response=await fetch('/api/profiles',{method:'DELETE',headers:{'Content-Type':'application/json','X-Profile-Access':mainAccessToken},credentials:'same-origin',body:JSON.stringify({profileId:profile.id,actorProfileId:main?.id})});
       const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not delete profile.');
       setProfiles(current=>current.filter(item=>item.id!==profile.id));
     }catch(e){setError(e.message);}finally{setBusy(false);}
@@ -67,6 +67,6 @@ export default function ProfileGate({onChoose,onLogout}){
         <h2>{passwordTarget.hasPassword?'Change':'Set'} password · {passwordTarget.name}</h2><label htmlFor="q-set-profile-password">New password (8–128 characters)</label><input id="q-set-profile-password" type="password" autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} required minLength={8} maxLength={128}/><button className="q-primary" disabled={busy||newPassword.length<8}>{busy?'Saving…':'Save password'}</button><button type="button" className="q-secondary" onClick={()=>setPasswordTarget(null)}>Cancel</button>
       </form>}
     </>}
-    <div style={{display:'flex',justifyContent:'center',gap:12,marginTop:34,flexWrap:'wrap'}}>{main&&<button className="q-secondary" onClick={()=>setManageOpen(true)}><ShieldCheck size={16}/> Manage profiles</button>}<button className="q-secondary" onClick={onLogout}><LogOut size={16}/> Log out</button></div>
+    <div style={{display:'flex',justifyContent:'center',gap:12,marginTop:34,flexWrap:'wrap'}}>{main&&<button className="q-secondary" onClick={async()=>{setError('');setBusy(true);try{const response=await fetch('/api/profiles',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({action:'unlock',profileId:main.id,password:''})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not unlock Main Profile.');setMainAccessToken(data.token);setManageOpen(true);}catch(e){setError(e.message);}finally{setBusy(false);}}} disabled={busy}><ShieldCheck size={16}/> Manage profiles</button>}<button className="q-secondary" onClick={onLogout}><LogOut size={16}/> Log out</button></div>
   </section></main>;
 }

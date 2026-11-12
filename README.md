@@ -40,8 +40,9 @@ For a fresh installation, run these SQL scripts in order:
 2. `supabase/online-status.sql`: member presence timestamp.
 3. `supabase/api-hardening.sql`: shared login throttle and atomic permission replacement.
 4. `supabase/watchlist.sql`: per-account saved titles.
+5. `supabase/netflix-profiles.sql`: Netflix-style profiles, separate watch histories, profile passwords, and Main Profile controls.
 
-Existing installations need the two new scripts before enabling this upgrade. They preserve member and permission rows. Login deliberately returns a retryable 503 if the shared throttle is missing. Run `supabase/verify-api-hardening.sql` to exercise synthetic throttle buckets and check grants; the verification rolls back its writes.
+Existing installations should run the new scripts in order before enabling profile features. The profile migration preserves account/member rows and existing watchlist data. Login deliberately returns a retryable 503 if the shared throttle is missing. Run `supabase/verify-api-hardening.sql` to exercise synthetic throttle buckets and check grants; the verification rolls back its writes.
 
 Create the owner in Supabase Auth with a confirmed email of `yourid@login.qwerty.invalid`, then follow the explicit bootstrap SQL in `schema.sql`. The member role is authoritative; editable user metadata is never used for authorization.
 
@@ -60,6 +61,8 @@ Work is reviewed on `codex/grand-line-upgrade`. Pushes and pull requests run uni
 ## Accounts and saved titles
 
 Owner-created/reset passwords must contain 12–128 characters. Existing passwords are not changed. Login attempts, including successful ones, count toward a fixed 15-minute window: 30 per IP and 8 per account. Bucket identifiers are HMAC hashes; usernames/IPs are not stored in the throttle table. Session cookies are HttpOnly, Secure and SameSite=Strict. Expired access cookies can be restored through a valid refresh cookie.
+
+Each account has one protected Main Profile and up to four secondary profiles. Only the unlocked Main Profile can add profiles, set or change secondary-profile passwords, or delete secondary profiles. Profile passwords are stored as scrypt hashes; unlocked profiles receive short-lived, signed access proofs. Deleting a secondary profile also deletes its profile-specific watch history and watchlist. Run `supabase/netflix-profiles.sql` in the Supabase SQL editor before using profiles.
 
 Watchlist writes always use the authenticated UUID. A browser account hint rejects stale requests after account changes; it is never accepted as identity. Each title is saved/deleted independently so one device does not replace another device's whole list. Sync refreshes on focus and every 30 seconds while visible. Failed writes retain the desired state with a Retry control.
 

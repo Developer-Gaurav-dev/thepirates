@@ -1,4 +1,4 @@
-import { requireActive, requireSameOrigin, send, supabase } from '../server/auth.js';
+import { requireActive, requireSameOrigin, send, supabase, requireProfileAccess } from '../server/auth.js';
 import { makeTitleSnapshot, titleIdentity } from '../src/lib/identity.js';
 
 const validKey = key => typeof key === 'string' && /^(movie|tv):(tmdb:[1-9]\d{0,11}|imdb:tt\d{6,12})$/.test(key);
@@ -12,6 +12,7 @@ export default async function handler(req,res) {
       const profileId=String(req.query?.profileId||'');
       const {data,error}=await supabase.from('qwerty_profiles').select('id').eq('id',profileId).eq('user_id',userId).maybeSingle();
       if(error)throw error; if(!data)return send(res,404,{error:'Profile not found.'});
+      if (!await requireProfileAccess(req,res,userId,profileId)) return;
       const {data:rows,error:historyError}=await supabase.from('qwerty_watch_history').select('id,title_key,title,media_type,season,episode,progress_seconds,duration_seconds,completed,last_watched_at').eq('user_id',userId).eq('profile_id',profileId).order('last_watched_at',{ascending:false}).limit(100);
       if(historyError)throw historyError;
       return send(res,200,{entries:rows||[]});
@@ -22,6 +23,7 @@ export default async function handler(req,res) {
       if(typeof body.profileId!=='string')return send(res,400,{error:'A profile is required.'});
       const {data:profile,error:profileError}=await supabase.from('qwerty_profiles').select('id').eq('id',body.profileId).eq('user_id',userId).maybeSingle();
       if(profileError)throw profileError;if(!profile)return send(res,404,{error:'Profile not found.'});
+      if (!await requireProfileAccess(req,res,userId,body.profileId)) return;
       const {error}=await supabase.from('qwerty_watch_history').delete().eq('user_id',userId).eq('profile_id',body.profileId);
       if(error)throw error; return send(res,200,{ok:true});
     }
@@ -30,6 +32,7 @@ export default async function handler(req,res) {
     if(titleIdentity(body.title)!==body.key)return send(res,400,{error:'Title identity does not match.'});
     const {data:profile,error:profileError}=await supabase.from('qwerty_profiles').select('id').eq('id',body.profileId).eq('user_id',userId).maybeSingle();
     if(profileError)throw profileError; if(!profile)return send(res,404,{error:'Profile not found.'});
+    if (!await requireProfileAccess(req,res,userId,body.profileId)) return;
     const mediaType=body.title.mediaType;
     if(!['movie','tv'].includes(mediaType))return send(res,400,{error:'Invalid media type.'});
     const record={user_id:userId,profile_id:body.profileId,title_key:body.key,title,media_type:mediaType,season:mediaType==='tv'?Math.max(1,Number(body.season)||1):null,episode:mediaType==='tv'?Math.max(1,Number(body.episode)||1):null,progress_seconds:Math.max(0,Math.min(86400,Number(body.progressSeconds)||0)),duration_seconds:body.durationSeconds?Math.max(1,Math.min(86400,Number(body.durationSeconds))):null,completed:Boolean(body.completed),last_watched_at:new Date().toISOString()};

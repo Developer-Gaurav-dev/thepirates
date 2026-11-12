@@ -78,7 +78,7 @@ export default async function handler(req, res) {
         .eq('id',body.profileId).eq('user_id',userId).maybeSingle();
       if(error)throw error;
       if(!data)return send(res,404,{error:'Profile not found.'});
-      if(!data.password_hash)return send(res,200,{ok:true,token:createProfileAccessToken(userId,data.id)});
+      if(!data.password_hash)return send(res,200,{ok:true,token:createProfileAccessToken(userId,data.id,data.password_hash || null)});
       if(!validPassword(body.password) || !await verifyPassword(body.password,data.password_hash))return send(res,401,{error:'That profile password is incorrect.'});
       return send(res,200,{ok:true,token:createProfileAccessToken(userId,data.id)});
     }

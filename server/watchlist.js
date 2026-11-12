@@ -39,6 +39,8 @@ export async function handleWatchlist(req, res, { requireActive, send, supabase 
     const {data:profile,error:profileError}=await supabase.from('qwerty_profiles').select('id').eq('id',profileId).eq('user_id',userId).maybeSingle();
     if(profileError) return send(res,503,{error:'Could not verify profile.'});
     if(!profile) return send(res,404,{error:'Profile not found.'});
+    const { requireProfileAccess } = await import('./auth.js');
+    if (!await requireProfileAccess(req,res,userId,profileId)) return;
     if (req.method === 'GET') {
       const cursor = req.query?.after;
       if (cursor !== undefined && !validWatchlistKey(cursor)) return send(res, 400, { error: 'Invalid watchlist cursor.' });

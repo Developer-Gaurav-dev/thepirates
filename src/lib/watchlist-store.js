@@ -4,7 +4,7 @@ const IMPORT_MARKER = 'qwerty-watchlist-device-import-v1';
 const validKey = key => typeof key === 'string' && /^(?:(?:movie|tv):(?:tmdb:[1-9]\d{0,11}|imdb:tt\d{6,12})|legacy:(?:[1-9]\d{0,11}|tt\d{6,12}))$/.test(key);
 
 // Keep requests and optimistic changes inside one account's lifetime.
-export function createWatchlistStore({ accountId, profileId, legacy = { keys: [], snapshots: [] }, fetcher = fetch, storage }) {
+export function createWatchlistStore({ accountId, profileId, profileAccessToken = '', legacy = { keys: [], snapshots: [] }, fetcher = fetch, storage }) {
   const listeners = new Set();
   const confirmed = new Map();
   const desired = new Map();
@@ -43,7 +43,7 @@ export function createWatchlistStore({ accountId, profileId, legacy = { keys: []
     const timeout = setTimeout(cancel, 15000);
     try {
       const response = await fetcher(url, { ...options, credentials: 'same-origin', cache: 'no-store', signal: controller.signal,
-        headers: { 'Content-Type': 'application/json', 'X-Qwerty-Account': accountId, ...options.headers } });
+        headers: { 'Content-Type': 'application/json', 'X-Qwerty-Account': accountId, 'X-Profile-Access': profileAccessToken, ...options.headers } });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'Could not sync your watchlist. Please retry.');
       return data;

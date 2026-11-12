@@ -1,5 +1,6 @@
 import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
+import { consumeLoginAttempt } from '../server/login-limit.js';
 import { requireActive, requireSameOrigin, send, supabase, createProfileAccessToken, requireProfileAccess } from '../server/auth.js';
 
 const scrypt = promisify(scryptCallback);
@@ -67,8 +68,9 @@ export default async function handler(req, res) {
       if(!main?.is_primary)return send(res,403,{error:'Only the Main Profile can have the owner password.'});
       if(main.password_hash)return send(res,409,{error:'The Main Profile password is already set. Unlock it to manage profiles.'});
       const password_hash=await hashPassword(body.password);
-      const {error}=await supabase.from('qwerty_profiles').update({password_hash,updated_at:new Date().toISOString()}).eq('id',body.profileId).eq('user_id',userId).eq('is_primary',true).is('password_hash',null);
+      const {data:updated,error}=await supabase.from('qwerty_profiles').update({password_hash,updated_at:new Date().toISOString()}).eq('id',body.profileId).eq('user_id',userId).eq('is_primary',true).is('password_hash',null).select('id').maybeSingle();
       if(error)throw error;
+      if(!updated)return send(res,409,{error:'The Main Profile password was already set. Unlock it to continue.'});
       return send(res,200,{ok:true});
     }
 
@@ -79,6 +81,8 @@ export default async function handler(req, res) {
       if(error)throw error;
       if(!data)return send(res,404,{error:'Profile not found.'});
       if(!data.password_hash)return send(res,200,{ok:true,token:createProfileAccessToken(userId,data.id,data.password_hash || null)});
+      const attempt=await consumeLoginAttempt(supabase,req,`profile:${data.id}`);
+      if(!attempt.allowed)return send(res,429,{error:'Too many profile unlock attempts. Try again later.'},{'Retry-After':String(Math.max(1,Number(attempt.retryAfter)||900))});
       if(!validPassword(body.password) || !await verifyPassword(body.password,data.password_hash))return send(res,401,{error:'That profile password is incorrect.'});
       return send(res,200,{ok:true,token:createProfileAccessToken(userId,data.id)});
     }

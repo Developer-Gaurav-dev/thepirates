@@ -146,7 +146,6 @@ export async function requireProfileAccess(req, res, userId, profileId) {
     .select('id,password_hash').eq('id', profileId).eq('user_id', userId).maybeSingle();
   if (error) { send(res, 503, { error: 'Could not verify profile access.' }); return false; }
   if (!data) { send(res, 404, { error: 'Profile not found.' }); return false; }
-  if (!data.password_hash) return true;
   if (!validProfileAccessToken(req.headers?.['x-profile-access'], userId, profileId)) {
     send(res, 423, { error: 'Unlock this profile to continue.' });
     return false;

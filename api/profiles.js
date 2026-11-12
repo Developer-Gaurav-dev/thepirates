@@ -1,6 +1,6 @@
 import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
-import { requireActive, requireSameOrigin, send, supabase, createProfileAccessToken } from '../server/auth.js';
+import { requireActive, requireSameOrigin, send, supabase, createProfileAccessToken, requireProfileAccess } from '../server/auth.js';
 
 const scrypt = promisify(scryptCallback);
 const validName = value => typeof value === 'string' && value.trim().length >= 1 && value.trim().length <= 32;
@@ -73,6 +73,7 @@ export default async function handler(req, res) {
 
     if (req.method === 'POST') {
       if (!await requireMainProfile(userId,body.actorProfileId)) return send(res,403,{error:'Only the Main Profile can add profiles.'});
+      if (!await requireProfileAccess(req,res,userId,body.actorProfileId)) return;
       if (!validName(body.name)) return send(res,400,{error:'Profile name must be 1–32 characters.'});
       const { count, error: countError } = await supabase.from('qwerty_profiles').select('id',{count:'exact',head:true}).eq('user_id',userId);
       if (countError) throw countError;
@@ -84,6 +85,7 @@ export default async function handler(req, res) {
 
     if (typeof body.profileId !== 'string') return send(res,400,{error:'A profile is required.'});
     if (!await requireMainProfile(userId,body.actorProfileId)) return send(res,403,{error:'Only the Main Profile can manage other profiles.'});
+    if (!await requireProfileAccess(req,res,userId,body.actorProfileId)) return;
     const {data:target,error:targetError}=await supabase.from('qwerty_profiles').select(fields)
       .eq('user_id',userId).eq('id',body.profileId).maybeSingle();
     if(targetError)throw targetError;

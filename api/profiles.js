@@ -1,8 +1,36 @@
-import { requireActive, requireSameOrigin, send, supabase } from '../server/auth.js';
+import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
+import { requireActive, requireSameOrigin, send, supabase, createProfileAccessToken } from '../server/auth.js';
 
+const scrypt = promisify(scryptCallback);
 const validName = value => typeof value === 'string' && value.trim().length >= 1 && value.trim().length <= 32;
+const validPassword = value => typeof value === 'string' && value.length >= 8 && value.length <= 128;
 const colors = new Set(['blue','purple','green','orange','pink','red']);
-const safeProfile = row => ({ id: row.id, name: row.name, avatar: row.avatar, isKids: Boolean(row.is_kids), createdAt: row.created_at });
+const fields = 'id,name,avatar,is_kids,is_primary,password_hash,created_at';
+const safeProfile = row => ({ id: row.id, name: row.name, avatar: row.avatar, isKids: Boolean(row.is_kids), isPrimary: Boolean(row.is_primary), hasPassword: Boolean(row.password_hash), createdAt: row.created_at });
+
+async function hashPassword(password) {
+  const salt = randomBytes(16);
+  const hash = await scrypt(password, salt, 64);
+  return `scrypt$${salt.toString('base64')}$${Buffer.from(hash).toString('base64')}`;
+}
+async function verifyPassword(password, encoded) {
+  const [scheme, saltText, hashText] = String(encoded || '').split('$');
+  if (scheme !== 'scrypt' || !saltText || !hashText) return false;
+  try {
+    const salt = Buffer.from(saltText, 'base64');
+    const expected = Buffer.from(hashText, 'base64');
+    const actual = Buffer.from(await scrypt(password, salt, expected.length));
+    return actual.length === expected.length && timingSafeEqual(actual, expected);
+  } catch { return false; }
+}
+async function requireMainProfile(userId, profileId) {
+  if (typeof profileId !== 'string' || !profileId) return false;
+  const { data, error } = await supabase.from('qwerty_profiles').select('id,is_primary')
+    .eq('id', profileId).eq('user_id', userId).maybeSingle();
+  if (error) throw error;
+  return Boolean(data?.is_primary);
+}
 
 export default async function handler(req, res) {
   if (!requireSameOrigin(req, res)) return;
@@ -12,43 +40,69 @@ export default async function handler(req, res) {
   const userId = session.user.id;
   try {
     if (req.method === 'GET') {
-      let { data, error } = await supabase.from('qwerty_profiles').select('id,name,avatar,is_kids,created_at').eq('user_id',userId).order('created_at',{ascending:true});
+      let { data, error } = await supabase.from('qwerty_profiles').select(fields).eq('user_id',userId).order('created_at',{ascending:true});
       if (error) throw error;
       if (!data?.length) {
-        const { data: created, error: createError } = await supabase.from('qwerty_profiles').insert({user_id:userId,name:session.profile.username,avatar:'blue'}).select('id,name,avatar,is_kids,created_at').single();
+        const { data: created, error: createError } = await supabase.from('qwerty_profiles')
+          .insert({user_id:userId,name:session.profile.username,avatar:'blue',is_primary:true})
+          .select(fields).single();
         if (createError) throw createError;
         data = [created];
+      } else if (!data.some(row => row.is_primary)) {
+        const { error: primaryError } = await supabase.from('qwerty_profiles').update({is_primary:true})
+          .eq('id',data[0].id).eq('user_id',userId);
+        if (primaryError) throw primaryError;
+        data[0].is_primary = true;
       }
       return send(res,200,{profiles:data.map(safeProfile)});
     }
+
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
     if (!body || typeof body !== 'object' || Array.isArray(body)) return send(res,400,{error:'Invalid request.'});
+
+    if (req.method === 'POST' && body.action === 'unlock') {
+      if (typeof body.profileId !== 'string' || !validPassword(body.password)) return send(res,400,{error:'Enter the profile password.'});
+      const {data,error}=await supabase.from('qwerty_profiles').select('id,password_hash')
+        .eq('id',body.profileId).eq('user_id',userId).maybeSingle();
+      if(error)throw error;
+      if(!data)return send(res,404,{error:'Profile not found.'});
+      if(!data.password_hash)return send(res,200,{ok:true,token:createProfileAccessToken(userId,data.id)});
+      if(!await verifyPassword(body.password,data.password_hash))return send(res,401,{error:'That profile password is incorrect.'});
+      return send(res,200,{ok:true,token:createProfileAccessToken(userId,data.id)});
+    }
+
     if (req.method === 'POST') {
+      if (!await requireMainProfile(userId,body.actorProfileId)) return send(res,403,{error:'Only the Main Profile can add profiles.'});
       if (!validName(body.name)) return send(res,400,{error:'Profile name must be 1–32 characters.'});
       const { count, error: countError } = await supabase.from('qwerty_profiles').select('id',{count:'exact',head:true}).eq('user_id',userId);
       if (countError) throw countError;
       if ((count || 0) >= 5) return send(res,409,{error:'You can have up to 5 profiles per account.'});
-      const { data, error } = await supabase.from('qwerty_profiles').insert({user_id:userId,name:body.name.trim(),avatar:colors.has(body.avatar)?body.avatar:'blue',is_kids:Boolean(body.isKids)}).select('id,name,avatar,is_kids,created_at').single();
+      const { data, error } = await supabase.from('qwerty_profiles').insert({user_id:userId,name:body.name.trim(),avatar:colors.has(body.avatar)?body.avatar:'blue',is_kids:Boolean(body.isKids),is_primary:false}).select(fields).single();
       if (error) throw error;
       return send(res,201,{profile:safeProfile(data)});
     }
+
     if (typeof body.profileId !== 'string') return send(res,400,{error:'A profile is required.'});
-    const lookup = supabase.from('qwerty_profiles').select('id,name,avatar,is_kids,created_at').eq('user_id',userId).eq('id',body.profileId);
+    if (!await requireMainProfile(userId,body.actorProfileId)) return send(res,403,{error:'Only the Main Profile can manage other profiles.'});
+    const {data:target,error:targetError}=await supabase.from('qwerty_profiles').select(fields)
+      .eq('user_id',userId).eq('id',body.profileId).maybeSingle();
+    if(targetError)throw targetError;
+    if(!target)return send(res,404,{error:'Profile not found.'});
+    if(target.is_primary)return send(res,403,{error:'The Main Profile cannot be changed or deleted here.'});
+
     if (req.method === 'PATCH') {
-      const patch = {};
-      if (body.name !== undefined) { if (!validName(body.name)) return send(res,400,{error:'Profile name must be 1–32 characters.'}); patch.name=body.name.trim(); }
-      if (body.avatar !== undefined) patch.avatar=colors.has(body.avatar)?body.avatar:'blue';
-      if (body.isKids !== undefined) patch.is_kids=Boolean(body.isKids);
-      if (!Object.keys(patch).length) return send(res,400,{error:'No profile changes supplied.'});
-      patch.updated_at=new Date().toISOString();
-      const {data,error}=await lookup.update(patch).select('id,name,avatar,is_kids,created_at').maybeSingle();
+      if (!validPassword(body.password)) return send(res,400,{error:'Password must be 8–128 characters.'});
+      const password_hash=await hashPassword(body.password);
+      const {data,error}=await supabase.from('qwerty_profiles').update({password_hash,updated_at:new Date().toISOString()})
+        .eq('user_id',userId).eq('id',body.profileId).eq('is_primary',false).select(fields).maybeSingle();
       if(error)throw error;
       return data?send(res,200,{profile:safeProfile(data)}):send(res,404,{error:'Profile not found.'});
     }
-    const {data:all,error:allError}=await supabase.from('qwerty_profiles').select('id').eq('user_id',userId);
-    if(allError)throw allError;
-    if((all||[]).length<=1)return send(res,409,{error:'An account must keep at least one profile.'});
-    const {error}=await lookup.delete();
+
+    const {count,error:countError}=await supabase.from('qwerty_profiles').select('id',{count:'exact',head:true}).eq('user_id',userId);
+    if(countError)throw countError;
+    if((count||0)<=1)return send(res,409,{error:'An account must keep at least one profile.'});
+    const {error}=await supabase.from('qwerty_profiles').delete().eq('user_id',userId).eq('id',body.profileId).eq('is_primary',false);
     if(error)throw error;
     return send(res,200,{ok:true});
   } catch (error) {

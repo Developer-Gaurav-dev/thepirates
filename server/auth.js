@@ -121,13 +121,13 @@ export function validUsername(value) {
 
 // A short-lived proof that a password-protected profile was unlocked.
 // The service-role key is server-only and is already required by this module.
-export function createProfileAccessToken(userId, profileId) {
-  const payload = Buffer.from(JSON.stringify({ userId, profileId, expiresAt: Date.now() + 12 * 60 * 60 * 1000 })).toString('base64url');
+export function createProfileAccessToken(userId, profileId, passwordHash = null) {
+  const payload = Buffer.from(JSON.stringify({ userId, profileId, passwordHash, expiresAt: Date.now() + 12 * 60 * 60 * 1000 })).toString('base64url');
   const signature = createHmac('sha256', KEY).update(payload).digest('base64url');
   return `${payload}.${signature}`;
 }
 
-function validProfileAccessToken(token, userId, profileId) {
+function validProfileAccessToken(token, userId, profileId, passwordHash) {
   if (typeof token !== 'string' || token.length > 2048) return false;
   const [payload, signature, extra] = token.split('.');
   if (!payload || !signature || extra) return false;
@@ -137,7 +137,7 @@ function validProfileAccessToken(token, userId, profileId) {
   if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return false;
   try {
     const value = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
-    return value.userId === userId && value.profileId === profileId && Number(value.expiresAt) > Date.now();
+    return value.userId === userId && value.profileId === profileId && value.passwordHash === passwordHash && Number(value.expiresAt) > Date.now();
   } catch { return false; }
 }
 
@@ -146,7 +146,7 @@ export async function requireProfileAccess(req, res, userId, profileId) {
     .select('id,password_hash').eq('id', profileId).eq('user_id', userId).maybeSingle();
   if (error) { send(res, 503, { error: 'Could not verify profile access.' }); return false; }
   if (!data) { send(res, 404, { error: 'Profile not found.' }); return false; }
-  if (!validProfileAccessToken(req.headers?.['x-profile-access'], userId, profileId)) {
+  if (!validProfileAccessToken(req.headers?.['x-profile-access'], userId, profileId, data.password_hash || null)) {
     send(res, 423, { error: 'Unlock this profile to continue.' });
     return false;
   }

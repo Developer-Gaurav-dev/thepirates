@@ -674,6 +674,7 @@ function MaintenanceScreen(){
   const reopenAt=1794767400000;
   const [remaining,setRemaining]=useState(()=>Math.max(0,reopenAt-Date.now()));
   useEffect(()=>{const tick=()=>setRemaining(Math.max(0,reopenAt-Date.now()));tick();const timer=setInterval(tick,1000);return ()=>clearInterval(timer);},[]);
+  useEffect(()=>{if(remaining===0)window.location.reload();},[remaining]);
   const days=Math.floor(remaining/86400000),hours=Math.floor(remaining%86400000/3600000),minutes=Math.floor(remaining%3600000/60000),seconds=Math.floor(remaining%60000/1000);
   const pad=value=>String(value).padStart(2,'0');
   return <main className="q-maintenance-screen">

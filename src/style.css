@@ -391,7 +391,8 @@ html,body,.q-app{background:#100b1d;color:#f4edff}.q-nav{background:linear-gradi
 .q-blackhole-core{position:absolute;width:29%;aspect-ratio:1;border-radius:50%;left:35.5%;top:35.5%;background:#000;box-shadow:0 0 35px 16px #000,0 0 75px 20px rgba(0,0,0,.8)}
 .q-maintenance-content{width:min(100%,620px);margin-right:auto;position:relative;padding:30px 0;text-shadow:0 2px 24px #000}
 .q-maintenance-brand{display:block;font-weight:900;letter-spacing:.28em;font-size:13px;margin-bottom:70px;color:#f4b56f}
-.q-maintenance-kicker,.q-maintenance-thanks{font-size:10px;letter-spacing:.24em;color:#9fb3d2;font-weight:800}
+.q-maintenance-kicker,.q-maintenance-contact{margin:0 0 18px;color:#fff;font-size:14px;letter-spacing:.02em;font-weight:800}
+.q-maintenance-thanks{font-size:10px;letter-spacing:.24em;color:#9fb3d2;font-weight:800}
 .q-maintenance-content h1{font-size:clamp(42px,7vw,76px);line-height:1.02;letter-spacing:-.055em;margin:18px 0}
 .q-maintenance-apology,.q-maintenance-return{max-width:520px;color:#c0c9d8;line-height:1.8;font-size:15px}
 .q-maintenance-return{color:#f0c28f;margin-top:18px}

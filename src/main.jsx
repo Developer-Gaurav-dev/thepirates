@@ -3,7 +3,7 @@ import {createRoot} from 'react-dom/client';
 import {
   Search, Play, Plus, Check, ChevronRight, ChevronLeft, Film, Tv,
   Clapperboard, Menu, X, ArrowLeft, Bookmark, Star, Info,
-  LoaderCircle, Home, Compass, Settings, Palette, SlidersHorizontal, RotateCcw, ArrowRight, LogOut, ShieldCheck
+  LoaderCircle, Home, Compass, Settings, Palette, SlidersHorizontal, RotateCcw, ArrowRight, LogOut, ShieldCheck, ThumbsUp, ThumbsDown
 } from 'lucide-react';
 import { isTitleSaved, makeTitleSnapshot, migrateWatchlist, titleIdentity, titleMatchesRoute, parseMediaId } from './lib/identity.js';
 import { parseRoute, routeToPath } from './lib/routes.js';
@@ -17,6 +17,8 @@ import HeroCarousel from './HeroCarousel.jsx';
 import { canViewTitle } from './lib/permissions.js';
 import { loadCatalogPages } from './lib/catalog-loader.js';
 import { useWatchlist } from './lib/useWatchlist.js';
+import { useRecommendations } from './lib/useRecommendations.js';
+import './recommendations.css';
 
 
 const IMAGE = 'https://image.tmdb.org/t/p';
@@ -192,6 +194,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
   const pageRequests = useRef(new Set());
   const [query,setQuery] = useState('');
   const watchlist = useWatchlist(user.userId, profile.id, profile.accessToken, INITIAL_WATCHLIST);
+  const recommendationState = useRecommendations({active:route.kind==='home',profileId:profile.id,profileAccessToken:profile.accessToken});
   const { saved, savedSnapshots, toggleSaved } = watchlist;
   const [recentTitles,setRecentTitles] = useState(()=>readArrayStorage(`grand-line-recent:${profile.id}`).filter(entry=>entry&&entry.title&&typeof entry.title.name==='string'&&titleIdentity(entry.title)===entry.key));
   const [confirmHistoryDelete,setConfirmHistoryDelete] = useState(false);
@@ -545,7 +548,9 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
       if(aRank>=0||bRank>=0)return (aRank<0?999:aRank)-(bRank<0?999:bRank);
       return Number(b.rating||0)-Number(a.rating||0);
     });
+    const recommendationRows=(recommendationState.sections||[]).map(section=>({...section,recommended:true}));
     const rows = [
+      ...recommendationRows,
       ...(continueItems.length?[{title:'Recently opened',items:continueItems.slice(0,12)}]:[]),
       {title:'Seasonal Hitt',subtitle:seasonal.label,description:seasonal.description,items:seasonalMovies.slice(0,24)},
       {title:'Popular movies',items:movieList.slice(0,24)},
@@ -577,7 +582,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
       return selected;
     };
     return rows.map(row=>({...row,items:takeUnique(row.items)})).filter(row=>row.items.length);
-  },[allTitles,recentTitles,permissions]);
+  },[allTitles,recentTitles,permissions,recommendationState.sections]);
 
   if(!permissionsReady)return <div className="q-auth-screen q-auth-checking"><div className="q-auth-loading"><LoaderCircle className="spin" size={24}/><p>Opening your library…</p></div></div>;
   return <div className="q-app" data-theme={preferences.theme} data-motion={preferences.reduceMotion?'reduced':'full'} data-card-density={preferences.compactCards?'compact':'comfortable'} data-show-ratings={preferences.showRatings?'yes':'no'}>
@@ -629,7 +634,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
         <div className="q-home-heading"><div><h1>Your next great watch.</h1><p>Find a new favourite. Save it for a night in.</p></div><button className="q-text-button" onClick={()=>navigate('/movies')}>Explore movies <ArrowRight size={16}/></button></div><HeroCarousel slides={heroSlides} fallback={heroFallback} onOpen={openTitle} onSave={toggleSaved} saved={saved} saveReady={watchlist.ready} onExplore={()=>navigate('/movies')} autoRotate={preferences.autoRotate} reduceMotion={preferences.reduceMotion||systemReducedMotion}/>
         <div className="q-catalog-shell">
           <div className="q-statusline">{catalogState==='loading'?<><LoaderCircle className="spin" size={14}/> Loading movie and series catalogues…</>:catalogState==='offline'?'Showing saved titles. Catalogue source unavailable.':catalogState==='cached'?'Showing cached catalogue while refreshing…':`Catalogue updated · ${allTitles.filter(t=>t.mediaType==='movie').length.toLocaleString()} movies · ${allTitles.filter(t=>t.mediaType==='tv').length.toLocaleString()} series`}</div>
-          {rows.map((row,i)=><Shelf key={row.title} row={row} onOpen={openTitle} saved={saved} onSave={toggleSaved} saveReady={watchlist.ready} index={i}/>) }
+          {recommendationState.loading&&!recommendationState.sections.length&&<div className="q-recommendation-status"><LoaderCircle className="spin" size={15}/> Building recommendations for this profile…</div>}{recommendationState.error&&<div className="q-recommendation-status" role="status"><span>{recommendationState.error}</span><button type="button" onClick={recommendationState.refresh}>Retry</button></div>}{rows.map((row,i)=><Shelf key={row.title} row={row} onOpen={openTitle} saved={saved} onSave={toggleSaved} saveReady={watchlist.ready} onFeedback={recommendationState.feedback} index={i}/>) }
         </div>
       </>}
       {route.kind==='settings'&&<section className="q-results-page q-settings-page">
@@ -697,17 +702,17 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
   </div>;
 }
 
-function Shelf({row,onOpen,saved,onSave,saveReady}){
+function Shelf({row,onOpen,saved,onSave,saveReady,onFeedback}){
   const viewport=useRef(null);
   return <section className={row.subtitle?'q-shelf q-seasonal-shelf':'q-shelf'}>
     <div className="q-shelf-head"><div className="q-shelf-title-wrap">{row.subtitle&&<span className="q-shelf-kicker">{row.subtitle}</span>}<h2>{row.title}</h2>{row.description&&<p className="q-shelf-description">{row.description}</p>}</div><div className="q-shelf-actions"><button onClick={()=>viewport.current?.scrollBy({left:-650,behavior:'smooth'})} aria-label="Scroll left"><ChevronLeft size={17}/></button><button onClick={()=>viewport.current?.scrollBy({left:650,behavior:'smooth'})} aria-label="Scroll right"><ChevronRight size={17}/></button></div></div>
-    <div className="q-row-viewport" ref={viewport}><div className="q-row-track">{row.items.map(item=><PosterCard key={`${item.mediaType}-${item.tmdbId||item.imdbId||item.id}`} item={item} onOpen={onOpen} saved={saved} onSave={onSave} saveReady={saveReady}/>)}</div></div>
+    <div className="q-row-viewport" ref={viewport}><div className="q-row-track">{row.items.map(item=><PosterCard key={`${item.mediaType}-${item.tmdbId||item.imdbId||item.id}`} item={item} onOpen={onOpen} saved={saved} onSave={onSave} saveReady={saveReady} onFeedback={row.recommended?onFeedback:null}/>)}</div></div>
   </section>;
 }
 
-function PosterCard({item,onOpen,saved,onSave,saveReady=true}){
+function PosterCard({item,onOpen,saved,onSave,saveReady=true,onFeedback}){
   const savedItem=isTitleSaved(item,saved);
-  return <article className="q-card"><button className="q-card-poster" onClick={()=>onOpen(item)} title={`Open ${item.name}`} aria-label={`Open ${item.name}`}><img width="400" height="600" src={item.poster||item.art||'/poster-placeholder.svg'} alt={`${item.name} poster`} loading="lazy" onError={e=>{if(!e.currentTarget.src.endsWith('/poster-placeholder.svg'))e.currentTarget.src='/poster-placeholder.svg';}}/><span className="q-card-hover"><span className="q-card-play"><Play size={19} fill="currentColor"/></span><b>{item.name}</b><small>{item.year} · {(item.genres||[]).slice(0,1).join('')}</small></span><span className="q-card-rating"><Star size={11} fill="currentColor"/> {item.rating}</span></button><div className="q-card-info"><span><b>{item.name}</b><small>{item.year}<span aria-hidden="true"> / </span>{item.type==='TV Show'?'Series':item.type}</small></span><button className={savedItem?'q-save saved':'q-save'} onClick={()=>onSave(item)} disabled={!saveReady} aria-pressed={savedItem} aria-label={`${savedItem?'Remove':'Save'} ${item.name}${savedItem?' from':' to'} watchlist`} title={saveReady?(savedItem?'Remove from watchlist':'Add to watchlist'):'Loading your watchlist'}>{savedItem?<Check size={15}/>:<Plus size={15}/>} </button></div></article>;
+  return <article className="q-card"><button className="q-card-poster" onClick={()=>onOpen(item)} title={`Open ${item.name}`} aria-label={`Open ${item.name}`}><img width="400" height="600" src={item.poster||item.art||'/poster-placeholder.svg'} alt={`${item.name} poster`} loading="lazy" onError={e=>{if(!e.currentTarget.src.endsWith('/poster-placeholder.svg'))e.currentTarget.src='/poster-placeholder.svg';}}/><span className="q-card-hover"><span className="q-card-play"><Play size={19} fill="currentColor"/></span><b>{item.name}</b><small>{item.year} · {(item.genres||[]).slice(0,1).join('')}</small></span><span className="q-card-rating"><Star size={11} fill="currentColor"/> {item.rating}</span></button><div className="q-card-info"><span><b>{item.name}</b><small>{item.year}<span aria-hidden="true"> / </span>{item.type==='TV Show'?'Series':item.type}</small></span><button className={savedItem?'q-save saved':'q-save'} onClick={()=>onSave(item)} disabled={!saveReady} aria-pressed={savedItem} aria-label={`${savedItem?'Remove':'Save'} ${item.name}${savedItem?' from':' to'} watchlist`} title={saveReady?(savedItem?'Remove from watchlist':'Add to watchlist'):'Loading your watchlist'}>{savedItem?<Check size={15}/>:<Plus size={15}/>} </button></div>{item.recommendationReason&&<small className="q-card-reason">{item.recommendationReason}</small>}{onFeedback&&<div className="q-card-feedback"><button type="button" title="I like this recommendation" aria-label={'Like '+item.name} onClick={()=>onFeedback(item,'like').catch(error=>console.warn('Recommendation feedback failed',error))}><ThumbsUp size={13}/></button><button type="button" title="Not interested" aria-label={'Not interested in '+item.name} onClick={()=>onFeedback(item,'not_interested').catch(error=>console.warn('Recommendation feedback failed',error))}><ThumbsDown size={13}/></button></div>}</article>;
 }
 
 

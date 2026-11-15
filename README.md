@@ -8,6 +8,7 @@ A private movie, TV and anime discovery app built with React and Vite. Vercel ho
 - Independent, paginated movie and TV search with partial-failure retries.
 - Type, genre, original-language, year and sorting controls for loaded search results.
 - Account watchlists shared across devices, with explicit import of existing browser saves.
+- Profile-specific hybrid recommendations for movies and TV, based on viewing history, genre/language taste, explicit feedback, ratings and popularity. Recommendation results are cached for four hours and invalidated by new viewing activity or feedback.
 - Direct movie/TV/episode routes, saved IMDb title navigation, episode guides and recently opened titles.
 - Mobile navigation, keyboard focus, reduced-motion support and artwork fallbacks.
 - Progressive catalogue loading with at most four concurrent initial requests.
@@ -41,8 +42,9 @@ For a fresh installation, run these SQL scripts in order:
 3. `supabase/api-hardening.sql`: shared login throttle and atomic permission replacement.
 4. `supabase/watchlist.sql`: per-account saved titles.
 5. `supabase/netflix-profiles.sql`: Netflix-style profiles, separate watch histories, profile passwords, and Main Profile controls.
+6. `supabase/recommendations.sql`: profile-scoped recommendation feedback and cached recommendations.
 
-Existing installations should run the new scripts in order before enabling profile features. The profile migration preserves account/member rows and existing watchlist data. Login deliberately returns a retryable 503 if the shared throttle is missing. Run `supabase/verify-api-hardening.sql` to exercise synthetic throttle buckets and check grants; the verification rolls back its writes.
+Existing installations should run the new scripts in order before enabling profile features. The profile migration preserves account/member rows and existing watchlist data. Apply `recommendations.sql` after the profile migration before enabling the personalized homepage shelves. Login deliberately returns a retryable 503 if the shared throttle is missing. Run `supabase/verify-api-hardening.sql` to exercise synthetic throttle buckets and check grants; the verification rolls back its writes.
 
 Create the owner in Supabase Auth with a confirmed email of `yourid@login.qwerty.invalid`, then follow the explicit bootstrap SQL in `schema.sql`. The member role is authoritative; editable user metadata is never used for authorization.
 

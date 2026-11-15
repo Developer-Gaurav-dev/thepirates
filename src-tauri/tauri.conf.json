@@ -24,11 +24,15 @@
     ],
     "security": {
       "csp": null
-    }
+    },
+    "withGlobalTauri": true
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "msi"],
+    "targets": [
+      "nsis",
+      "msi"
+    ],
     "category": "Entertainment",
     "shortDescription": "Your personal movie, TV and anime library",
     "longDescription": "Grand Line is a private movie, TV and anime discovery app."

@@ -532,15 +532,15 @@ function QwertyApp({user}){
       if(key)setRecentTitles(previous=>[{key,title:makeTitleSnapshot(selected),watchedAt:Date.now(),season:nextSeason,episode:nextEpisode},...previous.filter(entry=>entry.key!==key)].slice(0,30));const id=selected.tmdbId||selected.imdbId||route.id;const path=routeToPath('tv',id,nextSeason,nextEpisode);if(path){window.history.replaceState({},'',path);setRoute(parseRoute(window.location.pathname,window.location.search));}}
   };
   const rows=useMemo(()=>{
-    const movieList=allTitles.filter(t=>t.mediaType==='movie');
-    const showList=allTitles.filter(t=>t.mediaType==='tv');
+    const movieList=allTitles.filter(t=>t.mediaType==='movie'&&t.type!=='Anime');
+    const showList=allTitles.filter(t=>t.mediaType==='tv'&&t.type!=='Anime');
     const animeList=allTitles.filter(t=>t.type==='Anime');
     const high=allTitles.filter(t=>Number(t.rating)>=8).sort((a,b)=>Number(b.rating)-Number(a.rating));
     const byGenre=(name)=>allTitles.filter(t=>(t.genres||[]).some(g=>g.toLowerCase()===name.toLowerCase()));
     const india = allTitles.filter(t=>['hi','ta','te','ml','bn','mr','kn'].includes(t.language) || /india|in/.test(t.country));
     const korean = allTitles.filter(t=>t.language==='ko' || /korea|kr/.test(t.country));
     const continueItems=recentTitles.map(entry=>({...entry.title,_resumeSeason:entry.season||1,_resumeEpisode:entry.episode||1}));
-    return [
+    const rows = [
       ...(continueItems.length?[{title:'Continue Watching',items:continueItems.slice(0,12)}]:[]),
       {title:'🔥 Trending Movies',items:movieList.slice(0,24)},
       {title:'Popular TV Shows',items:showList.slice(0,24)},
@@ -557,7 +557,15 @@ function QwertyApp({user}){
       {title:'🇮🇳 Indian Cinema',items:india.slice(0,24)},
       {title:'🎎 Korean Picks',items:korean.slice(0,24)},
       {title:'🎨 Must-Watch Animation',items:byGenre('Animation').slice(0,24)}
-    ].filter(r=>r.items.length);
+    ];
+    const seenOnHome=new Set();
+    const takeUnique=(items)=>items.filter(item=>{
+      const key=titleIdentity(item)||`${item.mediaType||'movie'}:${item.tmdbId||item.imdbId||item.id||item.name}`;
+      if(seenOnHome.has(key))return false;
+      seenOnHome.add(key);
+      return true;
+    }).slice(0,12);
+    return rows.map(row=>({...row,items:takeUnique(row.items)})).filter(row=>row.items.length);
   },[allTitles]);
 
   if(!permissionsReady)return <div className="q-auth-screen"><div className="q-auth-card"><span className="q-mark">☠</span><p>Loading your content permissions…</p></div></div>;

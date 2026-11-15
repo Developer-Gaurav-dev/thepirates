@@ -6,33 +6,13 @@ export function useRecommendations({active,profileId,profileAccessToken}) {
   const [error,setError]=useState('');
   const [retry,setRetry]=useState(0);
 
-  const refresh=useCallback(async()=>{
-    if(!active||!profileId||!profileAccessToken)return;
-    const controller=new AbortController();
-    setLoading(true);setError('');
-    try{
-      const params=new URLSearchParams({profileId});
-      const response=await fetch('/api/recommendations?'+params.toString(),{
-        credentials:'same-origin',cache:'no-store',
-        headers:{'X-Profile-Access':profileAccessToken},
-        signal:AbortSignal.any([controller.signal,AbortSignal.timeout(18000)])
-      });
-      const payload=await response.json();
-      if(!response.ok)throw new Error(payload.error||'Recommendations could not be loaded.');
-      if(!controller.signal.aborted)setData(payload);
-    }catch(cause){
-      if(!controller.signal.aborted)setError(cause.message||'Recommendations could not be loaded.');
-    }finally{
-      if(!controller.signal.aborted)setLoading(false);
-    }
-    return ()=>controller.abort();
-  },[active,profileId,profileAccessToken,retry]);
+  const refresh=useCallback(()=>setRetry(value=>value+1),[]);
 
   useEffect(()=>{
     let cancelled=false;
     const run=async()=>{
       if(!active)return;
-      setLoading(true);setError('');
+      setData(null);setLoading(true);setError('');
       try{
         const params=new URLSearchParams({profileId});
         const response=await fetch('/api/recommendations?'+params.toString(),{
@@ -66,5 +46,5 @@ export function useRecommendations({active,profileId,profileAccessToken}) {
     }
   },[profileId,profileAccessToken]);
 
-  return {sections:data?.sections||[],loading,error,coldStart:Boolean(data?.coldStart),refresh:()=>setRetry(value=>value+1),feedback};
+  return {sections:data?.sections||[],loading,error,coldStart:Boolean(data?.coldStart),refresh,feedback};
 }

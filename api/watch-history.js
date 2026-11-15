@@ -55,7 +55,8 @@ export default async function handler(req,res) {
     if(req.method==='POST' && body.action==='recommendation-feedback'){
       if(!validRecommendationKey(body.titleKey)||!['like','dislike','not_interested'].includes(body.value)
         || !body.title || typeof body.title!=='object' || !['movie','tv'].includes(body.title.mediaType)
-        || typeof body.title.name!=='string' || body.title.name.length>180)
+        || typeof body.title.name!=='string' || body.title.name.length>180
+        || String(body.title.mediaType)+':tmdb:'+String(body.title.tmdbId||'')!==body.titleKey)
         return send(res,400,{error:'Invalid recommendation feedback.'});
       if(typeof body.profileId!=='string')return send(res,400,{error:'A profile is required.'});
       const {data:profile,error:profileError}=await supabase.from('qwerty_profiles').select('id')

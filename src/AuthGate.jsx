@@ -22,6 +22,7 @@ function MaintenanceScreen(){
       <div className="q-maintenance-countdown" role="timer" aria-label={`${days} days ${hours} hours ${minutes} minutes ${seconds} seconds until reopening`}>
         {[['DAYS',days],['HOURS',hours],['MINUTES',minutes],['SECONDS',seconds]].map(([label,value])=><div className="q-maintenance-time" key={label}><strong>{pad(value)}</strong><span>{label}</span></div>)}
       </div>
+      <p className="q-maintenance-contact"><strong>For more details, contact Gaurav.</strong></p>
       <span className="q-maintenance-thanks">THANK YOU FOR UNDERSTANDING</span>
     </div>
   </main>;

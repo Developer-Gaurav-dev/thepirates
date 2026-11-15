@@ -1,0 +1,20 @@
+.q-recommendation-status {
+  display:flex;align-items:center;gap:10px;margin:10px 0 22px;padding:12px 14px;
+  border:1px solid var(--q-line);border-radius:10px;color:var(--q-muted);
+  background:var(--q-surface);font-size:13px;
+}
+.q-recommendation-status button {
+  margin-left:auto;padding:7px 12px;color:var(--q-accent);border:1px solid var(--q-line);
+  background:transparent;font-size:12px;font-weight:650;
+}
+.q-card-reason {
+  display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  margin:3px 0 0;color:var(--q-muted);font-size:10px;line-height:1.4;
+}
+.q-card-feedback {display:flex;gap:5px;margin-top:5px;}
+.q-card-feedback button {
+  display:grid;place-items:center;width:28px;height:26px;padding:0;
+  color:var(--q-muted);background:transparent;border:1px solid var(--q-line);
+  border-radius:7px;
+}
+.q-card-feedback button:hover {color:var(--q-accent);border-color:var(--q-accent);background:var(--q-tint);}

@@ -18,9 +18,17 @@ export default async function handler(req,res) {
     if(!await requireProfileAccess(req,res,userId,profileId))return;
 
     if(req.method==='POST'){
-      if(body.action!=='feedback'||!validTitleKey(body.titleKey)||!['like','dislike','not_interested'].includes(body.value))
+      if(body.action!=='feedback'||!validTitleKey(body.titleKey)||!['like','dislike','not_interested'].includes(body.value)
+        || !body.title || typeof body.title!=='object' || !['movie','tv'].includes(body.title.mediaType)
+        || typeof body.title.name!=='string' || body.title.name.length>180)
         return send(res,400,{error:'Invalid recommendation feedback.'});
-      const record={user_id:userId,profile_id:profileId,title_key:body.titleKey,action:body.value,updated_at:new Date().toISOString()};
+      const title={
+        name:body.title.name.slice(0,180),
+        mediaType:body.title.mediaType,
+        genres:Array.isArray(body.title.genres)?body.title.genres.filter(value=>typeof value==='string').slice(0,12).map(value=>value.slice(0,48)):[],
+        language:typeof body.title.language==='string'?body.title.language.slice(0,8):''
+      };
+      const record={user_id:userId,profile_id:profileId,title_key:body.titleKey,title,action:body.value,updated_at:new Date().toISOString()};
       const {error}=await supabase.from('qwerty_recommendation_feedback').upsert(record,{onConflict:'profile_id,title_key'});
       if(error)throw error;
       await supabase.from('qwerty_recommendation_cache').delete().eq('user_id',userId).eq('profile_id',profileId);

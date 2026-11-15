@@ -58,3 +58,17 @@ test('recommendation shelves remain diverse by primary genre',()=>{
   const result=rankRecommendations(candidates,[],[]);
   assert.ok(result.sections[0].items.length<=4);
 });
+
+
+test('cold-start recommendation ordering is profile-specific',()=>{
+  const candidates=Array.from({length:20},(_,index)=>candidate(index+100,'movie',['Adventure'],8.5,300-index));
+  const first=rankRecommendations(candidates,[],[],'profile-one').sections[0].items.map(item=>item.tmdbId);
+  const second=rankRecommendations(candidates,[],[],'profile-two').sections[0].items.map(item=>item.tmdbId);
+  assert.notDeepEqual(first,second);
+});
+
+test('a comedy-watching profile strongly prefers comedy over unrelated genres',()=>{
+  const history=[{title_key:'movie:tmdb:90',media_type:'movie',completed:true,last_watched_at:new Date().toISOString(),title:{tmdbId:'90',mediaType:'movie',genres:['Comedy'],language:'en'}}];
+  const result=rankRecommendations([candidate(91,'movie',['Drama'],10,1000),candidate(92,'movie',['Comedy'],7,50)],history,[],'comedy-profile');
+  assert.equal(result.sections[0].items[0].tmdbId,'92');
+});

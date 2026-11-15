@@ -44,6 +44,7 @@ export function buildTaste(history, feedback) {
     const title = row.title || {};
     if (!row.title_key) continue;
     watchedKeys.add(row.title_key);
+    if (title.tmdbId) watchedKeys.add(titleKey(row.media_type || title.mediaType,title.tmdbId));
     if (row.completed) completedKeys.add(row.title_key);
     const ageDays = Math.max(0,(now-new Date(row.last_watched_at || now).getTime())/86400000);
     const recency = Math.max(.25,Math.exp(-ageDays/90));
@@ -151,7 +152,7 @@ export async function fetchCandidates(token,history) {
     const result=pages[i];
     if(result.status!=='fulfilled')continue;
     for(const raw of result.value){
-      const mediaType=raw.media_type || (i===2 || (i>=4 && i%2===1) ? 'tv' : 'movie');
+      const mediaType=raw.media_type || (i===2 || (i>=4 && i%2===0) ? 'tv' : 'movie');
       if(mediaType!=='movie'&&mediaType!=='tv')continue;
       const title=cleanTitle(raw,mediaType);
       if(!title)continue;

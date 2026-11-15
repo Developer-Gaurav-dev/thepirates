@@ -15,7 +15,7 @@ export function useRecommendations({active,profileId,profileAccessToken}) {
       setData(null);setLoading(true);setError('');
       try{
         const params=new URLSearchParams({profileId});
-        const response=await fetch('/api/recommendations?'+params.toString(),{
+        const response=await fetch('/api/watch-history?action=recommendations&'+params.toString(),{
           credentials:'same-origin',cache:'no-store',
           headers:{'X-Profile-Access':profileAccessToken},
           signal:AbortSignal.timeout(18000)
@@ -32,10 +32,10 @@ export function useRecommendations({active,profileId,profileAccessToken}) {
 
   const feedback=useCallback(async(item,value)=>{
     if(!profileId||!profileAccessToken||!item?.tmdbId)return;
-    const response=await fetch('/api/recommendations',{
+    const response=await fetch('/api/watch-history',{
       method:'POST',credentials:'same-origin',
       headers:{'Content-Type':'application/json','X-Profile-Access':profileAccessToken},
-      body:JSON.stringify({action:'feedback',profileId,titleKey:(item.mediaType==='tv'?'tv':'movie')+':tmdb:'+item.tmdbId,value,title:item})
+      body:JSON.stringify({action:'recommendation-feedback',profileId,titleKey:(item.mediaType==='tv'?'tv':'movie')+':tmdb:'+item.tmdbId,value,title:item})
     });
     const payload=await response.json();
     if(!response.ok)throw new Error(payload.error||'Your feedback could not be saved.');

@@ -86,7 +86,7 @@ export function rankRecommendations(candidates,history,feedback) {
   const taste = buildTaste(history,feedback);
   const feedbackByKey = new Map((feedback||[]).map(row=>[row.title_key,row.action]));
   const ranked = [];
-  const seen = new Set(taste.watchedKeys);
+  const seen = new Set([...taste.watchedKeys,...taste.positiveKeys]);
   for (const title of candidates || []) {
     if (!title) continue;
     const key = titleKey(title.mediaType,title.tmdbId);

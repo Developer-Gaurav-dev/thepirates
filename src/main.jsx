@@ -527,8 +527,8 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
       const id=selected.tmdbId||selected.imdbId||route.id;const path=routeToPath('tv',id,nextSeason,nextEpisode);if(path){window.history.replaceState({},'',path);setRoute(parseRoute(window.location.pathname,window.location.search));}}
   };
   const rows=useMemo(()=>{
-    const movieList=allTitles.filter(t=>t.mediaType==='movie');
-    const showList=allTitles.filter(t=>t.mediaType==='tv');
+    const movieList=allTitles.filter(t=>t.mediaType==='movie'&&t.type!=='Anime');
+    const showList=allTitles.filter(t=>t.mediaType==='tv'&&t.type!=='Anime');
     const animeList=allTitles.filter(t=>t.type==='Anime');
     const high=allTitles.filter(t=>Number(t.rating)>=8).sort((a,b)=>Number(b.rating)-Number(a.rating));
     const byGenre=(name)=>allTitles.filter(t=>(t.genres||[]).some(g=>g.toLowerCase()===name.toLowerCase()));
@@ -545,7 +545,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
       if(aRank>=0||bRank>=0)return (aRank<0?999:aRank)-(bRank<0?999:bRank);
       return Number(b.rating||0)-Number(a.rating||0);
     });
-    return [
+    const rows = [
       ...(continueItems.length?[{title:'Recently opened',items:continueItems.slice(0,12)}]:[]),
       {title:'Seasonal Hitt',subtitle:seasonal.label,description:seasonal.description,items:seasonalMovies.slice(0,24)},
       {title:'Popular movies',items:movieList.slice(0,24)},
@@ -563,7 +563,15 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
       {title:'Made in India',items:india.slice(0,24)},
       {title:'From Korea',items:korean.slice(0,24)},
       {title:'Worlds of animation',items:byGenre('Animation').slice(0,24)}
-    ].map(row=>({...row,items:row.items.filter((item,index,items)=>items.findIndex(candidate=>titleIdentity(candidate)===titleIdentity(item))===index)})).filter(r=>r.items.length);
+    ];
+    const seenOnHome=new Set();
+    const takeUnique=(items)=>items.filter(item=>{
+      const key=titleIdentity(item)||`${item.mediaType||'movie'}:${item.tmdbId||item.imdbId||item.id||item.name}`;
+      if(seenOnHome.has(key))return false;
+      seenOnHome.add(key);
+      return true;
+    }).slice(0,12);
+    return rows.map(row=>({...row,items:takeUnique(row.items)})).filter(row=>row.items.length);
   },[allTitles,recentTitles,permissions]);
 
   if(!permissionsReady)return <div className="q-auth-screen q-auth-checking"><div className="q-auth-loading"><LoaderCircle className="spin" size={24}/><p>Opening your library…</p></div></div>;

@@ -39,7 +39,7 @@ export default async function handler(req,res) {
       .select('recommendations,computed_at').eq('user_id',userId).eq('profile_id',profileId).maybeSingle();
     if(cacheError)throw cacheError;
     const fresh=cached?.computed_at && Date.now()-new Date(cached.computed_at).getTime()<CACHE_TTL_MS;
-    if(fresh && Array.isArray(cached.recommendations))return send(res,200,{...cached.recommendations,cached:true});
+    if(fresh && cached.recommendations && typeof cached.recommendations==='object' && !Array.isArray(cached.recommendations))return send(res,200,{...cached.recommendations,cached:true});
 
     const [{data:history,error:historyError},{data:feedback,error:feedbackError}]=await Promise.all([
       supabase.from('qwerty_watch_history').select('title_key,title,media_type,completed,last_watched_at').eq('user_id',userId).eq('profile_id',profileId).order('last_watched_at',{ascending:false}).limit(100),

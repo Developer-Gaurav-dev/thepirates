@@ -559,12 +559,17 @@ function QwertyApp({user}){
       {title:'🎨 Must-Watch Animation',items:byGenre('Animation').slice(0,24)}
     ];
     const seenOnHome=new Set();
-    const takeUnique=(items)=>items.filter(item=>{
-      const key=titleIdentity(item)||`${item.mediaType||'movie'}:${item.tmdbId||item.imdbId||item.id||item.name}`;
-      if(seenOnHome.has(key))return false;
-      seenOnHome.add(key);
-      return true;
-    }).slice(0,12);
+    const takeUnique=(items)=>{
+      const selected=[];
+      for(const item of items){
+        const key=titleIdentity(item)||`${item.mediaType||'movie'}:${item.tmdbId||item.imdbId||item.id||item.name}`;
+        if(seenOnHome.has(key))continue;
+        seenOnHome.add(key);
+        selected.push(item);
+        if(selected.length===12)break;
+      }
+      return selected;
+    };
     return rows.map(row=>({...row,items:takeUnique(row.items)})).filter(row=>row.items.length);
   },[allTitles]);
 

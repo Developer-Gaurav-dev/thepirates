@@ -22,7 +22,7 @@ export function useRecommendations({active,profileId,profileAccessToken}) {
         });
         const payload=await response.json();
         if(!response.ok)throw new Error(payload.error||'Recommendations could not be loaded.');
-        if(!cancelled)setData(payload);
+        if(!cancelled)setData({...payload,_profileId:profileId});
       }catch(cause){if(!cancelled)setError(cause.message||'Recommendations could not be loaded.');}
       finally{if(!cancelled)setLoading(false);}
     };
@@ -46,5 +46,6 @@ export function useRecommendations({active,profileId,profileAccessToken}) {
     }
   },[profileId,profileAccessToken]);
 
-  return {sections:data?.sections||[],loading,error,coldStart:Boolean(data?.coldStart),refresh,feedback};
+  const current=data?._profileId===profileId?data:null;
+  return {sections:current?.sections||[],loading,error,coldStart:Boolean(current?.coldStart),refresh,feedback};
 }

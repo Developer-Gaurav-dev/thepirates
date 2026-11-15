@@ -4,6 +4,28 @@ import './auth.css';
 import AdminContentManager from './AdminContentManager.jsx';
 import ProfileGate from './ProfileGate.jsx';
 
+function MaintenanceScreen(){
+  const reopenAt=1794767400000;
+  const [remaining,setRemaining]=useState(()=>Math.max(0,reopenAt-Date.now()));
+  useEffect(()=>{const tick=()=>setRemaining(Math.max(0,reopenAt-Date.now()));tick();const timer=setInterval(tick,1000);return ()=>clearInterval(timer);},[]);
+  const days=Math.floor(remaining/86400000),hours=Math.floor(remaining%86400000/3600000),minutes=Math.floor(remaining%3600000/60000),seconds=Math.floor(remaining%60000/1000);
+  const pad=value=>String(value).padStart(2,'0');
+  return <main className="q-maintenance-screen">
+    <div className="q-blackhole-scene" aria-hidden="true"><div className="q-blackhole-halo"/><div className="q-blackhole-disk"/><div className="q-blackhole-core"/></div>
+    <div className="q-maintenance-content">
+      <span className="q-maintenance-brand">GRAND LINE</span>
+      <span className="q-maintenance-kicker">A BRIEF PAUSE IN OUR UNIVERSE</span>
+      <h1>We’ll be back soon.</h1>
+      <p className="q-maintenance-apology">We’re sincerely sorry for the interruption. Grand Line is currently undergoing development as we work to make your experience better. Thank you for your patience and for being part of our journey.</p>
+      <p className="q-maintenance-return">We expect to welcome you back on Monday, November 16 at 12:00 AM IST.</p>
+      <div className="q-maintenance-countdown" role="timer" aria-label={`${days} days ${hours} hours ${minutes} minutes ${seconds} seconds until reopening`}>
+        {[['DAYS',days],['HOURS',hours],['MINUTES',minutes],['SECONDS',seconds]].map(([label,value])=><div className="q-maintenance-time" key={label}><strong>{pad(value)}</strong><span>{label}</span></div>)}
+      </div>
+      <span className="q-maintenance-thanks">THANK YOU FOR UNDERSTANDING</span>
+    </div>
+  </main>;
+}
+
 export default function AuthGate({App}){
   const [user,setUser]=useState(null),[checking,setChecking]=useState(true);
   const [id,setId]=useState(''),[password,setPassword]=useState(''),[showPassword,setShowPassword]=useState(false);
@@ -129,7 +151,8 @@ export default function AuthGate({App}){
     </section>
   </main>;
 
-  if(user&&!selectedProfile)return <ProfileGate onChoose={setSelectedProfile} onLogout={logout}/>;
+  if(user&&user.role!=='admin'&&Date.now()<1794767400000)return <MaintenanceScreen/>;
+    if(user&&!selectedProfile)return <ProfileGate onChoose={setSelectedProfile} onLogout={logout}/>;
   const sessionNotice=sessionError?<div className="q-session-error" role="status"><span>{sessionError}</span><button type="button" onClick={refreshUser}>Retry</button></div>:null;
   const adminPanel=showAdmin&&user.role==='admin'?<section className="q-admin-panel" aria-labelledby="q-admin-heading">
     <div className="q-admin-topline"><div><h1 id="q-admin-heading">Access management</h1><p>Invite your people and manage their accounts.</p></div><div className="q-admin-top-actions"><button className="q-admin-refresh q-secondary" onClick={()=>loadMembers().catch(e=>setAdminError(e.message))} disabled={membersLoading}>{membersLoading&&<LoaderCircle className="spin" size={16} aria-hidden="true"/>} Refresh</button><button className="q-admin-close" onClick={()=>setShowAdmin(false)} aria-label="Close access management"><X size={20}/></button></div></div>

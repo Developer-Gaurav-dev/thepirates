@@ -3,6 +3,7 @@ import { makeTitleSnapshot, titleIdentity } from '../src/lib/identity.js';
 import { CACHE_TTL_MS, fetchCandidates, rankRecommendations } from '../server/recommendations.js';
 
 const validKey = key => typeof key === 'string' && /^(movie|tv):(tmdb:[1-9]\d{0,11}|imdb:tt\d{6,12})$/.test(key);
+const validRecommendationKey = key => typeof key === 'string' && /^(movie|tv):tmdb:[1-9]\d{0,11}$/.test(key);
 export default async function handler(req,res) {
   if (!['GET','POST','DELETE'].includes(req.method)) return send(res,405,{error:'Method not allowed.'},{Allow:'GET, POST, DELETE'});
   if (req.method !== 'GET' && !requireSameOrigin(req,res)) return;

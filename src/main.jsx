@@ -548,7 +548,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
       if(aRank>=0||bRank>=0)return (aRank<0?999:aRank)-(bRank<0?999:bRank);
       return Number(b.rating||0)-Number(a.rating||0);
     });
-    const recommendationRows=(recommendationState.sections||[]).map(section=>({...section,recommended:true}));
+    const recommendationRows=(recommendationState.sections||[]).map(section=>({...section,items:section.items.filter(item=>canViewTitle(item,permissions)),recommended:true})).filter(section=>section.items.length);
     const rows = [
       ...recommendationRows,
       ...(continueItems.length?[{title:'Recently opened',items:continueItems.slice(0,12)}]:[]),

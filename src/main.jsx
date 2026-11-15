@@ -724,7 +724,6 @@ function AuthGate(){
     catch(err){setError(err.message||'Unable to log in.');}finally{setBusy(false);}
   };
   const logout=async()=>{await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'}).catch(()=>{});setUser(null);setShowAdmin(false);};
-  if(user&&user.role!=='admin'&&Date.now()<1794767400000)return <MaintenanceScreen/>;
   const loadMembers=async()=>{
     setAdminError('');setMembersLoading(true);
     try{const response=await fetch('/api/admin/members',{credentials:'same-origin'});const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not load accounts.');setMembers(data.members||[]);}
@@ -759,6 +758,7 @@ function AuthGate(){
   const onlineCount=members.filter(isOnline).length;
   const activeCount=members.filter(member=>member.active).length,disabledCount=members.length-activeCount;
 
+  if(user&&user.role!=='admin'&&Date.now()<1794767400000)return <MaintenanceScreen/>;
   if(checking)return <div className="q-auth-screen"><div className="q-auth-card"><span className="q-mark">☠</span><p>Checking access…</p></div></div>;
   if(!user)return <div className="q-auth-screen"><form className="q-auth-card" onSubmit={login}>
     <div className="q-auth-brand"><span className="q-mark">☠</span><span>GRAND LINE</span></div>

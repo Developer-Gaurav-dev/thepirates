@@ -43,7 +43,7 @@ export default async function handler(req,res) {
 
     const [{data:history,error:historyError},{data:feedback,error:feedbackError}]=await Promise.all([
       supabase.from('qwerty_watch_history').select('title_key,title,media_type,completed,last_watched_at').eq('user_id',userId).eq('profile_id',profileId).order('last_watched_at',{ascending:false}).limit(100),
-      supabase.from('qwerty_recommendation_feedback').select('title_key,action,updated_at').eq('user_id',userId).eq('profile_id',profileId).limit(300)
+      supabase.from('qwerty_recommendation_feedback').select('title_key,title,action,updated_at').eq('user_id',userId).eq('profile_id',profileId).limit(300)
     ]);
     if(historyError)throw historyError;
     if(feedbackError)throw feedbackError;

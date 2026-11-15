@@ -25,7 +25,9 @@ export default async function handler(req,res) {
       if(profileError)throw profileError;if(!profile)return send(res,404,{error:'Profile not found.'});
       if (!await requireProfileAccess(req,res,userId,body.profileId)) return;
       const {error}=await supabase.from('qwerty_watch_history').delete().eq('user_id',userId).eq('profile_id',body.profileId);
-      if(error)throw error; return send(res,200,{ok:true});
+      if(error)throw error;
+      await supabase.from('qwerty_recommendation_cache').delete().eq('user_id',userId).eq('profile_id',body.profileId);
+      return send(res,200,{ok:true});
     }
     if(!validKey(body.key)||typeof body.profileId!=='string'||!body.title||typeof body.title!=='object')return send(res,400,{error:'Invalid viewing record.'});
     const title=makeTitleSnapshot(body.title);
@@ -38,6 +40,7 @@ export default async function handler(req,res) {
     const record={user_id:userId,profile_id:body.profileId,title_key:body.key,title,media_type:mediaType,season:mediaType==='tv'?Math.max(1,Number(body.season)||1):null,episode:mediaType==='tv'?Math.max(1,Number(body.episode)||1):null,progress_seconds:Math.max(0,Math.min(86400,Number(body.progressSeconds)||0)),duration_seconds:body.durationSeconds?Math.max(1,Math.min(86400,Number(body.durationSeconds))):null,completed:Boolean(body.completed),last_watched_at:new Date().toISOString()};
     const {error}=await supabase.from('qwerty_watch_history').insert(record);
     if(error)throw error;
+    await supabase.from('qwerty_recommendation_cache').delete().eq('user_id',userId).eq('profile_id',body.profileId);
     return send(res,201,{ok:true});
   }catch(error){console.error('Watch history API error',error);return send(res,503,{error:'Watch history is temporarily unavailable. Check that the profiles SQL migration has been applied.'});}
 }

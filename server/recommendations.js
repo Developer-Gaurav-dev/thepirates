@@ -76,13 +76,13 @@ function scoreTitle(title,taste,feedbackByKey) {
   const qualityScore = ratingScore*.65 + popularityScore*.35;
   const explicitLike = taste.positiveKeys.has(key) ? 1 : 0;
   const interactionScore = explicitLike;
-  const score = genreScore*.36 + languageScore*.08 + qualityScore*.16 + interactionScore*.20 + (taste.genre.size ? genreScore*.20 : .20);
+  const score = genreScore*.70 + languageScore*.08 + qualityScore*.12 + interactionScore*.10 + (taste.genre.size ? 0 : .20);
   const feedback = feedbackByKey.get(key);
   if (feedback === 'dislike' || feedback === 'not_interested') return -1;
   return score;
 }
 
-export function rankRecommendations(candidates,history,feedback) {
+export function rankRecommendations(candidates,history,feedback,profileId='') {
   const taste = buildTaste(history,feedback);
   const feedbackByKey = new Map((feedback||[]).map(row=>[row.title_key,row.action]));
   const ranked = [];
@@ -98,6 +98,14 @@ export function rankRecommendations(candidates,history,feedback) {
     ranked.push({...title,recommendationScore:Math.round(score*1000)/10,recommendationReason:reason});
   }
   ranked.sort((a,b)=>b.recommendationScore-a.recommendationScore || Number(b.rating)-Number(a.rating));
+  // Cold-start profiles have no taste data yet. Give each profile a stable catalogue offset
+  // so every new profile does not receive the exact same first page of global trending titles.
+  if (!taste.genre.size && !taste.watchedKeys.size && !(feedback||[]).length && ranked.length > 1) {
+    let seed = 0;
+    for (const char of String(profileId)) seed = (seed * 31 + char.charCodeAt(0)) >>> 0;
+    const offset = seed % ranked.length;
+    ranked.push(...ranked.splice(0, offset));
+  }
   const selected=[], selectedKeys=new Set(), genreCounts=new Map();
   for (const item of ranked) {
     const primary=(item.genres||[])[0] || 'other';
@@ -109,6 +117,7 @@ export function rankRecommendations(candidates,history,feedback) {
   }
   const historyGenres=[...taste.genre.entries()].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([name])=>name);
   return {
+    algorithmVersion:2,
     generatedAt:new Date().toISOString(),
     sections:[
       {title:'Made for You',items:selected.slice(0,12)},

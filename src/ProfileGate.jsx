@@ -20,7 +20,12 @@ export default function ProfileGate({onChoose,onLogout}){
     }catch(e){setError(e.message);}finally{setBusy(false);}
   };
   const create=async event=>{
-    event.preventDefault();setError('');setBusy(true);
+    event.preventDefault();setError('');
+    const normalizedName=name.trim().toLocaleLowerCase();
+    if(profiles.some(profile=>profile.name.trim().toLocaleLowerCase()===normalizedName)){
+      setError('That profile name already exists. Choose a different name.');return;
+    }
+    setBusy(true);
     try{
       const response=await fetch('/api/profiles',{method:'POST',headers:{'Content-Type':'application/json','X-Profile-Access':mainAccessToken},credentials:'same-origin',body:JSON.stringify({name,actorProfileId:main?.id})});
       const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not create profile.');
@@ -62,6 +67,9 @@ export default function ProfileGate({onChoose,onLogout}){
         {profiles.map(profile=><button key={profile.id} type="button" onClick={()=>profile.hasPassword?(setUnlockTarget(profile),setUnlockPassword('')):unlock(profile,'')} style={{border:0,background:'transparent',padding:8,display:'grid',justifyItems:'center',gap:10,color:'inherit'}}>
           <span style={{width:'min(100%,150px)',aspectRatio:'1',borderRadius:14,display:'grid',placeItems:'center',fontSize:52,fontWeight:800,color:'#fff',background:colors[profile.avatar]||colors.blue,position:'relative'}}>{profile.name.slice(0,1).toUpperCase()}{profile.hasPassword&&<Lock size={19} style={{position:'absolute',right:10,bottom:10}}/>}</span><strong>{profile.name}</strong>{profile.isPrimary?<small><ShieldCheck size={13} style={{display:'inline',verticalAlign:'middle'}}/> Main Profile</small>:profile.isKids&&<small>Kids</small>}
         </button>)}
+        {main&&<button type="button" onClick={()=>{setError('');setManageUnlock(true);setUnlockTarget(main);setUnlockPassword('');}} disabled={profiles.length>=5} aria-label="Add new profile" style={{border:0,background:'transparent',padding:8,display:'grid',justifyItems:'center',alignContent:'start',gap:10,color:'inherit',cursor:profiles.length>=5?'not-allowed':'pointer',opacity:profiles.length>=5?.5:1}}>
+          <span style={{width:'min(100%,150px)',aspectRatio:'1',borderRadius:14,display:'grid',placeItems:'center',fontSize:42,color:'var(--q-muted)',background:'rgba(40,86,166,.12)',border:'2px dashed var(--q-border,#52648c)'}}><Plus size={38}/></span><strong>Add profile</strong><small>{profiles.length>=5?'Profile limit reached':'Create another profile'}</small>
+        </button>}
       </div>:<section style={{maxWidth:520,margin:'0 auto',display:'grid',gap:18}}>
         <button className="q-secondary" onClick={()=>setManageOpen(false)}><ArrowLeft size={16}/> Back to profiles</button>
         <h2>Manage profiles</h2><p style={{color:'var(--q-muted)'}}>Only the Main Profile can manage other profiles.</p>

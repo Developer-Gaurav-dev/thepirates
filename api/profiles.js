@@ -91,10 +91,16 @@ export default async function handler(req, res) {
       if (!await requireMainProfile(userId,body.actorProfileId)) return send(res,403,{error:'Only the Main Profile can add profiles.'});
       if (!await requireProfileAccess(req,res,userId,body.actorProfileId)) return;
       if (!validName(body.name)) return send(res,400,{error:'Profile name must be 1–32 characters.'});
+      const { data: existingNames, error: namesError } = await supabase.from('qwerty_profiles').select('name').eq('user_id',userId);
+      if (namesError) throw namesError;
+      const normalizedName = body.name.trim().toLocaleLowerCase();
+      if ((existingNames || []).some(profile => String(profile.name || '').trim().toLocaleLowerCase() === normalizedName))
+        return send(res,409,{error:'That profile name already exists. Choose a different name.'});
       const { count, error: countError } = await supabase.from('qwerty_profiles').select('id',{count:'exact',head:true}).eq('user_id',userId);
       if (countError) throw countError;
       if ((count || 0) >= 5) return send(res,409,{error:'You can have up to 5 profiles per account.'});
       const { data, error } = await supabase.from('qwerty_profiles').insert({user_id:userId,name:body.name.trim(),avatar:colors.has(body.avatar)?body.avatar:'blue',is_kids:Boolean(body.isKids),is_primary:false}).select(fields).single();
+      if (error?.code === '23505') return send(res,409,{error:'That profile name already exists. Choose a different name.'});
       if (error) throw error;
       return send(res,201,{profile:safeProfile(data)});
     }

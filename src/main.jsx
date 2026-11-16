@@ -123,6 +123,18 @@ const SEASONAL_COLLECTIONS = {
     ids: [],
     genres: ['adventure','comedy','action']
   },
+  monsoon: {
+    label: 'MONSOON EDITION',
+    description: 'Rainy-day comfort, big adventures and stories worth staying in for.',
+    ids: [],
+    genres: ['drama','thriller','romance']
+  },
+  autumn: {
+    label: 'AUTUMN EDITION',
+    description: 'Golden evenings, fresh discoveries and unforgettable movie nights.',
+    ids: [],
+    genres: ['drama','adventure','mystery']
+  },
   valentine: {
     label: 'VALENTINE EDITION',
     description: 'For the hopeless romantics and happy endings.',
@@ -132,13 +144,23 @@ const SEASONAL_COLLECTIONS = {
 };
 
 function getCurrentSeasonalCollection(date = new Date()) {
-  const month = date.getMonth();
-  const day = date.getDate();
-  if (month === 9 || (month === 10 && day <= 5)) return SEASONAL_COLLECTIONS.halloween;
-  if (month === 11 || month === 0) return SEASONAL_COLLECTIONS.winter;
-  if (month === 1) return SEASONAL_COLLECTIONS.valentine;
-  if (month >= 2 && month <= 4) return SEASONAL_COLLECTIONS.spring;
-  return SEASONAL_COLLECTIONS.summer;
+  // Use India Standard Time so every visitor sees the same edition, regardless of device timezone.
+  const parts = new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    month: 'numeric',
+    day: 'numeric'
+  }).formatToParts(date);
+  const month = Number(parts.find(part => part.type === 'month')?.value);
+  const day = Number(parts.find(part => part.type === 'day')?.value);
+
+  // Short event windows take priority over the broader Indian seasonal calendar.
+  if ((month === 10 && day >= 20) || (month === 11 && day <= 5)) return SEASONAL_COLLECTIONS.halloween;
+  if (month === 2 && day >= 7 && day <= 14) return SEASONAL_COLLECTIONS.valentine;
+  if (month === 12 || month <= 2) return SEASONAL_COLLECTIONS.winter;
+  if (month === 3) return SEASONAL_COLLECTIONS.spring;
+  if (month >= 4 && month <= 5) return SEASONAL_COLLECTIONS.summer;
+  if (month >= 6 && month <= 9) return SEASONAL_COLLECTIONS.monsoon;
+  return SEASONAL_COLLECTIONS.autumn;
 }
 
 const INITIAL_CATALOG_PROGRESS = readJsonStorage('qwerty-catalog-progress-v1', {});

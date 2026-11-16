@@ -112,6 +112,10 @@ function QwertyApp({user}){
     return ()=>{cancelled=true;};
   },[user]);
   const [route,setRoute] = useState(()=>parseRoute(window.location.pathname, window.location.search));
+  useEffect(()=>{
+    const payload={event_type:'page_view',path:window.location.pathname};
+    fetch('/api/analytics/track',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',keepalive:true,body:JSON.stringify(payload)}).catch(()=>{});
+  },[route.kind,route.id,route.section,route.query,route.season,route.episode]);
   const [movies,setMovies] = useState(INITIAL_MOVIES);
   const [shows,setShows] = useState(INITIAL_SHOWS);
   const [catalogState,setCatalogState] = useState('loading');
@@ -703,6 +707,7 @@ function AuthGate(){
   const [showAdmin,setShowAdmin]=useState(false),[membersLoading,setMembersLoading]=useState(false);
   const [memberSearch,setMemberSearch]=useState(''),[memberFilter,setMemberFilter]=useState('all');
   const [resetTarget,setResetTarget]=useState(''),[resetPassword,setResetPassword]=useState(''),[busyAction,setBusyAction]=useState('');
+  const [analytics,setAnalytics]=useState(null),[analyticsLoading,setAnalyticsLoading]=useState(false);
 
   const refreshUser=useCallback(async()=>{
     try{
@@ -730,10 +735,23 @@ function AuthGate(){
     try{const response=await fetch('/api/admin/members',{credentials:'same-origin'});const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not load accounts.');setMembers(data.members||[]);}
     finally{setMembersLoading(false);}
   };
+  const loadAnalytics=async()=>{
+    setAnalyticsLoading(true);
+    try{
+      const response=await fetch('/api/admin/analytics',{credentials:'same-origin',cache:'no-store'});
+      const data=await response.json();
+      if(!response.ok)throw new Error(data.error||'Could not load analytics.');
+      setAnalytics(data);
+    }finally{setAnalyticsLoading(false);}
+  };
   useEffect(()=>{
     if(user?.role!=='admin'||!showAdmin) return;
     loadMembers().catch(e=>setAdminError(e.message));
-    const timer=setInterval(()=>loadMembers().catch(e=>setAdminError(e.message)),30000);
+    loadAnalytics().catch(e=>setAdminError(e.message));
+    const timer=setInterval(()=>{
+      loadMembers().catch(e=>setAdminError(e.message));
+      loadAnalytics().catch(e=>setAdminError(e.message));
+    },30000);
     return ()=>clearInterval(timer);
   },[user,showAdmin]);
   const createMember=async(event)=>{
@@ -757,6 +775,7 @@ function AuthGate(){
   });
   const isOnline=member=>Boolean(member.last_seen)&&Date.now()-new Date(member.last_seen).getTime()<90000;
   const onlineCount=members.filter(isOnline).length;
+  const hourlyMax=Math.max(1,...(analytics?.hourlyTraffic||[]).map(slot=>slot.views));
   const activeCount=members.filter(member=>member.active).length,disabledCount=members.length-activeCount;
 
   if(user&&user.role!=='admin'&&Date.now()<1794767400000)return <MaintenanceScreen/>;
@@ -772,7 +791,7 @@ function AuthGate(){
   </form></div>;
   return <><div className="q-session-bar"><span>Signed in as <b>{user.id}</b>{user.role==='admin'?' · Owner':''}</span><div>{user.role==='admin'&&<button onClick={()=>setShowAdmin(v=>!v)}>{showAdmin?'Close admin':'Manage access'}</button>}<button onClick={logout}>Log out</button></div></div>
     {showAdmin&&user.role==='admin'&&<section className="q-admin-panel">
-      <div className="q-admin-topline"><div><span className="q-eyebrow">GRAND LINE QUARTERDECK</span><h2>Access management</h2><p>Manage invitations, credentials and account access from one place.</p></div><div className="q-admin-top-actions"><span className="q-admin-owner"><span className="q-admin-live-dot"/> OWNER MODE</span><button className="q-admin-refresh" onClick={()=>loadMembers().catch(e=>setAdminError(e.message))} disabled={membersLoading}>{membersLoading?<LoaderCircle className="spin" size={14}/>:<span>↻</span>} Refresh</button></div></div>
+      <div className="q-admin-topline"><div><span className="q-eyebrow">GRAND LINE QUARTERDECK</span><h2>Access management</h2><p>Manage invitations, credentials and account access from one place.</p></div><div className="q-admin-top-actions"><span className="q-admin-owner"><span className="q-admin-live-dot"/> OWNER MODE</span><button className="q-admin-refresh" onClick={()=>{loadMembers().catch(e=>setAdminError(e.message));loadAnalytics().catch(e=>setAdminError(e.message));}} disabled={membersLoading||analyticsLoading}>{membersLoading||analyticsLoading?<LoaderCircle className="spin" size={14}/>:<span>↻</span>} Refresh</button></div></div>
       <div className="q-admin-stats"><article className="q-admin-stat"><span>Total members</span><strong>{members.length}</strong><small>Registered crew accounts</small></article><article className="q-admin-stat"><span>Enabled accounts</span><strong className="q-stat-active">{activeCount}</strong><small>Allowed to sign in</small></article><article className="q-admin-stat"><span>Online now</span><strong className="q-stat-online">{onlineCount}</strong><small>Seen in the last 90 seconds</small></article><article className="q-admin-stat"><span>Disabled accounts</span><strong className="q-stat-disabled">{disabledCount}</strong><small>Access currently blocked</small></article></div>
       <div className="q-admin-workspace">
         <section className="q-admin-create-card"><div className="q-admin-section-title"><span className="q-admin-section-icon">＋</span><div><h3>Create an invitation</h3><p>Issue a new private Access ID.</p></div></div>
@@ -793,6 +812,32 @@ function AuthGate(){
           </article>)}</div>}
         </section>
       </div>
+      <section className="q-admin-analytics">
+        <div className="q-admin-analytics-heading"><div><span className="q-eyebrow">INTELLIGENCE & ACTIVITY</span><h3>Grand Line analytics</h3><p>Account-level engagement and page traffic. All times are India Standard Time.</p></div><span className="q-admin-live-label"><i/> Updates every 30 seconds</span></div>
+        <div className="q-admin-analytics-stats">
+          <article className="q-admin-stat"><span>Unique visitors · 7 days</span><strong>{analytics?.uniqueVisitors7d??'—'}</strong><small>Distinct registered accounts</small></article>
+          <article className="q-admin-stat"><span>Page views · 30 days</span><strong>{analytics?.pageViews30d??'—'}</strong><small>Recorded page visits</small></article>
+          <article className="q-admin-stat"><span>Daily active accounts</span><strong>{analytics?.dailyActive??'—'}</strong><small>Unique accounts today</small></article>
+          <article className="q-admin-stat"><span>Monthly active accounts</span><strong>{analytics?.monthlyActive??'—'}</strong><small>Unique accounts · 30 days</small></article>
+        </div>
+        <div className="q-admin-analytics-grid">
+          <article className="q-admin-chart-card"><div className="q-admin-chart-heading"><div><h4>Traffic by hour</h4><p>Page views across the last 7 days · IST</p></div><b>{analytics?.pageViews7d??'—'} views</b></div>
+            {analyticsLoading&&!analytics?<div className="q-admin-analytics-empty">Gathering traffic data…</div>:<div className="q-admin-hour-chart">{(analytics?.hourlyTraffic||[]).map((slot,index)=><div className="q-admin-hour-col" key={slot.hour} title={slot.hour+': '+slot.views+' views'}><div className="q-admin-hour-track"><i style={{height:(slot.views/hourlyMax*100)+'%'}}/></div>{index%3===0&&<small>{slot.hour}</small>}</div>)}</div>}
+          </article>
+          <article className="q-admin-chart-card"><div className="q-admin-chart-heading"><div><h4>Daily traffic</h4><p>Page views · last 7 days</p></div></div>
+            <div className="q-admin-daily-chart">{(analytics?.dailyTraffic||[]).map(day=><div className="q-admin-day-col" key={day.date}><b>{day.views}</b><i style={{height:(day.views/Math.max(1,...(analytics?.dailyTraffic||[]).map(item=>item.views))*100)+'%'}}/><small>{day.label}</small></div>)}</div>
+          </article>
+        </div>
+        <div className="q-admin-analytics-grid q-admin-analytics-lists">
+          <article className="q-admin-chart-card"><div className="q-admin-chart-heading"><div><h4>Most visited pages</h4><p>Popular destinations · last 30 days</p></div></div>
+            {(analytics?.topPages||[]).length?<div className="q-admin-top-pages">{analytics.topPages.map(page=><div key={page.path}><span title={page.path}>{page.path}</span><b>{page.views}</b></div>)}</div>:<div className="q-admin-analytics-empty">Page traffic will appear after accounts start using Grand Line.</div>}
+          </article>
+          <article className="q-admin-chart-card"><div className="q-admin-chart-heading"><div><h4>Recent account activity</h4><p>Each login is a separate account, not a profile</p></div><b>{analytics?.activeNow??0} online</b></div>
+            {(analytics?.accounts||[]).length?<div className="q-admin-activity-list">{analytics.accounts.slice(0,8).map(account=><div key={account.user_id}><span className={account.online?'q-admin-activity-dot online':'q-admin-activity-dot'}/><span><b>{account.username}</b><small>{account.role==='admin'?'Administrator':'Viewer'} · {account.last_seen?new Date(account.last_seen).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'}):'No activity recorded'}</small></span><em>{account.online?'Online':account.active?'Offline':'Disabled'}</em></div>)}</div>:<div className="q-admin-analytics-empty">No account activity yet.</div>}
+          </article>
+        </div>
+        <p className="q-admin-privacy-note">Privacy: analytics records account ID, page path and timestamp only. No IP addresses, fingerprints, passwords or search terms are collected.</p>
+      </section>
       <div className="q-admin-footnote"><span>🔒</span> Passwords are managed securely by Supabase Auth. Grand Line never displays existing passwords.</div>
     </section>}
     <QwertyApp user={user}/>

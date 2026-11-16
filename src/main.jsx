@@ -485,7 +485,9 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
   const selectedHistoryKey=selected?titleIdentity(selected):'';
   useEffect(()=>{
     if(route.kind!=='detail'||!selected||!selectedHistoryKey)return;
-    setRecentTitles(previous=>[{key:selectedHistoryKey,title:makeTitleSnapshot(selected),watchedAt:Date.now(),season:selected.mediaType==='tv'?season:1,episode:selected.mediaType==='tv'?episode:1},...previous.filter(entry=>entry.key!==selectedHistoryKey)].slice(0,30));
+    // Keep the local Continue Watching list and the server-side profile history in sync.
+    // Recommendations read only the server-side history, so this write is essential.
+    recordRecent(selected,selected.mediaType==='tv'?season:1,selected.mediaType==='tv'?episode:1);
   },[route.kind,route.id,selectedHistoryKey,season,episode]);
   const listForRoute = useMemo(()=>{
     if(route.kind==='settings') return [];

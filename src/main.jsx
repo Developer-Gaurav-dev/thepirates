@@ -240,6 +240,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
   },[menuOpen]);
   const [season,setSeason] = useState(route.season||1);
   const [episode,setEpisode] = useState(route.episode||1);
+  const [playbackServer,setPlaybackServer] = useState(()=>{try{return localStorage.getItem('grand-line-server:'+profile.id)||'Nitro - [Multi-Lang]';}catch{return 'Nitro - [Multi-Lang]';}});
   const [systemReducedMotion,setSystemReducedMotion] = useState(()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   useEffect(()=>{const media=window.matchMedia('(prefers-reduced-motion: reduce)');const update=()=>setSystemReducedMotion(media.matches);media.addEventListener('change',update);return ()=>media.removeEventListener('change',update);},[]);
   const [preferences,setPreferences]=useState(()=>{
@@ -541,12 +542,11 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
     navigate(path);
   };
   const playerId=selected?(selected.tmdbId||selected.imdbId||route.id):'';
-  // Ask Nxsha to open Nitro first, while keeping its other providers available as fallbacks.
-  // Do not set one_server=true: that would disable fallback providers when Nitro fails.
-  const preferredServer = encodeURIComponent('Nitro - [Multi-Lang]');
+  // Provider selection is passed to Nxsha; an empty selection lets its automatic choice run.
+  const serverQuery = playbackServer ? `server=${encodeURIComponent(playbackServer)}&` : '';
   const playerUrl=selected? (selected.mediaType==='tv'
-    ?`https://nxsha.space/embed/tv/${encodeURIComponent(playerId)}/${season}/${episode}?server=${preferredServer}&disable_dl_button=true&disable_app_ad=true&color=%23a77bff`
-    :`https://nxsha.space/embed/movie/${encodeURIComponent(playerId)}?server=${preferredServer}&disable_dl_button=true&disable_app_ad=true&color=%23a77bff`):'';
+    ?`https://nxsha.space/embed/tv/${encodeURIComponent(playerId)}/${season}/${episode}?${serverQuery}disable_dl_button=true&disable_app_ad=true&color=%23a77bff`
+    :`https://nxsha.space/embed/movie/${encodeURIComponent(playerId)}?${serverQuery}disable_dl_button=true&disable_app_ad=true&color=%23a77bff`):'';
 
   const submitSearch=(e)=>{e?.preventDefault();navigate(`/search?q=${encodeURIComponent(query.trim())}`);};
   const updateEpisode=(which,value)=>{
@@ -652,6 +652,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
       <section className="q-player-area" id="q-player" style={{'--detail-backdrop':`url(${selected.backdrop||selected.poster||''})`}}>
         <div className="q-section-head"><div><h2>Take a seat.</h2><p>{selected.mediaType==='tv'?'Season '+season+', episode '+episode:selected.name}</p></div><span className="q-provider"><Play size={13}/> External player</span></div>
 
+        <div className="q-server-picker"><label htmlFor="q-playback-server">Playback server</label><select id="q-playback-server" value={playbackServer} onChange={event=>{const value=event.target.value;setPlaybackServer(value);try{localStorage.setItem('grand-line-server:'+profile.id,value);}catch{}}}><option value="">Auto · Best available</option><option value="Nitro - [Multi-Lang]">Nitro · Multi-language (recommended)</option><option value="ShowNitro">ShowNitro</option><option value="Mahalala">Mahalala</option><option value="Multi-bill">Multi-bill</option><option value="AwsPly">AwsPly</option><option value="Citadel">Citadel</option></select><span>Choose a provider; Auto lets the player decide.</span></div>
         <div className="q-iframe-wrap"><iframe key={playerUrl} src={playerUrl} title={`Watch ${selected.name}`} sandbox="allow-scripts allow-same-origin allow-forms allow-presentation allow-orientation-lock" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="no-referrer"/></div>
         {selected.mediaType==='tv'&&<div className="q-tv-browser"><div className="q-tv-toolbar"><div className="q-tv-count"><strong>{tmdbShowInfo?.number_of_seasons ?? '—'}</strong><span>Seasons</span><i>·</i><strong>{tmdbSeasonInfo?.episodes?.length ?? '—'}</strong><span>Selected season</span><i>·</i><strong>{(tmdbShowInfo?.seasons||[]).reduce((total,item)=>total+(Number(item.episode_count)||0),0)||'—'}</strong><span>Total episodes</span></div><label>Season <select value={season} onChange={e=>updateEpisode('season',e.target.value)}>{(tmdbShowInfo?.seasons||[]).filter(item=>item.season_number>0).map(item=><option key={item.id||item.season_number} value={item.season_number}>Season {item.season_number} · {item.episode_count} episodes</option>)}</select></label><label>Episode <input type="number" min="1" max={tmdbSeasonInfo?.episodes?.length||999} value={episode} onChange={e=>updateEpisode('episode',e.target.value)}/></label><button type="button" className="q-episode-step" onClick={()=>updateEpisode('episode',episode-1)} disabled={episode<=1}>Previous</button><button type="button" className="q-episode-step" onClick={()=>updateEpisode('episode',episode+1)} disabled={Boolean(tmdbSeasonInfo?.episodes?.length&&episode>=tmdbSeasonInfo.episodes.length)}>Next episode <ChevronRight size={14}/></button></div><div className="q-tv-episode-list"><div className="q-tv-list-heading"><strong>Season {season} episodes</strong><span>{tmdbSeasonState==='loading'?'Loading episodes…':tmdbSeasonInfo?.episodes?.length?tmdbSeasonInfo.episodes.length+' episodes':'Episode guide unavailable'}</span></div>{(tmdbSeasonInfo?.episodes||[]).map(item=><button type="button" key={item.id||item.episode_number} className={Number(episode)===item.episode_number?'q-tv-episode active':'q-tv-episode'} onClick={()=>updateEpisode('episode',item.episode_number)}><span className="q-tv-episode-number">{item.episode_number}</span>{item.still_path?<img src={'https://image.tmdb.org/t/p/w300'+item.still_path} alt=""/>:<span className="q-tv-no-still">GRAND LINE</span>}<span className="q-tv-episode-copy"><strong>{item.name||'Episode '+item.episode_number}</strong><small>{item.air_date||'Release date unavailable'}{item.runtime?' · '+item.runtime+' min':''}</small><span>{item.overview||'No episode description available.'}</span></span><span className="q-tv-play"><Play size={15} fill="currentColor"/></span></button>)}</div></div>}
         <p className="q-fineprint"><Info size={13}/> Playback availability depends on Nxsha and its third-party providers. Only embed content you are authorized to access or make available.</p>

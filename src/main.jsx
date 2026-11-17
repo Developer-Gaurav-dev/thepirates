@@ -541,9 +541,12 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
     navigate(path);
   };
   const playerId=selected?(selected.tmdbId||selected.imdbId||route.id):'';
+  // Ask Nxsha to open Nitro first, while keeping its other providers available as fallbacks.
+  // Do not set one_server=true: that would disable fallback providers when Nitro fails.
+  const preferredServer = encodeURIComponent('Nitro - [Multi-Lang]');
   const playerUrl=selected? (selected.mediaType==='tv'
-    ?`https://nxsha.space/embed/tv/${encodeURIComponent(playerId)}/${season}/${episode}?disable_dl_button=true&disable_app_ad=true&color=%23a77bff`
-    :`https://nxsha.space/embed/movie/${encodeURIComponent(playerId)}?disable_dl_button=true&disable_app_ad=true&color=%23a77bff`):'';
+    ?`https://nxsha.space/embed/tv/${encodeURIComponent(playerId)}/${season}/${episode}?server=${preferredServer}&disable_dl_button=true&disable_app_ad=true&color=%23a77bff`
+    :`https://nxsha.space/embed/movie/${encodeURIComponent(playerId)}?server=${preferredServer}&disable_dl_button=true&disable_app_ad=true&color=%23a77bff`):'';
 
   const submitSearch=(e)=>{e?.preventDefault();navigate(`/search?q=${encodeURIComponent(query.trim())}`);};
   const updateEpisode=(which,value)=>{

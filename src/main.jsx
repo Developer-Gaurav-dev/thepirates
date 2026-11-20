@@ -556,8 +556,10 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
   const movieDownloadUrl=selected?.mediaType==='movie'&&playerId
     ? `https://nxsha.space/dl/movie/${encodeURIComponent(playerId)}`
     : '';
-  // Keep TV episode links on the confirmed embed route until Nxsha's TV /dl route is verified.
-  const episodeDownloadUrl=(episodeNumber)=>providerEmbedUrl(season,episodeNumber);
+  // Nxsha TV downloads use the matching /dl/tv/{TMDB_ID}/{season}/{episode} route.
+  const episodeDownloadUrl=(episodeNumber)=>selected?.mediaType==='tv'&&playerId
+    ? `https://nxsha.space/dl/tv/${encodeURIComponent(playerId)}/${season}/${episodeNumber}`
+    : '';
 
   const submitSearch=(e)=>{e?.preventDefault();navigate(`/search?q=${encodeURIComponent(query.trim())}`);};
   const updateEpisode=(which,value)=>{

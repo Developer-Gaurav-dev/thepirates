@@ -26,7 +26,8 @@ export function watchlistTitle(key, value) {
   return title;
 }
 
-export async function handleWatchlist(req, res, { requireActive, send, supabase }) {
+export async function handleWatchlist(req, res, dependencies) {
+  const { requireActive, send, supabase } = dependencies;
   if (!['GET', 'PUT', 'DELETE'].includes(req.method)) return send(res, 405, { error: 'Method not allowed.' }, { Allow: 'GET, PUT, DELETE' });
   try {
     const session = await requireActive(req, res);

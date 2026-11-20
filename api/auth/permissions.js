@@ -92,7 +92,7 @@ export default async function handler(req, res) {
     const {data:savedCount,error:replaceError}=await supabase.rpc('qwerty_replace_member_permissions',{
       actor_id:admin.user.id,member_id:member.user_id,new_rules:rules
     });
-    if(replaceError)return send(res,503,{error:'Could not confirm saved permissions. Apply the content-control SQL migration, then retry.'});
+    if(replaceError)return send(res,503,{error:'Could not confirm saved permissions. Reload before retrying and verify the content-control SQL migration is applied.'});
     const {error:updateError}=await supabase.from('qwerty_members').update({
       content_settings:settings,content_expires_at:expiresAt?.toISOString()||null
     }).eq('user_id',member.user_id);

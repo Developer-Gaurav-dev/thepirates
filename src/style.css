@@ -1024,3 +1024,81 @@ html,body,#root,.q-app,.q-auth-screen,.q-auth-screen *,
 button,input,select,textarea,option{
   font-family:"Comic Sans MS","Comic Sans",cursive !important;
 }
+
+
+/* DOWNLOAD ACTIONS — clearer hierarchy and a stronger Grand Line arcade treatment */
+.q-app .q-download-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 18px;
+  padding: 13px 15px;
+  border: 1px solid #52648c;
+  border-left: 3px solid var(--cabinet-cyan, #55f6d2);
+  border-radius: 3px;
+  background: linear-gradient(110deg, #14223b 0%, #10182b 72%);
+  box-shadow: 4px 4px 0 #050812;
+}
+.q-app .q-download-actions > span {
+  color: #b6c2d9;
+  font-size: 15px !important;
+  line-height: 1.35;
+}
+.q-app .q-download-button {
+  min-height: 44px;
+  gap: 10px;
+  padding: 10px 16px;
+  border: 2px solid #baffef !important;
+  border-radius: 3px !important;
+  background: linear-gradient(180deg, #72ffe0 0%, #35d9bd 100%) !important;
+  color: #07121c !important;
+  box-shadow: 3px 3px 0 #050812, inset 0 1px #ffffff99;
+  font-size: 17px !important;
+  font-weight: 800 !important;
+  letter-spacing: .015em;
+  text-decoration: none !important;
+  transition: transform .15s ease, box-shadow .15s ease, filter .15s ease;
+}
+.q-app .q-download-button svg { color: #071b28 !important; }
+.q-app .q-download-button:hover {
+  border-color: #fff !important;
+  background: linear-gradient(180deg, #a5ffe9 0%, #55f6d2 100%) !important;
+  color: #07121c !important;
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0 #050812, 0 0 16px #55f6d255;
+  filter: saturate(1.08);
+}
+.q-app .q-download-button:focus-visible {
+  outline: 3px solid #fff0a8;
+  outline-offset: 3px;
+}
+.q-app .q-episode-download {
+  min-width: 132px;
+  min-height: 42px;
+  align-self: center;
+  justify-content: space-between;
+  padding: 8px 11px;
+  font-size: 15px !important;
+}
+.q-app .q-tv-episode-row {
+  gap: 13px;
+  padding: 12px 0;
+}
+.q-app .q-tv-episode-row .q-tv-episode {
+  border-radius: 3px !important;
+}
+@media (max-width: 680px) {
+  .q-app .q-download-actions {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+  }
+  .q-app .q-download-actions .q-download-button { width: 100%; }
+  .q-app .q-episode-download {
+    width: calc(100% - 38px);
+    min-width: 0;
+    margin-left: 38px;
+    align-self: flex-start;
+  }
+}

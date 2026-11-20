@@ -182,6 +182,7 @@ try {
   assert.equal(await page.getByLabel('Password', { exact: true }).getAttribute('type'), 'text');
   await page.getByRole('button', { name: 'Log in', exact: true }).click();
   await page.getByRole('button', { name: 'Log out', exact: true }).waitFor();
+  await page.getByRole('button', { name: /test_owner/ }).click();
   await page.getByRole('heading', { name: 'Voyage Home', exact: true }).waitFor();
   assert.equal(await page.locator('.q-app').getAttribute('data-theme'), 'violet', 'legacy Daylight migrates to the Midnight default');
   assert.equal(await page.locator('.q-app').getAttribute('data-card-density'), 'compact', 'theme migration preserves other preferences');

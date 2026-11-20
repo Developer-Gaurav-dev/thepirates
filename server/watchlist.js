@@ -26,7 +26,8 @@ export function watchlistTitle(key, value) {
   return title;
 }
 
-export async function handleWatchlist(req, res, { requireActive, send, supabase }) {
+export async function handleWatchlist(req, res, dependencies) {
+  const { requireActive, send, supabase } = dependencies;
   if (!['GET', 'PUT', 'DELETE'].includes(req.method)) return send(res, 405, { error: 'Method not allowed.' }, { Allow: 'GET, PUT, DELETE' });
   try {
     const session = await requireActive(req, res);
@@ -39,8 +40,8 @@ export async function handleWatchlist(req, res, { requireActive, send, supabase 
     const {data:profile,error:profileError}=await supabase.from('qwerty_profiles').select('id').eq('id',profileId).eq('user_id',userId).maybeSingle();
     if(profileError) return send(res,503,{error:'Could not verify profile.'});
     if(!profile) return send(res,404,{error:'Profile not found.'});
-    const { requireProfileAccess } = await import('./auth.js');
-    if (!await requireProfileAccess(req,res,userId,profileId)) return;
+    const checkProfileAccess = dependencies.requireProfileAccess || (await import('./auth.js')).requireProfileAccess;
+    if (!await checkProfileAccess(req,res,userId,profileId)) return;
     if (req.method === 'GET') {
       const cursor = req.query?.after;
       if (cursor !== undefined && !validWatchlistKey(cursor)) return send(res, 400, { error: 'Invalid watchlist cursor.' });

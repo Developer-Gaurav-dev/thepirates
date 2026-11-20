@@ -114,6 +114,11 @@ try {
     }
     if (url.pathname === '/api/auth/login') { signedIn = true; return json({ user }); }
     if (url.pathname === '/api/auth/logout') { signedIn = false; return json({ ok: true }); }
+    if (url.pathname === '/api/profiles') {
+      if (req.method() === 'GET') return json({ profiles: [{ id: 'profile-test', name: 'test_owner', avatar: 'blue', isKids: false, isPrimary: true, hasPassword: false }] });
+      if (req.method() === 'POST' && req.postDataJSON()?.action === 'unlock') return json({ ok: true, token: 'fixture-profile-access' });
+      return json({ ok: true });
+    }
     if (url.pathname === '/api/auth/permissions') return json({ unrestricted: role === 'admin', rules: permissionRules });
     if (url.pathname === '/api/admin/members') {
       if (req.method() === 'GET') return json({ members });
@@ -177,6 +182,7 @@ try {
   assert.equal(await page.getByLabel('Password', { exact: true }).getAttribute('type'), 'text');
   await page.getByRole('button', { name: 'Log in', exact: true }).click();
   await page.getByRole('button', { name: 'Log out', exact: true }).waitFor();
+  await page.getByRole('button', { name: /test_owner/ }).click();
   await page.getByRole('heading', { name: 'Voyage Home', exact: true }).waitFor();
   assert.equal(await page.locator('.q-app').getAttribute('data-theme'), 'violet', 'legacy Daylight migrates to the Midnight default');
   assert.equal(await page.locator('.q-app').getAttribute('data-card-density'), 'compact', 'theme migration preserves other preferences');

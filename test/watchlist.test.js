@@ -13,11 +13,11 @@ function endpoint(method, body, { account = 'user-a', session = true, rows = [],
   const calls = [];
   const res = {};
   const queryFor = table => {
-    const query = { then(resolve) {
-      const result = table === 'qwerty_profiles'
-        ? { data: { id: 'profile-a' }, error: null }
-        : { data: rows, error: dbError };
-      return Promise.resolve(result).then(resolve);
+    const resultForTable = () => table === 'qwerty_profiles'
+      ? { data: { id: 'profile-a' }, error: null }
+      : { data: rows, error: dbError };
+    const query = { maybeSingle: async () => resultForTable(), then(resolve) {
+      return Promise.resolve(resultForTable()).then(resolve);
     } };
     for (const operation of ['select', 'eq', 'gt', 'order', 'limit', 'delete', 'upsert']) {
       query[operation] = (...args) => { calls.push([table, operation, ...args]); return query; };

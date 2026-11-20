@@ -11,17 +11,39 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
 
 function endpoint(method, body, { account = 'user-a', session = true, rows = [], dbError = null } = {}) {
   const calls = [];
-  const query = { then(resolve) { return Promise.resolve({ data: rows, error: dbError }).then(resolve); } };
-  for (const operation of ['select', 'eq', 'gt', 'order', 'limit', 'delete', 'upsert']) query[operation] = (...args) => { calls.push([operation, ...args]); return query; };
   const res = {};
+  const queryFor = table => {
+    const query = { then(resolve) {
+      const result = table === 'qwerty_profiles'
+        ? { data: { id: 'profile-a' }, error: null }
+        : { data: rows, error: dbError };
+      return Promise.resolve(result).then(resolve);
+    } };
+    for (const operation of ['select', 'eq', 'gt', 'order', 'limit', 'delete', 'upsert']) {
+      query[operation] = (...args) => { calls.push([table, operation, ...args]); return query; };
+    }
+    return query;
+  };
   const dependencies = {
     requireActive: async () => session ? { user: { id: 'user-a' } } : null,
+    requireProfileAccess: async () => true,
     send: (_res, status, result) => { res.status = status; res.body = result; },
-    supabase: { from: table => { calls.push(['from', table]); return query; } },
+    supabase: { from: table => { calls.push(['from', table]); return queryFor(table); } },
   };
-  const req = { method, body, headers: { 'x-qwerty-account': account, 'content-type': 'application/json' }, query: {} };
+  const req = {
+    method,
+    body: body && typeof body === 'object' ? { ...body, profileId: body.profileId || 'profile-a' } : body,
+    headers: { 'x-qwerty-account': account, 'x-profile-access': 'test-profile-proof', 'content-type': 'application/json' },
+    query: { profileId: 'profile-a' },
+  };
   return { req, res, calls, run: () => handleWatchlist(req, res, dependencies) };
 }
+
+const createStore = options => createWatchlistStore({
+  profileId: 'profile-a',
+  profileAccessToken: 'test-profile-proof',
+  ...options,
+});
 
 test('watchlist validates identities and bounds snapshots at the server boundary', () => {
   assert.equal(validWatchlistKey(key), true);
@@ -41,19 +63,22 @@ test('watchlist server uses session identity and never the supplied user ID', as
   assert.equal(request.res.status, 200);
   const upsert = request.calls.find(call => call[0] === 'upsert');
   assert.equal(upsert[1].user_id, 'user-a');
-  assert.equal(upsert[2].onConflict, 'user_id,title_key');
+  assert.equal(upsert[2].onConflict, 'user_id,profile_id,title_key');
+  assert.equal(upsert[1].profile_id, 'profile-a');
   assert.equal(upsert[1].title_key, key);
 });
 
 test('GET and DELETE are scoped to the authenticated user and deletion to one key', async () => {
   const read = endpoint('GET', null, { rows: [{ title_key: key, title }] });
   await read.run();
-  assert.ok(read.calls.some(call => call[0] === 'eq' && call[1] === 'user_id' && call[2] === 'user-a'));
+  assert.ok(read.calls.some(call => call[0] === 'qwerty_watchlist' && call[1] === 'eq' && call[2] === 'user_id' && call[3] === 'user-a'));
+  assert.ok(read.calls.some(call => call[0] === 'qwerty_watchlist' && call[1] === 'eq' && call[2] === 'profile_id' && call[3] === 'profile-a'));
   assert.deepEqual(read.res.body.entries, [{ key, title }]);
   const remove = endpoint('DELETE', { key, user_id: 'other-user' });
   await remove.run();
-  assert.ok(remove.calls.some(call => call[0] === 'eq' && call[1] === 'user_id' && call[2] === 'user-a'));
-  assert.ok(remove.calls.some(call => call[0] === 'eq' && call[1] === 'title_key' && call[2] === key));
+  assert.ok(remove.calls.some(call => call[0] === 'qwerty_watchlist' && call[1] === 'eq' && call[2] === 'user_id' && call[3] === 'user-a'));
+  assert.ok(remove.calls.some(call => call[0] === 'qwerty_watchlist' && call[1] === 'eq' && call[2] === 'profile_id' && call[3] === 'profile-a'));
+  assert.ok(remove.calls.some(call => call[0] === 'qwerty_watchlist' && call[1] === 'eq' && call[2] === 'title_key' && call[3] === key));
 });
 
 test('stale account requests and unauthenticated users never touch the watchlist', async () => {
@@ -75,7 +100,7 @@ test('watchlist database errors remain recoverable without leaking database deta
 test('same-title rapid clicks serialize into PUT then DELETE', async () => {
   const firstWrite = deferred();
   const calls = [];
-  const store = createWatchlistStore({ accountId: 'user-a', fetcher: async (_url, options) => {
+  const store = createStore({ accountId: 'user-a', fetcher: async (_url, options) => {
     calls.push(options);
     if (!options.method) return response({ entries: [] });
     if (options.method === 'PUT') return firstWrite.promise;
@@ -181,7 +206,7 @@ test('all watchlist pages load and StrictMode reconnect does not dispose the sto
   const releaseCalls = [];
   const store = createWatchlistStore({ accountId: 'user-a', fetcher: async url => {
     releaseCalls.push(url);
-    return response(url.includes('?') ? { entries: [{ key: 'tv:tmdb:550', title: { ...title, mediaType: 'tv' } }] } : { entries: [{ key, title }], nextCursor: key });
+    return response(url.includes('&after=') ? { entries: [{ key: 'tv:tmdb:550', title: { ...title, mediaType: 'tv' } }] } : { entries: [{ key, title }], nextCursor: key });
   } });
   const release = store.retain();
   release();

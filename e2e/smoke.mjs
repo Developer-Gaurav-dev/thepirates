@@ -114,6 +114,11 @@ try {
     }
     if (url.pathname === '/api/auth/login') { signedIn = true; return json({ user }); }
     if (url.pathname === '/api/auth/logout') { signedIn = false; return json({ ok: true }); }
+    if (url.pathname === '/api/profiles') {
+      if (req.method() === 'GET') return json({ profiles: [{ id: 'profile-test', name: 'test_owner', avatar: 'blue', isKids: false, isPrimary: true, hasPassword: false }] });
+      if (req.method() === 'POST' && req.postDataJSON()?.action === 'unlock') return json({ ok: true, token: 'fixture-profile-access' });
+      return json({ ok: true });
+    }
     if (url.pathname === '/api/auth/permissions') return json({ unrestricted: role === 'admin', rules: permissionRules });
     if (url.pathname === '/api/admin/members') {
       if (req.method() === 'GET') return json({ members });

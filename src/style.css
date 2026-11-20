@@ -225,6 +225,23 @@ p { line-height: 1.6; }
 .q-tv-episode-copy small, .q-tv-episode-copy > span { color: var(--q-muted); font-size: 11px; line-height: 1.5; }
 .q-tv-episode-copy > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .q-tv-play { color: var(--q-accent); }
+
+.q-tv-episode-row { display: flex; align-items: stretch; gap: 10px; border-top: 1px solid var(--q-line); padding: 9px 0; }
+.q-tv-episode-row:first-of-type { border-top: 0; }
+.q-tv-episode-row .q-tv-episode { flex: 1; min-width: 0; border: 1px solid transparent; border-radius: 8px; }
+.q-tv-episode-row .q-tv-episode + .q-tv-episode { border-top-color: transparent; }
+.q-download-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
+.q-download-actions > span { color: var(--q-muted); font-size: 11px; line-height: 1.5; }
+.q-download-button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 40px; padding: 9px 13px; border: 1px solid var(--q-line); border-radius: 8px; background: var(--q-surface); color: var(--q-text); text-decoration: none; font: inherit; font-size: 12px; font-weight: 650; white-space: nowrap; transition: border-color .15s ease, background .15s ease, transform .15s ease; }
+.q-download-button:hover { border-color: var(--q-accent); background: var(--q-tint); transform: translateY(-1px); }
+.q-download-button svg { flex-shrink: 0; color: var(--q-accent); }
+.q-episode-download { align-self: center; flex-shrink: 0; }
+@media (max-width: 680px) {
+  .q-tv-episode-row { flex-direction: column; gap: 7px; }
+  .q-tv-episode-row .q-tv-episode { width: 100%; padding-inline: 7px; }
+  .q-episode-download { align-self: flex-start; margin-left: 38px; }
+  .q-download-actions { align-items: flex-start; flex-direction: column; }
+}
 .q-settings-layout { max-width: 1050px; }
 .q-settings-section { background: var(--q-surface); border: 1px solid var(--q-line); padding: 26px; border-radius: 12px; margin-bottom: 18px; }
 .q-settings-section-head { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 24px; }

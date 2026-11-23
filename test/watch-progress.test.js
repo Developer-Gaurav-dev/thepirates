@@ -141,6 +141,30 @@ test('watching saves derive account identity from session and preserve exact ser
   assert.equal(calls.filter(call => call.url.pathname.endsWith('/qwerty_save_watch_progress')).length, 1);
 });
 
+test('long-running series progress saves episode 1167 without truncation and rejects invalid numbers', async t => {
+  const series = { ...title, tmdbId: '37854', mediaType: 'tv' };
+  const body = { ...validBody(), key: 'tv:tmdb:37854', title: series, season: 23, episode: 1167 };
+  for (const episode of [1167, 10000]) assert.equal(watchingRecord({ ...body, episode }).episode, episode);
+  let writes = 0;
+  mockApi(t, (url, options) => {
+    if (url.pathname.endsWith('/qwerty_save_watch_progress')) {
+      const saved = JSON.parse(options.body); writes++;
+      assert.equal(saved.owner_id, account); assert.equal(saved.target_profile, profileId);
+      assert.equal(saved.target_season, 23); assert.equal(saved.target_episode, 1167);
+      return Response.json({ ...row, title_key: body.key, title: series, season: 23, episode: 1167 });
+    }
+    assert.equal(url.pathname, '/rest/v1/qwerty_recommendation_cache');
+    return new Response(null, { status: 204 });
+  });
+  const res = response(); await watchingApi(request('POST', body), res);
+  assert.equal(res.code, 200); assert.equal(res.body.entry.episode, 1167);
+  for (const episode of [10001, 1167.5, '1167', 0, -1]) {
+    const rejected = response(); await watchingApi(request('POST', { ...body, episode }), rejected);
+    assert.equal(rejected.code, 400);
+  }
+  assert.equal(writes, 1);
+});
+
 test('stale cross-device writes return a conflict without replacing current state', async t => {
   let writes = 0;
   mockApi(t, (url, options) => { assert.equal(url.pathname, '/rest/v1/rpc/qwerty_save_watch_progress'); writes++; assert.equal(options.method, 'POST'); return Response.json(null); });

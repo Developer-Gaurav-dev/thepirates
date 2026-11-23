@@ -1,5 +1,6 @@
 import { watchlistTitle } from './watchlist.js';
 import { validRecordId } from './platform.js';
+import { MAX_EPISODE } from '../src/lib/episodes.js';
 
 export const validWatchingKey = key => typeof key === 'string' && /^(movie|tv):(tmdb:[1-9]\d{0,11}|imdb:tt\d{6,12})$/.test(key);
 
@@ -9,7 +10,7 @@ export function watchingRecord(body) {
   if (!title) throw new Error('A title snapshot is required.');
   const tv = body.key.startsWith('tv:');
   const season = tv ? body.season : 0, episode = tv ? body.episode : 0;
-  if (!Number.isInteger(season) || !Number.isInteger(episode) || (tv && (season < 1 || season > 99 || episode < 1 || episode > 999))) throw new Error('Choose a valid season and episode.');
+  if (!Number.isInteger(season) || !Number.isInteger(episode) || (tv && (season < 1 || season > 99 || episode < 1 || episode > MAX_EPISODE))) throw new Error('Choose a valid season and episode.');
   if (!Number.isInteger(body.progressSeconds) || body.progressSeconds < 0 || body.progressSeconds > 86400
     || (body.durationSeconds !== null && (!Number.isInteger(body.durationSeconds) || body.durationSeconds < 1 || body.durationSeconds > 86400 || body.progressSeconds > body.durationSeconds))) throw new Error('Enter a valid playback position.');
   if (typeof body.completed !== 'boolean' || typeof body.dismissed !== 'boolean' || !['manual', 'provider'].includes(body.source)) throw new Error('Invalid watching state.');

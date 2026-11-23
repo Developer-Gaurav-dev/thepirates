@@ -48,6 +48,15 @@ test('round-trips route builder inputs', () => {
   assert.equal(routeToPath('tv', 'bad-id', 1, 2), null);
 });
 
+test('long-running series episode routes preserve numbers above 999 within storage capacity', () => {
+  for (const episode of [999, 1000, 1167, 10000]) {
+    const path = `/tv/37854/23/${episode}`;
+    assert.equal(routeToPath('tv', '37854', 23, episode), path);
+    assert.deepEqual(parseRoute(path), { kind: 'detail', mediaType: 'tv', id: '37854', season: 23, episode });
+  }
+  for (const episode of ['0', '-1', '1167.5', '10001', 'Infinity']) assert.deepEqual(parseRoute(`/tv/37854/23/${episode}`), { kind: 'notFound' });
+});
+
 test('migrates a unique legacy watchlist ID and preserves an ambiguous one', () => {
   const migrated = migrateWatchlist(['550', '777'], [movie, { ...movie, tmdbId: '777' }, show]);
   assert.ok(migrated.keys.includes('legacy:550')); // 550 is ambiguous across movie and TV.

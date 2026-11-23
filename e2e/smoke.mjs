@@ -293,6 +293,8 @@ try {
         return json({ id: 3010 + season, season_number: season, episodes: [1, 2, 3].map(number => ({ id: season * 100 + number, episode_number: number, season_number: season, name: ['The first crossing', 'A new shore', 'Homeward bound'][number - 1], overview: 'A new destination brings the crew together.', runtime: 45, air_date: '2026-05-01', still_path: '/fixture.jpg' })) });
       }
       if (path === 'tv/301') return json({ ...title(301, 'Voyage Series'), genres: [{ id: 18, name: 'Drama' }], number_of_seasons: 2, seasons: [1, 2].map(season => ({ id: 3010 + season, season_number: season, episode_count: 3, name: `Season ${season}` })) });
+      if (path === 'tv/37854') return json({ ...title(37854, 'Long Running Voyage'), genres: [{ id: 18, name: 'Drama' }], number_of_seasons: 23, seasons: [{ id: 3785423, season_number: 23, episode_count: 1168, name: 'Season 23' }] });
+      if (path === 'tv/37854/season/23') return json({ id: 3785423, season_number: 23, episodes: [1167, 1168].map(number => ({ id: 37854000 + number, episode_number: number, season_number: 23, name: number === 1167 ? 'The thousandth horizon' : 'A farther tide', overview: 'The crew continues beyond familiar waters.', runtime: 24, air_date: '2026-05-01', still_path: '/fixture.jpg' })) });
       return json(title(Number(path.split('/')[1]) || 42, path === 'movie/999999' ? 'Recovered title' : 'Voyage Home'));
     }
     return json({ members: [] });
@@ -996,6 +998,47 @@ try {
   await capture('fixture-tv-detail-mobile', true);
   await page.setViewportSize({ width: 1440, height: 960 });
   await capture('fixture-tv-detail-desktop');
+  await openApp('/tv/37854/23/999');
+  await page.getByRole('heading', { name: 'Long Running Voyage', exact: true }).waitFor();
+  await page.getByRole('button', { name: /The thousandth horizon/ }).waitFor();
+  assert.equal(await page.locator('.q-tv-episode-list .q-tv-episode').count(), 2, 'long-running fixture deliberately returns only two episode-guide rows');
+  const longEpisodeInput = page.getByRole('spinbutton', { name: 'Episode', exact: true });
+  assert.equal(await longEpisodeInput.getAttribute('max'), '10000', 'manual episode input retains the shared upper bound');
+  await longEpisodeInput.fill('1167');
+  await page.waitForURL('**/tv/37854/23/1167');
+  assert.equal(await longEpisodeInput.inputValue(), '1167', 'manual episode entry is not clamped to 999 or guide-array length');
+  assert.equal(new URL(await page.locator('#q-player iframe').getAttribute('src')).pathname, '/embed/tv/37854/23/1167', 'manual long episode reaches the Nxsha URL unchanged');
+  await page.getByLabel('Manual bookmark', { exact: true }).fill('1:45');
+  const longBookmarkSaved = watchingWrite(); await page.getByRole('button', { name: 'Save bookmark', exact: true }).click(); await longBookmarkSaved;
+  assert.equal(progressWrites.at(-1).episode, 1167, 'long episode is retained in the saved-progress request');
+  await page.locator('.q-tv-browser').screenshot({ path: 'output/playwright/long-episode-controls.png', animations: 'disabled' });
+  await reloadApp();
+  await page.getByRole('button', { name: /The thousandth horizon/ }).waitFor();
+  assert.equal(new URL(page.url()).pathname, '/tv/37854/23/1167', 'direct long episode URL survives reload');
+  assert.equal(await longEpisodeInput.inputValue(), '1167');
+  assert.equal(new URL(await page.locator('#q-player iframe').getAttribute('src')).pathname, '/embed/tv/37854/23/1167');
+  await navigate('Home');
+  await page.mouse.move(1000, 100);
+  await page.locator('.q-nav').evaluate(element => Promise.allSettled(element.getAnimations().map(animation => animation.finished)));
+  const recentlyOpened = page.locator('.q-shelf').filter({ has: page.getByRole('heading', { name: 'Recently opened', exact: true }) });
+  await recentlyOpened.getByRole('button', { name: 'Open Long Running Voyage', exact: true }).click();
+  await page.waitForURL('**/tv/37854/23/1167');
+  assert.equal(new URL(await page.locator('#q-player iframe').getAttribute('src')).pathname, '/embed/tv/37854/23/1167', 'Recently opened restores the long episode');
+  await navigate('Home');
+  await page.getByRole('button', { name: 'Continue Long Running Voyage', exact: true }).click();
+  await page.waitForURL('**/tv/37854/23/1167');
+  await page.getByText('Resume requested. Waiting for the player to confirm the position…', { exact: true }).waitFor();
+  await providerFrame().waitForFunction(() => window.fixtureCommands.length > 0);
+  assert.equal(await providerFrame().evaluate(() => window.fixtureCommands.at(-1).currentTime), 105, 'saved position resumes on the long episode');
+  const longResumeSaved = watchingWrite(); await nativeEvent('seeked', 105); await longResumeSaved;
+  await page.getByText('Player resumed at 1:45.', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Play next episode', exact: true }).click();
+  await page.waitForURL('**/tv/37854/23/1168');
+  assert.equal(await longEpisodeInput.inputValue(), '1168');
+  assert.equal(new URL(await page.locator('#q-player iframe').getAttribute('src')).pathname, '/embed/tv/37854/23/1168', 'verified next episode advances beyond 999');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await capture('platform-long-episode-mobile', true);
+  await page.setViewportSize({ width: 1440, height: 960 });
   await openApp(`/movie/999999`);
   await page.getByRole('button', { name: 'Retry title', exact: true }).waitFor();
   // Background catalogue updates may repeat the lookup; only the real retry click releases this fixture.

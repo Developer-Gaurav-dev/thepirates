@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 process.env.SUPABASE_URL = 'https://admin-test.supabase.co';
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-server-key-never-used-on-network';
 const { default: permissions } = await import('../api/auth/permissions.js');
-const { default: collections } = await import('../api/admin/collections.js');
-const { default: globalContent } = await import('../api/admin/content.js');
+const { default: collections } = await import('../server/admin/collections.js');
+const { default: globalContent } = await import('../server/admin/content.js');
 
 const ownerId = '00000000-0000-4000-8000-000000000001';
 const viewerId = '00000000-0000-4000-8000-000000000002';

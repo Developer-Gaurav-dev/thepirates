@@ -1,6 +1,8 @@
 const PATHS = [
   /^(search|discover)\/(movie|tv)$/,
-  /^(movie|tv)\/[1-9]\d{0,11}(\/credits)?$/,
+  /^(movie|tv)\/[1-9]\d{0,11}(\/(credits|videos))?$/,
+  /^movie\/[1-9]\d{0,11}\/release_dates$/,
+  /^tv\/[1-9]\d{0,11}\/content_ratings$/,
   /^tv\/[1-9]\d{0,11}\/season\/\d{1,3}$/
 ];
 const SORTS = /^(popularity|vote_average|vote_count|primary_release_date|first_air_date|original_title|original_name|revenue)\.(asc|desc)$/;
@@ -34,7 +36,7 @@ export function tmdbQuery(query = {}) {
     }
     if (key === 'vote_average.gte') valid = /^\d+(\.\d+)?$/.test(value) && Number(value) <= 10;
     if (key === 'vote_count.gte') valid = /^\d{1,7}$/.test(value);
-    if (key === 'append_to_response') valid = /^(external_ids|credits)(,(external_ids|credits))*$/.test(value);
+    if (key === 'append_to_response') valid = /^(external_ids|credits|videos|release_dates|content_ratings)(,(external_ids|credits|videos|release_dates|content_ratings))*$/.test(value);
     if (!valid) throw new Error('Invalid catalogue filters.');
     if (key !== 'include_adult') params.set(key, value);
   }

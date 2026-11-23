@@ -18,7 +18,7 @@ export function titleKey(mediaType,id) {
 function cleanTitle(item, mediaType) {
   const id = Number(item?.id);
   const name = mediaType === 'tv' ? item?.name : item?.title;
-  if (!Number.isSafeInteger(id) || id < 1 || typeof name !== 'string' || !name.trim()) return null;
+  if (!Number.isSafeInteger(id) || id < 1 || typeof name !== 'string' || !name.trim() || item.adult === true) return null;
   const date = mediaType === 'tv' ? item.first_air_date : item.release_date;
   const genres = Array.isArray(item.genre_ids) ? item.genre_ids.map(value=>GENRE_IDS[value]).filter(Boolean) : [];
   const poster = item.poster_path ? TMDB_IMAGE + item.poster_path : '';
@@ -35,10 +35,12 @@ function cleanTitle(item, mediaType) {
   };
 }
 
-export function buildTaste(history, feedback) {
+export function buildTaste(history, feedback, preferences = {}) {
   const genre = new Map(), language = new Map(), positiveKeys = new Set();
   const watchedKeys = new Set(), completedKeys = new Set();
   const add = (map,key,amount) => { if(key) map.set(key,(map.get(key)||0)+amount); };
+  for (const value of Array.isArray(preferences.genres) ? preferences.genres.slice(0, 8) : []) add(genre, String(value).toLowerCase(), 3);
+  for (const value of Array.isArray(preferences.languages) ? preferences.languages.slice(0, 6) : []) add(language, String(value).toLowerCase(), 1.5);
   const now = Date.now();
   for (const row of history || []) {
     const title = row.title || {};
@@ -76,14 +78,14 @@ function scoreTitle(title,taste,feedbackByKey) {
   const qualityScore = ratingScore*.65 + popularityScore*.35;
   const explicitLike = taste.positiveKeys.has(key) ? 1 : 0;
   const interactionScore = explicitLike;
-  const score = genreScore*.70 + languageScore*.08 + qualityScore*.12 + interactionScore*.10 + (taste.genre.size ? 0 : .20);
+  const score = genreScore*.62 + languageScore*.18 + qualityScore*.12 + interactionScore*.08 + (taste.genre.size || taste.language.size ? 0 : .20);
   const feedback = feedbackByKey.get(key);
   if (feedback === 'dislike' || feedback === 'not_interested') return -1;
   return score;
 }
 
-export function rankRecommendations(candidates,history,feedback,profileId='') {
-  const taste = buildTaste(history,feedback);
+export function rankRecommendations(candidates,history,feedback,profileId='',preferences={}) {
+  const taste = buildTaste(history,feedback,preferences);
   const feedbackByKey = new Map((feedback||[]).map(row=>[row.title_key,row.action]));
   const ranked = [];
   const seen = new Set([...taste.watchedKeys,...taste.positiveKeys]);
@@ -94,13 +96,13 @@ export function rankRecommendations(candidates,history,feedback,profileId='') {
     const score = scoreTitle(title,taste,feedbackByKey);
     if (score < 0) continue;
     const overlap = (title.genres||[]).filter(value=>taste.genre.has(String(value).toLowerCase())).sort((a,b)=>(taste.genre.get(String(b).toLowerCase())||0)-(taste.genre.get(String(a).toLowerCase())||0));
-    const reason = overlap.length ? 'Because you enjoy ' + overlap[0] : (taste.watchedKeys.size ? 'Picked for your viewing taste' : 'Popular with viewers');
+    const reason = overlap.length ? 'Because you enjoy ' + overlap[0] : (taste.language.has(String(title.language || '').toLowerCase()) ? 'In a language you enjoy' : taste.watchedKeys.size ? 'Picked for your viewing taste' : 'Popular with viewers');
     ranked.push({...title,recommendationScore:Math.round(score*1000)/10,recommendationReason:reason});
   }
   ranked.sort((a,b)=>b.recommendationScore-a.recommendationScore || Number(b.rating)-Number(a.rating));
   // Cold-start profiles have no taste data yet. Give each profile a stable catalogue offset
   // so every new profile does not receive the exact same first page of global trending titles.
-  if (!taste.genre.size && !taste.watchedKeys.size && !(feedback||[]).length && ranked.length > 1) {
+  if (!taste.genre.size && !taste.language.size && !taste.watchedKeys.size && !(feedback||[]).length && ranked.length > 1) {
     let seed = 0;
     for (const char of String(profileId)) seed = (seed * 31 + char.charCodeAt(0)) >>> 0;
     const offset = seed % ranked.length;
@@ -117,16 +119,16 @@ export function rankRecommendations(candidates,history,feedback,profileId='') {
   }
   const historyGenres=[...taste.genre.entries()].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([name])=>name);
   return {
-    algorithmVersion:2,
+    algorithmVersion:3,
     generatedAt:new Date().toISOString(),
     sections:[
       {title:'Made for You',items:selected.slice(0,12)},
-      {title:'Because You Watched',items:selected.filter(item=>item.recommendationReason.startsWith('Because you enjoy')).slice(0,12)},
+      {title:taste.watchedKeys.size?'Because You Watched':'Your Chosen Genres',items:selected.filter(item=>item.recommendationReason.startsWith('Because you enjoy')).slice(0,12)},
       {title:'Trending in Your Taste',items:[...selected].sort((a,b)=>Number(b.popularity)-Number(a.popularity)).slice(0,12)},
       {title:'Hidden Gems',items:selected.filter(item=>Number(item.voteCount)<1200 && Number(item.rating)>=6.5).slice(0,12)}
     ].filter(section=>section.items.length),
     tasteGenres:historyGenres,
-    coldStart:!taste.genre.size && !taste.watchedKeys.size && !(feedback||[]).length
+    coldStart:!taste.genre.size && !taste.language.size && !taste.watchedKeys.size && !(feedback||[]).length
   };
 }
 
@@ -138,13 +140,17 @@ async function tmdb(path,token) {
   return data.results;
 }
 
-export async function fetchCandidates(token,history) {
+export async function fetchCandidates(token,history,preferences={}) {
   const requests=[
-    tmdb('trending/all/week?language=en-US',token),
-    tmdb('movie/popular?language=en-US&page=1',token),
-    tmdb('tv/popular?language=en-US&page=1',token)
+    {mediaType:null,path:'trending/all/week?language=en-US'},
+    {mediaType:'movie',path:'movie/popular?language=en-US&page=1'},
+    {mediaType:'tv',path:'tv/popular?language=en-US&page=1'}
   ];
   const genreIds=new Set();
+  for(const genre of Array.isArray(preferences.genres)?preferences.genres.slice(0,8):[]){
+    const id=GENRE_NAMES[String(genre).toLowerCase()];
+    if(id)genreIds.add(id);
+  }
   for(const row of (history||[]).slice(0,30)){
     for(const genre of Array.isArray(row.title?.genres)?row.title.genres:[]){
       const id=GENRE_NAMES[String(genre).toLowerCase()];
@@ -152,16 +158,18 @@ export async function fetchCandidates(token,history) {
     }
   }
   for(const id of [...genreIds].slice(0,3)){
-    requests.push(tmdb('discover/movie?language=en-US&sort_by=popularity.desc&with_genres='+id,token));
-    requests.push(tmdb('discover/tv?language=en-US&sort_by=popularity.desc&with_genres='+id,token));
+    for(const mediaType of ['movie','tv']) requests.push({mediaType,path:'discover/'+mediaType+'?language=en-US&sort_by=popularity.desc&with_genres='+id});
   }
-  const pages=await Promise.allSettled(requests);
+  for(const language of (Array.isArray(preferences.languages)?preferences.languages:[]).filter(value=>/^[a-z]{2}$/.test(value)).slice(0,2)){
+    for(const mediaType of ['movie','tv']) requests.push({mediaType,path:'discover/'+mediaType+'?language=en-US&sort_by=popularity.desc&with_original_language='+language});
+  }
+  const pages=await Promise.allSettled(requests.map(request=>tmdb(request.path,token)));
   const candidates=new Map();
   for(let i=0;i<pages.length;i++){
     const result=pages[i];
     if(result.status!=='fulfilled')continue;
     for(const raw of result.value){
-      const mediaType=raw.media_type || (i===2 || (i>=4 && i%2===0) ? 'tv' : 'movie');
+      const mediaType=raw.media_type || requests[i].mediaType;
       if(mediaType!=='movie'&&mediaType!=='tv')continue;
       const title=cleanTitle(raw,mediaType);
       if(!title)continue;

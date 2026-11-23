@@ -1,4 +1,4 @@
-import { requireActive, send } from '../server/auth.js';
+import { requireViewing as requireActive, send } from '../server/auth.js';
 import { tmdbQuery } from '../server/tmdb-query.js';
 
 const TMDB_BASE = 'https://api.themoviedb.org/3';

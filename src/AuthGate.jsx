@@ -3,30 +3,8 @@ import {Eye, EyeOff, LoaderCircle, Plus, Play, ShieldCheck, X} from 'lucide-reac
 import './auth.css';
 import AdminContentManager from './AdminContentManager.jsx';
 import ProfileGate from './ProfileGate.jsx';
-
-function MaintenanceScreen(){
-  const reopenAt=1794767400000;
-  const [remaining,setRemaining]=useState(()=>Math.max(0,reopenAt-Date.now()));
-  useEffect(()=>{const tick=()=>setRemaining(Math.max(0,reopenAt-Date.now()));tick();const timer=setInterval(tick,1000);return ()=>clearInterval(timer);},[]);
-  useEffect(()=>{if(remaining===0)window.location.reload();},[remaining]);
-  const days=Math.floor(remaining/86400000),hours=Math.floor(remaining%86400000/3600000),minutes=Math.floor(remaining%3600000/60000),seconds=Math.floor(remaining%60000/1000);
-  const pad=value=>String(value).padStart(2,'0');
-  return <main className="q-maintenance-screen">
-    <div className="q-blackhole-scene" aria-hidden="true"><div className="q-blackhole-halo"/><div className="q-blackhole-disk"/><div className="q-blackhole-core"/></div>
-    <div className="q-maintenance-content">
-      <span className="q-maintenance-brand">GRAND LINE</span>
-      <span className="q-maintenance-kicker">A BRIEF PAUSE IN OUR UNIVERSE</span>
-      <h1>We’ll be back soon.</h1>
-      <p className="q-maintenance-apology">We’re sincerely sorry for the interruption. Grand Line is currently undergoing development as we work to make your experience better. Thank you for your patience and for being part of our journey.</p>
-      <p className="q-maintenance-return">We expect to welcome you back on Monday, November 16 at 12:00 AM IST.</p>
-      <div className="q-maintenance-countdown" role="timer" aria-label={`${days} days ${hours} hours ${minutes} minutes ${seconds} seconds until reopening`}>
-        {[['DAYS',days],['HOURS',hours],['MINUTES',minutes],['SECONDS',seconds]].map(([label,value])=><div className="q-maintenance-time" key={label}><strong>{pad(value)}</strong><span>{label}</span></div>)}
-      </div>
-      <p className="q-maintenance-contact"><strong>For more details, contact Gaurav.</strong></p>
-      <span className="q-maintenance-thanks">THANK YOU FOR UNDERSTANDING</span>
-    </div>
-  </main>;
-}
+import Quarterdeck from './Quarterdeck.jsx';
+import { ShipBroadcasts, ShipyardScreen } from './ShipStatus.jsx';
 
 export default function AuthGate({App}){
   const [user,setUser]=useState(null),[checking,setChecking]=useState(true);
@@ -42,6 +20,16 @@ export default function AuthGate({App}){
   const [resetTarget,setResetTarget]=useState(''),[resetPassword,setResetPassword]=useState(''),[busyAction,setBusyAction]=useState('');
   const [selectedMembers,setSelectedMembers]=useState([]),[memberSort,setMemberSort]=useState('recent'),[memberRole,setMemberRole]=useState('all'),[showResetPassword,setShowResetPassword]=useState(false);
   const [selectedProfile,setSelectedProfile]=useState(null);
+  const [shipStatus,setShipStatus]=useState({maintenance:{active:false},announcements:[]}),[shipError,setShipError]=useState('');
+  const refreshShipStatus=useCallback(async()=>{
+    try{
+      const response=await fetch('/api/status',{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(12000)});
+      const data=await response.json();
+      if(!response.ok||typeof data.maintenance?.active!=='boolean'||!Array.isArray(data.announcements))throw new Error();
+      setShipStatus(data);setShipError('');
+    }catch{setShipError('Could not refresh ship notices. Try again shortly.');}
+  },[]);
+  useEffect(()=>{refreshShipStatus();const timer=setInterval(refreshShipStatus,30000);return()=>clearInterval(timer);},[refreshShipStatus]);
 
   const refreshUser=useCallback(async()=>{
     if(refreshing.current)return;
@@ -108,7 +96,7 @@ export default function AuthGate({App}){
   const toggleAllVisible=()=>setSelectedMembers(current=>selectableMembers.every(member=>current.includes(member.username))?current.filter(id=>!selectableMembers.some(member=>member.username===id)):[...new Set([...current,...selectableMembers.map(member=>member.username)])]);
   const exportMembers=()=>{
     const rows=[['Access ID','Role','Status','Presence','Created','Last seen'],...visibleMembers.map(member=>[member.username,member.role,member.active?'Enabled':'Disabled',isOnline(member)?'Online':'Offline',member.created_at||'',member.last_seen||''])];
-    const csv=rows.map(row=>row.map(value=>'"'+String(value??'').replace(/"/g,'""')+'"').join(',')).join('\\r\\n');
+    const csv=rows.map(row=>row.map(value=>'"'+String(value??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
     const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));const link=document.createElement('a');link.href=url;link.download='grand-line-members.csv';link.click();URL.revokeObjectURL(url);
   };
 
@@ -117,7 +105,7 @@ export default function AuthGate({App}){
   const generateResetPassword=()=>{setResetPassword(generatePassword());setShowResetPassword(true);};
   const copyPassword=async(value)=>{try{await navigator.clipboard.writeText(value);setAdminMessage("Temporary password copied. Share it privately.");setAdminError("");}catch{setAdminError("Clipboard access is unavailable. Select and copy manually.");}};
   const selectInactiveMembers=()=>setSelectedMembers(current=>[...new Set([...current,...members.filter(member=>member.role!=="admin"&&(!member.last_seen||Date.now()-new Date(member.last_seen).getTime()>30*86400000)).map(member=>member.username)])]);
-  const exportSelectedMembers=()=>{const chosen=members.filter(member=>selectedMembers.includes(member.username));if(!chosen.length)return;const rows=[["Access ID","Role","Status","Presence","Created","Last seen"],...chosen.map(member=>[member.username,member.role,member.active?"Enabled":"Disabled",isOnline(member)?"Online":"Offline",member.created_at||"",member.last_seen||""])];const csv=rows.map(row=>row.map(value=>'"'+String(value??"").replace(/"/g,'""')+'"').join(",")).join("\\r\\n");const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8;"}));const link=document.createElement("a");link.href=url;link.download="grand-line-selected-members.csv";link.click();URL.revokeObjectURL(url);};
+  const exportSelectedMembers=()=>{const chosen=members.filter(member=>selectedMembers.includes(member.username));if(!chosen.length)return;const rows=[["Access ID","Role","Status","Presence","Created","Last seen"],...chosen.map(member=>[member.username,member.role,member.active?"Enabled":"Disabled",isOnline(member)?"Online":"Offline",member.created_at||"",member.last_seen||""])];const csv=rows.map(row=>row.map(value=>'"'+String(value??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8;"}));const link=document.createElement("a");link.href=url;link.download="grand-line-selected-members.csv";link.click();URL.revokeObjectURL(url);};
   const bulkSetAccess=async(active)=>{
     const targets=selectedMembers.filter(username=>members.some(member=>member.username===username&&member.role!=='admin'));
     if(!targets.length)return;
@@ -135,13 +123,15 @@ export default function AuthGate({App}){
       <img src="https://image.tmdb.org/t/p/w1280/eZ239CUp1d6OryZEBPnO2n87gMG.jpg" alt="" className="q-auth-backdrop"/>
       <div className="q-auth-art-shade"/>
       <div className="q-auth-brand"><span className="q-auth-logo"><Play size={22} fill="currentColor" aria-hidden="true"/></span><span>Grand Line</span></div>
-      <div className="q-auth-art-copy"><span className="q-auth-art-label">A little closer to your next favorite.</span><h2>Good stories.<br/>{' '}Great company.</h2><p>Find a film, keep a watchlist, and make time for something worth watching.</p></div>
+      <div className="q-auth-art-copy"><span className="q-auth-art-label">A new story on the horizon.</span><h2>Good stories.<br/>{' '}Great company.</h2><p>Find a film, keep a watchlist, and make time for something worth watching.</p></div>
       <div className="q-auth-film-credit"><span>Dune: Part Two</span><span>2024</span></div>
     </section>
     <section className="q-auth-form-panel">
+      <ShipBroadcasts announcements={shipStatus.announcements} scope="guest"/>
+      {shipStatus.maintenance.active&&<p className="q-auth-error" role="status">{shipStatus.maintenance.message} Captains can still sign in to the Quarterdeck.</p>}
       <form className="q-auth-card" onSubmit={login} aria-labelledby="q-login-heading">
         <div className="q-auth-mobile-brand"><span className="q-auth-logo"><Play size={19} fill="currentColor" aria-hidden="true"/></span><span>Grand Line</span></div>
-        <div className="q-auth-intro"><h1 id="q-login-heading">Welcome back</h1><p>Your favorites are waiting. Log in with your private access details.</p></div>
+        <div className="q-auth-intro"><h1 id="q-login-heading">Welcome aboard</h1><p>Your next voyage awaits. Log in with your private access details.</p></div>
         <div className="q-auth-field"><label htmlFor="q-login-id">Access ID</label><input id="q-login-id" autoComplete="username" placeholder="Enter your access ID" value={id} onChange={e=>setId(e.target.value)} required maxLength={32}/></div>
         <div className="q-auth-field"><label htmlFor="q-login-password">Password</label><div className="q-password-wrap"><input id="q-login-password" type={showPassword?'text':'password'} autoComplete="current-password" placeholder="Enter your password" value={password} onChange={e=>setPassword(e.target.value)} required/><button className="q-password-toggle" type="button" onClick={()=>setShowPassword(v=>!v)} aria-label={showPassword?'Hide password':'Show password'} aria-pressed={showPassword}>{showPassword?<EyeOff size={19}/>:<Eye size={19}/>}</button></div></div>
         {sessionError&&<div className="q-session-error" role="status">{sessionError}<button type="button" onClick={refreshUser}>Retry</button></div>}
@@ -153,10 +143,10 @@ export default function AuthGate({App}){
     </section>
   </main>;
 
-  if(user&&user.role!=='admin'&&Date.now()<1794767400000)return <MaintenanceScreen/>;
-    if(user&&!selectedProfile)return <ProfileGate onChoose={setSelectedProfile} onLogout={logout}/>;
-  const sessionNotice=sessionError?<div className="q-session-error" role="status"><span>{sessionError}</span><button type="button" onClick={refreshUser}>Retry</button></div>:null;
-  const adminPanel=showAdmin&&user.role==='admin'?<section className="q-admin-panel" aria-labelledby="q-admin-heading">
+  if(user&&user.role!=='admin'&&shipStatus.maintenance.active)return <ShipyardScreen maintenance={shipStatus.maintenance} onLogout={logout} onRefresh={refreshShipStatus}/>;
+    if(user&&!selectedProfile)return <><ShipBroadcasts announcements={shipStatus.announcements} scope={user.userId}/><ProfileGate onChoose={setSelectedProfile} onLogout={logout}/></>;
+  const sessionNotice=sessionError||shipError?<div className="q-session-error" role="status"><span>{sessionError||shipError}</span><button type="button" onClick={sessionError?refreshUser:refreshShipStatus}>Retry</button></div>:null;
+  const adminPanel=showAdmin&&user.role==='admin'?<Quarterdeck user={user} onClose={()=>setShowAdmin(false)}><section className="q-admin-panel" aria-labelledby="q-admin-heading">
     <div className="q-admin-topline"><div><h1 id="q-admin-heading">Access management</h1><p>Invite your people and manage their accounts.</p></div><div className="q-admin-top-actions"><button className="q-admin-refresh q-secondary" onClick={()=>loadMembers().catch(e=>setAdminError(e.message))} disabled={membersLoading}>{membersLoading&&<LoaderCircle className="spin" size={16} aria-hidden="true"/>} Refresh</button><button className="q-admin-close" onClick={()=>setShowAdmin(false)} aria-label="Close access management"><X size={20}/></button></div></div>
     <div className="q-admin-stats" aria-label="Account overview"><article className="q-admin-stat"><span>Total members</span><strong>{members.length}</strong></article><article className="q-admin-stat"><span>Enabled accounts</span><strong className="q-stat-active">{activeCount}</strong></article><article className="q-admin-stat"><span>Online now</span><strong className="q-stat-online">{onlineCount}</strong><small>Active in the last 90 seconds</small></article><article className="q-admin-stat"><span>Disabled accounts</span><strong className="q-stat-disabled">{disabledCount}</strong></article><article className="q-admin-stat"><span>Never signed in</span><strong>{neverSeenCount}</strong></article><article className="q-admin-stat"><span>Inactive 30+ days</span><strong>{staleCount}</strong></article></div>
     {adminError&&<p className="q-auth-error" role="alert">{adminError}</p>}{adminMessage&&<p className="q-admin-success" role="status">{adminMessage}</p>}
@@ -176,11 +166,11 @@ export default function AuthGate({App}){
           <div className="q-admin-member-main">{member.role!=='admin'&&<input className="q-admin-select-member" type="checkbox" aria-label={`Select ${member.username}`} checked={selectedMembers.includes(member.username)} onChange={()=>toggleMemberSelection(member.username)}/>}<span className="q-admin-avatar" aria-hidden="true">{member.username.slice(0,1).toUpperCase()}</span><div className="q-admin-member-identity"><h3>{member.username}</h3><span>{member.role==='admin'?'Administrator':'Viewer'}</span>{member.created_at&&<small>Added {new Date(member.created_at).toLocaleDateString()}</small>}<details className="q-admin-details"><summary>Account details</summary><dl><div><dt>Created</dt><dd>{member.created_at?new Date(member.created_at).toLocaleString():'Unknown'}</dd></div><div><dt>Last activity</dt><dd>{member.last_seen?new Date(member.last_seen).toLocaleString():'Never signed in'}</dd></div><div><dt>Account age</dt><dd>{member.created_at?`${Math.max(0,Math.floor((Date.now()-new Date(member.created_at).getTime())/86400000))} days`:'Unknown'}</dd></div></dl></details></div><div className="q-admin-member-statuses"><span className={member.active?'q-admin-status is-active':'q-admin-status is-disabled'}><i aria-hidden="true"/>{member.active?'Enabled':'Disabled'}</span><span className={isOnline(member)?'q-admin-presence is-online':'q-admin-presence'}><i aria-hidden="true"/>{isOnline(member)?'Online':'Offline'}</span></div></div>
           <div className="q-admin-member-actions"><button className="q-admin-copy" onClick={()=>copyAccessId(member.username)} aria-label={`Copy access ID for ${member.username}`}>Copy ID</button>{member.role!=='admin'&&<><button onClick={()=>setResetTarget(resetTarget===member.username?'':member.username)} aria-expanded={resetTarget===member.username}>Reset password</button><button className={member.active?'q-admin-danger':'q-admin-enable'} onClick={()=>updateMember(member.username,{active:!member.active})} disabled={busyAction===member.username}>{busyAction===member.username?'Saving…':member.active?'Disable access':'Enable access'}</button></>}</div>
           {member.role!=='admin'&&<AdminContentManager username={member.username}/>}
-          {resetTarget===member.username&&member.role!=='admin'&&<form className="q-admin-reset" onSubmit={e=>{e.preventDefault();updateMember(member.username,{password:resetPassword});}}><div className="q-admin-field"><label htmlFor={`q-reset-${member.username}`}>New password</label><input id={`q-reset-${member.username}`} type={showResetPassword?"text":"password"} value={resetPassword} onChange={e=>setResetPassword(e.target.value)} minLength={12} maxLength={128} placeholder="At least 12 characters" autoComplete="new-password" required/></div><div className="q-admin-password-tools"><button type="button" onClick={generateResetPassword}>Generate password</button><button type="button" onClick={()=>setShowResetPassword(value=>!value)}>{showResetPassword?"Hide password":"Show password"}</button>{resetPassword&&<button type="button" onClick={()=>copyPassword(resetPassword)}>Copy password</button>}</div><div className="q-admin-password-tools"><button type="button" onClick={generateResetPassword}>Generate password</button><button type="button" onClick={()=>setShowResetPassword(value=>!value)}>{showResetPassword?"Hide password":"Show password"}</button>{resetPassword&&<button type="button" onClick={()=>copyPassword(resetPassword)}>Copy password</button>}</div><div className="q-admin-reset-actions"><button className="q-primary" disabled={busyAction===member.username||resetPassword.length<12}>{busyAction===member.username?'Saving…':'Save password'}</button><button type="button" className="q-admin-cancel" onClick={()=>{setResetTarget('');setResetPassword('');}}>Cancel</button></div></form>}
+          {resetTarget===member.username&&member.role!=='admin'&&<form className="q-admin-reset" onSubmit={e=>{e.preventDefault();updateMember(member.username,{password:resetPassword});}}><div className="q-admin-field"><label htmlFor={`q-reset-${member.username}`}>New password</label><input id={`q-reset-${member.username}`} type={showResetPassword?"text":"password"} value={resetPassword} onChange={e=>setResetPassword(e.target.value)} minLength={12} maxLength={128} placeholder="At least 12 characters" autoComplete="new-password" required/></div><div className="q-admin-password-tools"><button type="button" onClick={generateResetPassword}>Generate password</button><button type="button" onClick={()=>setShowResetPassword(value=>!value)}>{showResetPassword?"Hide password":"Show password"}</button>{resetPassword&&<button type="button" onClick={()=>copyPassword(resetPassword)}>Copy password</button>}</div><div className="q-admin-reset-actions"><button className="q-primary" disabled={busyAction===member.username||resetPassword.length<12}>{busyAction===member.username?'Saving…':'Save password'}</button><button type="button" className="q-admin-cancel" onClick={()=>{setResetTarget('');setResetPassword('');}}>Cancel</button></div></form>}
         </article>)}</div>}
       </section>
     </div>
     <div className="q-admin-utility-row"><button type="button" onClick={()=>{setMemberSearch('');setMemberFilter('all');setMemberRole('all');setMemberSort('recent');setSelectedMembers([]);}}>Reset all filters</button></div><p className="q-admin-footnote"><ShieldCheck size={17} aria-hidden="true"/><span>Existing passwords are kept private. Use a password reset to help someone regain access. Account details are based on recorded sign-in activity.</span></p>
-  </section>:null;
-  return <App key={(user.userId||user.id)+':'+selectedProfile.id} user={user} profile={selectedProfile} onSwitchProfile={()=>setSelectedProfile(null)} onLogout={logout} onManageAccess={user.role==='admin'?()=>setShowAdmin(true):undefined} onCloseAdmin={()=>setShowAdmin(false)} adminOpen={showAdmin&&user.role==='admin'} sessionNotice={sessionNotice} adminPanel={adminPanel}/>;
+  </section></Quarterdeck>:null;
+  return <App key={(user.userId||user.id)+':'+selectedProfile.id} user={user} profile={selectedProfile} onSwitchProfile={()=>setSelectedProfile(null)} onLogout={logout} onManageAccess={user.role==='admin'?()=>setShowAdmin(true):undefined} onCloseAdmin={()=>setShowAdmin(false)} adminOpen={showAdmin&&user.role==='admin'} sessionNotice={sessionNotice} adminPanel={adminPanel} announcements={shipStatus.announcements}/>;
 }

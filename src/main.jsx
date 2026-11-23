@@ -3,7 +3,7 @@ import {createRoot} from 'react-dom/client';
 import {
   Search, Play, Plus, Check, ChevronRight, ChevronLeft, Film, Tv,
   Clapperboard, Menu, X, ArrowLeft, Bookmark, Star, Info,
-  LoaderCircle, Home, Compass, Settings, Palette, SlidersHorizontal, RotateCcw, ArrowRight, LogOut, ShieldCheck, ThumbsUp, ThumbsDown
+  LoaderCircle, Home, Compass, Settings, Palette, SlidersHorizontal, RotateCcw, ArrowRight, LogOut, ShieldCheck, ThumbsUp, ThumbsDown, Skull
 } from 'lucide-react';
 import { isTitleSaved, makeTitleSnapshot, migrateWatchlist, titleIdentity, titleMatchesRoute, parseMediaId } from './lib/identity.js';
 import { parseRoute, routeToPath } from './lib/routes.js';
@@ -19,6 +19,17 @@ import { loadCatalogPages } from './lib/catalog-loader.js';
 import { useWatchlist } from './lib/useWatchlist.js';
 import { useRecommendations } from './lib/useRecommendations.js';
 import './recommendations.css';
+import ExploreSeas from './ExploreSeas.jsx';
+import TitleTrailer from './TitleTrailer.jsx';
+import TastePreferences from './TastePreferences.jsx';
+import ContinueWatching from './ContinueWatching.jsx';
+import WatchingControls from './WatchingControls.jsx';
+import { ShipBroadcasts } from './ShipStatus.jsx';
+import { useProfilePreferences } from './lib/useProfilePreferences.js';
+import { useWatching } from './lib/useWatching.js';
+import { followingEpisode } from './lib/episodes.js';
+import { focusPoster } from './lib/focus-navigation.js';
+import './platform.css';
 
 
 const IMAGE = 'https://image.tmdb.org/t/p';
@@ -42,6 +53,7 @@ const navItems = [
   {label:'TV Shows',path:'/tv',icon:Tv},
   {label:'Anime',path:'/anime',icon:Clapperboard},
   {label:'Watchlist',path:'/watchlist',icon:Bookmark},
+  {label:'Explore',path:'/explore',icon:Compass},
   {label:'Settings',path:'/settings',icon:Settings},
 ];
 
@@ -171,7 +183,7 @@ const INITIAL_WATCHLIST = Array.isArray(STORED_WATCHLIST_V4)
   ? { keys: STORED_WATCHLIST_V4.filter(value => typeof value === 'string'), snapshots: readArrayStorage('qwerty-watchlist-snapshots-v1').filter(entry => entry && typeof entry.key === 'string' && entry.title && typeof entry.title === 'object') }
   : migrateWatchlist(readArrayStorage('qwerty-watchlist-v3'), [...SEED, ...INITIAL_MOVIES, ...INITIAL_SHOWS]);
 
-function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onCloseAdmin,adminOpen,sessionNotice,adminPanel}){
+function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onCloseAdmin,adminOpen,sessionNotice,adminPanel,announcements=[]}){
   const [permissions,setPermissions]=useState(user.role==='admin'?{unrestricted:true,rules:[]}:{unrestricted:false,rules:[]});
   const [permissionsReady,setPermissionsReady]=useState(user.role==='admin');
   const [permissionError,setPermissionError]=useState('');
@@ -216,7 +228,20 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
   const pageRequests = useRef(new Set());
   const [query,setQuery] = useState('');
   const watchlist = useWatchlist(user.userId, profile.id, profile.accessToken, INITIAL_WATCHLIST, onSwitchProfile);
+  const profileTaste = useProfilePreferences({profileId:profile.id,profileAccessToken:profile.accessToken,onProfileLocked:onSwitchProfile});
   const recommendationState = useRecommendations({active:route.kind==='home',profileId:profile.id,profileAccessToken:profile.accessToken,onProfileLocked:onSwitchProfile});
+  const [resumeRequest,setResumeRequest] = useState(null),[reportNotice,setReportNotice] = useState(''),[reporting,setReporting] = useState(false);
+  const [continuingKey,setContinuingKey] = useState(''),[continuationError,setContinuationError] = useState('');
+  const continuationRevision = useRef(0);
+  const playerFrame = useRef(null);
+  const saveTaste=async value=>{if(await profileTaste.savePreferences(value))recommendationState.refresh();};
+  const activity=async(type,title=null)=>{
+    try{
+      const response=await fetch('/api/activity',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Profile-Access':profile.accessToken},signal:AbortSignal.timeout(10000),body:JSON.stringify({profileId:profile.id,type,...(title?{titleKey:titleIdentity(title),mediaType:title.mediaType,server:playbackServer||'Auto'}:{})})});
+      return response.ok;
+    }catch{return false;}
+  };
+  useEffect(()=>{activity('page_view');},[route.kind,route.id,route.query]);
   const { saved, savedSnapshots, toggleSaved } = watchlist;
   const [recentTitles,setRecentTitles] = useState(()=>readArrayStorage(`grand-line-recent:${profile.id}`).filter(entry=>entry&&entry.title&&typeof entry.title.name==='string'&&titleIdentity(entry.title)===entry.key));
   const [confirmHistoryDelete,setConfirmHistoryDelete] = useState(false);
@@ -244,10 +269,12 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
     if(historyDeleting.current)return;
     historyDeleting.current=true;historyRevision.current++;setDeletingHistory(true);setHistoryError('');
     try{
-      await Promise.all([...historyWrites.current]);
-      await requestHistory('/api/watch-history',{method:'DELETE',body:JSON.stringify({profileId:profile.id})});
+      await watching.clearWith(async()=>{
+        await Promise.all([...historyWrites.current]);
+        await requestHistory('/api/watch-history',{method:'DELETE',body:JSON.stringify({profileId:profile.id})});
+      });
       if(!historyCurrent.current)return;
-      writeJsonStorage(`grand-line-recent:${profile.id}`,[]);setRecentTitles([]);setConfirmHistoryDelete(false);setHistoryError('');recommendationState.refresh();
+      writeJsonStorage(`grand-line-recent:${profile.id}`,[]);setRecentTitles([]);setConfirmHistoryDelete(false);setHistoryError('');recommendationState.refresh();watching.refresh();
     }catch(error){if(historyCurrent.current)setHistoryError(error.message);}
     finally{historyDeleting.current=false;if(historyCurrent.current)setDeletingHistory(false);}
   };
@@ -330,7 +357,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
   },[profile.id]);
 
   useEffect(()=>{
-    const onPop=()=>{setRoute(parseRoute(window.location.pathname, window.location.search));setMenuOpen(false);};
+    const onPop=()=>{continuationRevision.current++;setContinuingKey('');setRoute(parseRoute(window.location.pathname, window.location.search));setMenuOpen(false);};
     window.addEventListener('popstate',onPop);
     return ()=>window.removeEventListener('popstate',onPop);
   },[]);
@@ -486,6 +513,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
   },[route.kind,route.id,route.mediaType,season]);
 
   const navigate = useCallback((path)=>{
+    continuationRevision.current++;setContinuingKey('');
     onCloseAdmin?.();
     if(path === -1){
       if(window.history.length > 1) window.history.back();
@@ -554,7 +582,8 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
     return allTitles;
   },[allTitles,route,saved,savedSnapshots,tmdbResults,permissions,searchFilters]);
 
-  const openTitle=(t)=>{
+  const openTitle=(t,restore=null)=>{
+    setResumeRequest(restore);setReportNotice('');
     const id=t.tmdbId||t.imdbId||t.id;
     const type=t.mediaType==='tv'?'tv':'movie';
     const resumeSeason=t._resumeSeason||1,resumeEpisode=t._resumeEpisode||1;
@@ -565,10 +594,43 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
   };
   const playerId=selected?(selected.tmdbId||selected.imdbId||route.id):'';
   // Provider selection is passed to Nxsha; an empty selection lets its automatic choice run.
-  const serverQuery = playbackServer ? `server=${encodeURIComponent(playbackServer)}&` : '';
+  const playerParameters=new URLSearchParams({disable_dl_button:'true',disable_app_ad:'true',color:'#e5bb62',autoplayNext:String(profileTaste.preferences.autoplayNext)});
+  if(playbackServer)playerParameters.set('server',playbackServer);
+  if(profileTaste.preferences.subtitleLanguage)playerParameters.set('sub',profileTaste.preferences.subtitleLanguage);
+  if(profileTaste.preferences.audioLanguage)playerParameters.set('lang',profileTaste.preferences.audioLanguage);
+  if(resumeRequest?.guideOnly&&resumeRequest.key===selectedHistoryKey)playerParameters.set('autoplay','false');
   const playerUrl=selected? (selected.mediaType==='tv'
-    ?`https://nxsha.space/embed/tv/${encodeURIComponent(playerId)}/${season}/${episode}?${serverQuery}disable_dl_button=true&disable_app_ad=true&color=%23a77bff`
-    :`https://nxsha.space/embed/movie/${encodeURIComponent(playerId)}?${serverQuery}disable_dl_button=true&disable_app_ad=true&color=%23a77bff`):'';
+    ?`https://nxsha.space/embed/tv/${encodeURIComponent(playerId)}/${season}/${episode}?${playerParameters}`
+    :`https://nxsha.space/embed/movie/${encodeURIComponent(playerId)}?${playerParameters}`):'';
+  const nextEpisode=selected?.mediaType==='tv'?followingEpisode(season,episode,tmdbShowInfo?.seasons||[],tmdbSeasonInfo?.episodes||[]):null;
+  const playNext=()=>{if(nextEpisode&&selected)openTitle({...selected,_resumeSeason:nextEpisode.season,_resumeEpisode:nextEpisode.episode});};
+  const watching=useWatching({profile,title:route.kind==='detail'?selected:null,season:selected?.mediaType==='tv'?season:0,episode:selected?.mediaType==='tv'?episode:0,iframeRef:playerFrame,playerUrl,
+    resumeSeconds:resumeRequest?.key===selectedHistoryKey&&(selected?.mediaType!=='tv'||(resumeRequest.season===season&&resumeRequest.episode===episode))?resumeRequest.seconds:null,
+    onProfileLocked:onSwitchProfile,onEnded:()=>{if(profileTaste.preferences.autoplayNext)playNext();recommendationState.refresh();},onProviderEvent:event=>{if(event.event==='play')activity('provider_play',selected);}});
+  const trackedPlayerUrl=watching.trackedPlayerUrl(playerUrl);
+  const openWatching=async row=>{
+    if(continuingKey)return;
+    setContinuationError('');
+    if(row.title.mediaType==='tv'&&row.completed&&row.title.tmdbId){
+      setContinuingKey(row.title_key);
+      const revision=continuationRevision.current;
+      const current=()=>historyCurrent.current&&revision===continuationRevision.current;
+      try{
+        const [show,guide]=await Promise.all([`tv/${row.title.tmdbId}`,`tv/${row.title.tmdbId}/season/${row.season}`].map(async path=>{
+          const response=await fetch('/api/tmdb?'+new URLSearchParams({path}),{credentials:'same-origin',signal:AbortSignal.timeout(12000)});
+          if(!response.ok)throw new Error('Could not find the next episode. Try this title again shortly.');
+          return response.json();
+        }));
+        if(!current())return;
+        const next=followingEpisode(row.season,row.episode,show.seasons||[],guide.episodes||[]);
+        if(next)openTitle({...row.title,_resumeSeason:next.season,_resumeEpisode:next.episode});
+        else{openTitle({...row.title,_resumeSeason:row.season,_resumeEpisode:row.episode},{key:row.title_key,guideOnly:true});setReportNotice(`You’re caught up with ${row.title.name}. Choose an episode from the guide.`);}
+      }catch(error){if(current())setContinuationError(error.message);}
+      finally{if(current())setContinuingKey('');}
+      return;
+    }
+    openTitle({...row.title,_resumeSeason:row.season||1,_resumeEpisode:row.episode||1},{key:row.title_key,season:row.season,episode:row.episode,seconds:row.completed?null:row.progress_seconds});
+  };
 
   const submitSearch=(e)=>{e?.preventDefault();navigate(`/search?q=${encodeURIComponent(query.trim())}`);};
   const updateEpisode=(which,value)=>{
@@ -601,7 +663,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
     const rows = [
       ...recommendationRows,
       ...(continueItems.length?[{title:'Recently opened',items:continueItems.slice(0,12)}]:[]),
-      {title:'Seasonal Hitt',subtitle:seasonal.label,description:seasonal.description,items:seasonalMovies.slice(0,24)},
+      {title:'Seasonal discoveries',subtitle:seasonal.label,description:seasonal.description,items:seasonalMovies.slice(0,24)},
       {title:'Popular movies',items:movieList.slice(0,24)},
       {title:'Worth staying in for',items:showList.slice(0,24)},
       {title:'The anime collection',items:animeList.slice(0,24)},
@@ -640,14 +702,14 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
     {watchlist.error&&<div className="q-watchlist-status q-global-notice" role="alert"><p>{watchlist.error}</p><button onClick={watchlist.retry}>Retry sync</button></div>}
     {historyError&&<div className="q-watchlist-status q-global-notice" role="alert"><p>{historyError}</p></div>}
     <aside className={menuOpen?'q-nav open':'q-nav'}>
-      <button className="q-brand" onClick={()=>navigate('/')} aria-label="GRAND LINE home"><span className="q-mark"><Play size={18} fill="currentColor"/></span><span className="q-brand-label">grand line<span>Your cinema, collected.</span></span></button>
+      <button className="q-brand" onClick={()=>navigate('/')} aria-label="GRAND LINE home"><span className="q-mark"><Skull size={20} aria-hidden="true"/></span><span className="q-brand-label">grand line<span>Your next voyage awaits.</span></span></button>
       <nav id="main-navigation" className="q-links" aria-label="Main navigation">
         <span className="q-nav-label">Explore</span>
         {navItems.map(({label,path,icon:Icon},index)=>{
-          const active=!adminOpen&&(path==='/'?route.kind==='home':path==='/movies'?route.section==='Movie'&&route.kind==='catalog':path==='/tv'?route.section==='TV Show'&&route.kind==='catalog':path==='/anime'?route.section==='Anime'&&route.kind==='catalog':path==='/settings'?route.kind==='settings':route.kind==='watchlist');
+          const active=!adminOpen&&(path==='/'?route.kind==='home':path==='/movies'?route.section==='Movie'&&route.kind==='catalog':path==='/tv'?route.section==='TV Show'&&route.kind==='catalog':path==='/anime'?route.section==='Anime'&&route.kind==='catalog':path==='/settings'?route.kind==='settings':path==='/explore'?route.kind==='explore':route.kind==='watchlist');
           return <React.Fragment key={path}>{index===4&&<span className="q-nav-label">Your space</span>}<button aria-label={label} title={label} aria-current={active?'page':undefined} className={active?'active':''} onClick={()=>navigate(path)}><Icon size={19}/><span className="q-link-label">{label}</span>{path==='/watchlist'&&saved.length>0&&<span className="q-nav-count" aria-hidden="true">{saved.length}</span>}</button></React.Fragment>;
         })}
-        {onManageAccess&&<button className={adminOpen?'active':''} aria-label="Manage access" title="Manage access" aria-current={adminOpen?'page':undefined} onClick={()=>{onManageAccess();setMenuOpen(false);}}><ShieldCheck size={19}/><span className="q-link-label">Manage access</span></button>}
+        {onManageAccess&&<button className={adminOpen?'active':''} aria-label="Manage access" title="Manage access" aria-current={adminOpen?'page':undefined} onClick={()=>{continuationRevision.current++;setContinuingKey('');onManageAccess();setMenuOpen(false);}}><ShieldCheck size={19}/><span className="q-link-label">Manage access</span></button>}
       </nav>
       <div className="q-sidebar-account"><span className="q-avatar" aria-hidden="true">{user.id.slice(0,1).toUpperCase()}</span><span><b>{user.id}</b><small>{user.role==='admin'?'Owner workspace':'Private workspace'}</small></span><span className="q-online-dot" title="Signed in"/></div>
     </aside>
@@ -662,35 +724,43 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
       {sessionNotice}
       {adminOpen?<main id="main-content" tabIndex={-1}>{adminPanel}</main>:<>
     {route.kind==='detail'&&!selected&&/^\d+$/.test(String(route.id||''))&&!allTitles.some(t=>titleMatchesRoute(t,route))&&tmdbDetailState!=='error'&&tmdbDetailState!=='ready' ? <main id="main-content" tabIndex={-1} className="q-results-page"><div className="q-empty"><Compass size={30}/><h1>Loading title…</h1><p>Fetching title details and checking your Grand Line access.</p></div></main> : route.kind==='detail'&&!selected ? <main id="main-content" tabIndex={-1} className="q-results-page"><div className="q-empty"><Compass size={30}/><h1>{tmdbDetailState==='error'?'Could not load this title':'Title not available'}</h1><p>{tmdbDetailState==='error'?'The catalogue could not be reached. Try loading the details again.':"This title isn't included in your Grand Line access permissions."}</p>{tmdbDetailState==='error'&&<button className="q-primary" onClick={()=>setDetailRetry(value=>value+1)}>Retry title</button>}<button className="q-secondary" onClick={()=>navigate('/')}>Back to your library</button></div></main> : selected ? <main id="main-content" tabIndex={-1} className="q-detail">
+      <ShipBroadcasts announcements={announcements} scope={profile.id}/>
       <button className="q-back" onClick={()=>navigate(-1)}><ArrowLeft size={16}/> Back to browse</button>
       <section className="q-detail-hero" style={{'--detail-backdrop':`url(${selected.backdrop||selected.poster||''})`}}>
         <div className="q-detail-content">
           <span className="q-eyebrow">About this title</span>
           <h1>{selected.name}</h1>
           <div className="q-meta"><span><Star size={14} fill="currentColor"/> {selected.rating}</span><i/>{selected.year}<i/>{selected.mediaType==='tv'?'TV Series':'Movie'}<i/>{(selected.genres||[]).slice(0,2).join(' · ')}</div>
-          <p>{selected.overview}</p><div className="q-detail-actions"><a className="q-primary" href="#q-player"><Play size={16} fill="currentColor"/> Watch now</a><button className="q-secondary" disabled={!watchlist.ready} aria-pressed={isTitleSaved(selected,saved)} aria-label={(isTitleSaved(selected,saved)?'Remove ':'Save ')+selected.name+(isTitleSaved(selected,saved)?' from':' to')+' watchlist'} onClick={()=>toggleSaved(selected)}>{isTitleSaved(selected,saved)?<Check size={16}/>:<Plus size={16}/>} {isTitleSaved(selected,saved)?'In your watchlist':'Save to watchlist'}</button></div>
+          <p>{selected.overview}</p><div className="q-detail-actions"><a className="q-primary" href="#q-player"><Play size={16} fill="currentColor"/> Watch now</a><button className="q-secondary" disabled={!watchlist.ready} aria-pressed={isTitleSaved(selected,saved)} aria-label={(isTitleSaved(selected,saved)?'Remove ':'Save ')+selected.name+(isTitleSaved(selected,saved)?' from':' to')+' watchlist'} onClick={()=>toggleSaved(selected)}>{isTitleSaved(selected,saved)?<Check size={16}/>:<Plus size={16}/>} {isTitleSaved(selected,saved)?'In your watchlist':'Save to watchlist'}</button><TitleTrailer mediaType={selected.mediaType} tmdbId={selected.tmdbId} title={selected.name}/></div>
         </div>
         {selected.poster&&<div className="q-detail-poster"><img src={selected.poster} alt={`${selected.name} poster`} onError={e=>{if(!e.currentTarget.src.endsWith('/poster-placeholder.svg'))e.currentTarget.src='/poster-placeholder.svg';}}/></div>}
       </section>
       <section className="q-player-area" id="q-player" style={{'--detail-backdrop':`url(${selected.backdrop||selected.poster||''})`}}>
-        <div className="q-section-head"><div><h2>Take a seat.</h2><p>{selected.mediaType==='tv'?'Season '+season+', episode '+episode:selected.name}</p></div><span className="q-provider"><Play size={13}/> External player</span></div>
+        <div className="q-section-head"><div><h2>Set sail.</h2><p>{selected.mediaType==='tv'?'Season '+season+', episode '+episode:selected.name}</p></div><span className="q-provider"><Play size={13}/> Nxsha player</span></div>
 
-        <div className="q-server-picker"><label htmlFor="q-playback-server">Playback server</label><select id="q-playback-server" value={playbackServer} onChange={event=>{const value=event.target.value;setPlaybackServer(value);try{localStorage.setItem('grand-line-server:'+profile.id,value);}catch{}}}><option value="">Auto · Best available</option><option value="Nitro - [Multi-Lang]">Nitro · Multi-language (recommended)</option><option value="ShowNitro">ShowNitro</option><option value="Mahalala">Mahalala</option><option value="Multi-bill">Multi-bill</option><option value="AwsPly">AwsPly</option><option value="Citadel">Citadel</option></select><span>Choose a provider; Auto lets the player decide.</span></div>
-        <div className="q-iframe-wrap"><iframe key={playerUrl} src={playerUrl} title={`Watch ${selected.name}`} sandbox="allow-scripts allow-same-origin allow-forms allow-presentation allow-orientation-lock" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="no-referrer"/></div>
-        {selected.mediaType==='tv'&&<div className="q-tv-browser"><div className="q-tv-toolbar"><div className="q-tv-count"><strong>{tmdbShowInfo?.number_of_seasons ?? '—'}</strong><span>Seasons</span><i>·</i><strong>{tmdbSeasonInfo?.episodes?.length ?? '—'}</strong><span>Selected season</span><i>·</i><strong>{(tmdbShowInfo?.seasons||[]).reduce((total,item)=>total+(Number(item.episode_count)||0),0)||'—'}</strong><span>Total episodes</span></div><label>Season <select value={season} onChange={e=>updateEpisode('season',e.target.value)}>{(tmdbShowInfo?.seasons||[]).filter(item=>item.season_number>0).map(item=><option key={item.id||item.season_number} value={item.season_number}>Season {item.season_number} · {item.episode_count} episodes</option>)}</select></label><label>Episode <input type="number" min="1" max={tmdbSeasonInfo?.episodes?.length||999} value={episode} onChange={e=>updateEpisode('episode',e.target.value)}/></label><button type="button" className="q-episode-step" onClick={()=>updateEpisode('episode',episode-1)} disabled={episode<=1}>Previous</button><button type="button" className="q-episode-step" onClick={()=>updateEpisode('episode',episode+1)} disabled={Boolean(tmdbSeasonInfo?.episodes?.length&&episode>=tmdbSeasonInfo.episodes.length)}>Next episode <ChevronRight size={14}/></button></div><div className="q-tv-episode-list"><div className="q-tv-list-heading"><strong>Season {season} episodes</strong><span>{tmdbSeasonState==='loading'?'Loading episodes…':tmdbSeasonInfo?.episodes?.length?tmdbSeasonInfo.episodes.length+' episodes':'Episode guide unavailable'}</span></div>{(tmdbSeasonInfo?.episodes||[]).map(item=><button type="button" key={item.id||item.episode_number} className={Number(episode)===item.episode_number?'q-tv-episode active':'q-tv-episode'} onClick={()=>updateEpisode('episode',item.episode_number)}><span className="q-tv-episode-number">{item.episode_number}</span>{item.still_path?<img src={'https://image.tmdb.org/t/p/w300'+item.still_path} alt=""/>:<span className="q-tv-no-still">GRAND LINE</span>}<span className="q-tv-episode-copy"><strong>{item.name||'Episode '+item.episode_number}</strong><small>{item.air_date||'Release date unavailable'}{item.runtime?' · '+item.runtime+' min':''}</small><span>{item.overview||'No episode description available.'}</span></span><span className="q-tv-play"><Play size={15} fill="currentColor"/></span></button>)}</div></div>}
+        <div className="q-server-picker"><label htmlFor="q-playback-server">Playback server</label><select id="q-playback-server" value={playbackServer} onChange={event=>{const value=event.target.value;setPlaybackServer(value);activity('server_change',selected);try{localStorage.setItem('grand-line-server:'+profile.id,value);}catch{}}}><option value="">Auto · Best available</option><option value="Nitro - [Multi-Lang]">Nitro · Multi-language (recommended)</option><option value="ShowNitro">ShowNitro</option><option value="Mahalala">Mahalala</option><option value="Multi-bill">Multi-bill</option><option value="AwsPly">AwsPly</option><option value="Citadel">Citadel</option></select><span>Choose a provider; Auto lets the player decide.</span></div>
+        <div className="q-iframe-wrap"><iframe ref={playerFrame} key={trackedPlayerUrl} src={trackedPlayerUrl} title={`Watch ${selected.name}`} onLoad={()=>activity('player_open',selected)} sandbox="allow-scripts allow-same-origin allow-forms allow-presentation allow-orientation-lock" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="no-referrer"/></div>
+        <WatchingControls watching={watching} title={selected} season={season} episode={episode} hasNext={Boolean(nextEpisode)} nextLabel="Play next episode" onNextEpisode={playNext}/>
+        <div className="q-watching-actions"><button type="button" className="q-secondary" disabled={reporting} onClick={async()=>{setReporting(true);const recorded=await activity('playback_error',selected);setReportNotice(recorded?'Playback issue recorded for the captain. Try another server while we review the reports.':'Could not record the report. Try again shortly.');setReporting(false);}}>{reporting?'Recording…':'Report playback issue'}</button>{reportNotice&&<p role="status">{reportNotice}</p>}</div>
+        {selected.mediaType==='tv'&&<div className="q-tv-browser"><div className="q-tv-toolbar"><div className="q-tv-count"><strong>{tmdbShowInfo?.number_of_seasons ?? '—'}</strong><span>Seasons</span><i>·</i><strong>{tmdbSeasonInfo?.episodes?.length ?? '—'}</strong><span>Selected season</span><i>·</i><strong>{(tmdbShowInfo?.seasons||[]).reduce((total,item)=>total+(Number(item.episode_count)||0),0)||'—'}</strong><span>Total episodes</span></div><label>Season <select value={season} onChange={e=>updateEpisode('season',e.target.value)}>{(tmdbShowInfo?.seasons||[]).filter(item=>item.season_number>0).map(item=><option key={item.id||item.season_number} value={item.season_number}>Season {item.season_number} · {item.episode_count} episodes</option>)}</select></label><label>Episode <input type="number" min="1" max={tmdbSeasonInfo?.episodes?.length||999} value={episode} onChange={e=>updateEpisode('episode',e.target.value)}/></label><button type="button" className="q-episode-step" onClick={()=>updateEpisode('episode',episode-1)} disabled={episode<=1}>Previous</button><button type="button" className="q-episode-step" onClick={playNext} disabled={!nextEpisode}>Next episode <ChevronRight size={14}/></button></div><div className="q-tv-episode-list"><div className="q-tv-list-heading"><strong>Season {season} episodes</strong><span>{tmdbSeasonState==='loading'?'Loading episodes…':tmdbSeasonInfo?.episodes?.length?tmdbSeasonInfo.episodes.length+' episodes':'Episode guide unavailable'}</span></div>{(tmdbSeasonInfo?.episodes||[]).map(item=><button type="button" key={item.id||item.episode_number} className={Number(episode)===item.episode_number?'q-tv-episode active':'q-tv-episode'} onClick={()=>updateEpisode('episode',item.episode_number)}><span className="q-tv-episode-number">{item.episode_number}</span>{item.still_path?<img src={'https://image.tmdb.org/t/p/w300'+item.still_path} alt=""/>:<span className="q-tv-no-still">GRAND LINE</span>}<span className="q-tv-episode-copy"><strong>{item.name||'Episode '+item.episode_number}</strong>{watching.details.some(row=>row.season===season&&row.episode===item.episode_number&&row.completed)&&<small className="q-episode-watched">Watched</small>}<small>{item.air_date||'Release date unavailable'}{item.runtime?' · '+item.runtime+' min':''}</small><span>{item.overview||'No episode description available.'}</span></span><span className="q-tv-play"><Play size={15} fill="currentColor"/></span></button>)}</div></div>}
         <p className="q-fineprint"><Info size={13}/> Playback availability depends on Nxsha and its third-party providers. Only embed content you are authorized to access or make available.</p>
       </section>
     </main> : <main id="main-content" tabIndex={-1}>
+      <ShipBroadcasts announcements={announcements} scope={profile.id}/>
       {route.kind==='home'&&<>
-        <div className="q-home-heading"><div><h1>Your next great watch.</h1><p>Find a new favourite. Save it for a night in.</p></div><button className="q-text-button" onClick={()=>navigate('/movies')}>Explore movies <ArrowRight size={16}/></button></div><HeroCarousel slides={heroSlides} fallback={heroFallback} onOpen={openTitle} onSave={toggleSaved} saved={saved} saveReady={watchlist.ready} onExplore={()=>navigate('/movies')} autoRotate={preferences.autoRotate} reduceMotion={preferences.reduceMotion||systemReducedMotion}/>
+        <div className="q-home-heading"><div><h1>Your next voyage starts here.</h1><p>Gather your crew. Find a story worth sailing into.</p></div><button className="q-text-button" onClick={()=>navigate('/explore')}>Explore the seas <ArrowRight size={16}/></button></div><HeroCarousel slides={heroSlides} fallback={heroFallback} onOpen={openTitle} onSave={toggleSaved} saved={saved} saveReady={watchlist.ready} onExplore={()=>navigate('/explore')} autoRotate={preferences.autoRotate} reduceMotion={preferences.reduceMotion||systemReducedMotion}/>
+        {!profileTaste.loading&&!profileTaste.preferences.onboarded&&<TastePreferences preferences={profileTaste.preferences} loading={profileTaste.loading} saving={profileTaste.saving} error={profileTaste.error} onRetry={profileTaste.retry} onSave={saveTaste} onSkip={()=>saveTaste({...profileTaste.preferences,onboarded:true})} onboarding supportsAutoplay/>}
+        <ContinueWatching entries={watching.entries.filter(row=>canViewTitle(row.title,permissions))} loading={watching.loading} busyKey={continuingKey} error={watching.error||continuationError} onRetry={()=>{setContinuationError('');watching.refresh();}} onOpen={openWatching} onDismiss={watching.dismiss}/>
         <div className="q-catalog-shell">
           <div className="q-statusline">{catalogState==='loading'?<><LoaderCircle className="spin" size={14}/> Loading movie and series catalogues…</>:catalogState==='offline'?'Showing saved titles. Catalogue source unavailable.':catalogState==='cached'?'Showing cached catalogue while refreshing…':`Catalogue updated · ${allTitles.filter(t=>t.mediaType==='movie').length.toLocaleString()} movies · ${allTitles.filter(t=>t.mediaType==='tv').length.toLocaleString()} series`}</div>
           {recommendationState.loading&&!recommendationState.sections.length&&<div className="q-recommendation-status"><LoaderCircle className="spin" size={15}/> Building recommendations for this profile…</div>}{recommendationState.error&&<div className="q-recommendation-status" role="status"><span>{recommendationState.error}</span><button type="button" onClick={recommendationState.refresh}>Retry</button></div>}{rows.map((row,i)=><Shelf key={row.title} row={row} onOpen={openTitle} saved={saved} onSave={toggleSaved} saveReady={watchlist.ready} onFeedback={recommendationState.feedback} index={i}/>) }
         </div>
       </>}
+      {route.kind==='explore'&&<ExploreSeas normalize={normaliseTmdb} permissions={permissions} renderCard={item=><PosterCard item={item} onOpen={openTitle} saved={saved} onSave={toggleSaved} saveReady={watchlist.ready}/>}/>}
       {route.kind==='settings'&&<section className="q-results-page q-settings-page">
-        <div className="q-results-heading"><div><h1>Settings</h1><p>Make yourself at home. Preferences save on this device.</p></div><span className="q-settings-saved" role="status">{settingsSaved===null?'Could not save on this device':settingsSaved?'Changes saved':'Saved on this device'}</span></div>
+        <div className="q-results-heading"><div><h1>Settings</h1><p>Tune your ship. Viewing taste syncs with this profile; appearance stays on this device.</p></div><span className="q-settings-saved" role="status">{settingsSaved===null?'Could not save on this device':settingsSaved?'Changes saved':'Saved on this device'}</span></div>
         <div className="q-settings-layout">
+          <TastePreferences preferences={profileTaste.preferences} loading={profileTaste.loading} saving={profileTaste.saving} error={profileTaste.error} onRetry={profileTaste.retry} onSave={saveTaste} supportsAutoplay/>
           <section className="q-settings-section"><div className="q-settings-section-head"><span className="q-settings-icon"><Palette size={20}/></span><div><h2>Appearance</h2><p>A lighter workspace or a darker cinema.</p></div></div>
             <div className="q-theme-options">
               <button type="button" aria-pressed={preferences.theme==='ocean'} className={preferences.theme==='ocean'?'selected':''} onClick={()=>updatePreference('theme','ocean')}><span className="q-theme-swatch ocean"/><b>Daylight</b><small>Clean & bright</small></button>
@@ -710,10 +780,10 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
               <div className="q-setting-row"><div><b>Show ratings</b><small>Display catalogue ratings on poster cards.</small></div><button type="button" role="switch" aria-label="Show ratings" aria-checked={preferences.showRatings} className={preferences.showRatings?'q-switch on':'q-switch'} onClick={()=>updatePreference('showRatings',!preferences.showRatings)}><span/></button></div>
             </div>
           </section>
-          <section className="q-settings-section"><div className="q-settings-section-head"><span className="q-settings-icon"><RotateCcw size={20}/></span><div><h2>Watch history</h2><p>Manage the movies and shows you've recently opened on this browser.</p></div></div>
-            <div className="q-setting-row"><div><b>Delete watch history</b><small>Remove your {recentTitles.length} recently opened {recentTitles.length===1?'title':'titles'}, including saved TV season and episode progress. This cannot be undone.</small></div><div className="q-history-actions">{confirmHistoryDelete&&<button type="button" className="q-history-cancel" disabled={deletingHistory} onClick={()=>setConfirmHistoryDelete(false)}>Cancel</button>}<button type="button" className="q-danger-button" disabled={deletingHistory} onClick={()=>confirmHistoryDelete?clearWatchHistory():setConfirmHistoryDelete(true)}>{deletingHistory?'Deleting…':confirmHistoryDelete?'Confirm delete':'Delete history'}</button></div></div>
+          <section className="q-settings-section"><div className="q-settings-section-head"><span className="q-settings-icon"><RotateCcw size={20}/></span><div><h2>Watch history</h2><p>Manage this profile’s opened titles and saved playback positions.</p></div></div>
+            <div className="q-setting-row"><div><b>Delete watch history</b><small>Remove your {recentTitles.length} recently opened {recentTitles.length===1?'title':'titles'} and all saved playback bookmarks and episode progress for this profile. This cannot be undone.</small></div><div className="q-history-actions">{confirmHistoryDelete&&<button type="button" className="q-history-cancel" disabled={deletingHistory} onClick={()=>setConfirmHistoryDelete(false)}>Cancel</button>}<button type="button" className="q-danger-button" disabled={deletingHistory} onClick={()=>confirmHistoryDelete?clearWatchHistory():setConfirmHistoryDelete(true)}>{deletingHistory?'Deleting…':confirmHistoryDelete?'Confirm delete':'Delete history'}</button></div></div>
           </section>
-          <div className="q-settings-footer"><span><b>Preferences are stored locally</b><small>They apply to this browser and device only.</small></span><button type="button" className="q-settings-reset" onClick={()=>setPreferences({theme:'violet',autoRotate:true,reduceMotion:false,compactCards:false,showRatings:true})}><RotateCcw size={14}/> Reset to defaults</button></div>
+          <div className="q-settings-footer"><span><b>Appearance and browsing settings stay on this device</b><small>Viewing taste, language defaults, and watch logs sync with your profile.</small></span><button type="button" className="q-settings-reset" onClick={()=>setPreferences({theme:'violet',autoRotate:true,reduceMotion:false,compactCards:false,showRatings:true})}><RotateCcw size={14}/> Reset to defaults</button></div>
         </div>
       </section>}
       {route.kind==='notFound'&&<section className="q-results-page q-not-found"><div className="q-empty"><Compass size={30}/><h1>This page wandered off.</h1><p>Check the URL or head back to the GRAND LINE homepage.</p><button className="q-primary" onClick={()=>navigate('/')}>Back to Home</button></div></section>}
@@ -747,7 +817,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
         </div>}
       </section>}
     </main>}
-    <footer className="q-footer"><span>grand line <span>A little less searching. A little more cinema.</span></span><small>Metadata by TMDb &amp; Cinemeta</small></footer>
+    <footer className="q-footer"><span>grand line <span>Every voyage deserves a good story.</span></span><small>Metadata by TMDb &amp; Cinemeta</small></footer>
       </>}
     </div>
   </div>;
@@ -763,7 +833,7 @@ function Shelf({row,onOpen,saved,onSave,saveReady,onFeedback}){
 
 function PosterCard({item,onOpen,saved,onSave,saveReady=true,onFeedback}){
   const savedItem=isTitleSaved(item,saved);
-  return <article className="q-card"><button className="q-card-poster" onClick={()=>onOpen(item)} title={`Open ${item.name}`} aria-label={`Open ${item.name}`}><img width="400" height="600" src={item.poster||item.art||'/poster-placeholder.svg'} alt={`${item.name} poster`} loading="lazy" onError={e=>{if(!e.currentTarget.src.endsWith('/poster-placeholder.svg'))e.currentTarget.src='/poster-placeholder.svg';}}/><span className="q-card-hover"><span className="q-card-play"><Play size={19} fill="currentColor"/></span><b>{item.name}</b><small>{item.year} · {(item.genres||[]).slice(0,1).join('')}</small></span><span className="q-card-rating"><Star size={11} fill="currentColor"/> {item.rating}</span></button><div className="q-card-info"><span><b>{item.name}</b><small>{item.year}<span aria-hidden="true"> / </span>{item.type==='TV Show'?'Series':item.type}</small></span><button className={savedItem?'q-save saved':'q-save'} onClick={()=>onSave(item)} disabled={!saveReady} aria-pressed={savedItem} aria-label={`${savedItem?'Remove':'Save'} ${item.name}${savedItem?' from':' to'} watchlist`} title={saveReady?(savedItem?'Remove from watchlist':'Add to watchlist'):'Loading your watchlist'}>{savedItem?<Check size={15}/>:<Plus size={15}/>} </button></div>{item.recommendationReason&&<small className="q-card-reason">{item.recommendationReason}</small>}{onFeedback&&<div className="q-card-feedback"><button type="button" title="I like this recommendation" aria-label={'Like '+item.name} onClick={()=>onFeedback(item,'like').catch(error=>console.warn('Recommendation feedback failed',error))}><ThumbsUp size={13}/></button><button type="button" title="Not interested" aria-label={'Not interested in '+item.name} onClick={()=>onFeedback(item,'not_interested').catch(error=>console.warn('Recommendation feedback failed',error))}><ThumbsDown size={13}/></button></div>}</article>;
+  return <article className="q-card"><button className="q-card-poster" onKeyDown={focusPoster} onClick={()=>onOpen(item)} title={`Open ${item.name}`} aria-label={`Open ${item.name}`}><img width="400" height="600" src={item.poster||item.art||'/poster-placeholder.svg'} alt={`${item.name} poster`} loading="lazy" onError={e=>{if(!e.currentTarget.src.endsWith('/poster-placeholder.svg'))e.currentTarget.src='/poster-placeholder.svg';}}/><span className="q-card-hover"><span className="q-card-play"><Play size={19} fill="currentColor"/></span><b>{item.name}</b><small>{item.year} · {(item.genres||[]).slice(0,1).join('')}</small></span><span className="q-card-rating"><Star size={11} fill="currentColor"/> {item.rating}</span></button><div className="q-card-info"><span><b>{item.name}</b><small>{item.year}<span aria-hidden="true"> / </span>{item.type==='TV Show'?'Series':item.type}</small></span><button className={savedItem?'q-save saved':'q-save'} onClick={()=>onSave(item)} disabled={!saveReady} aria-pressed={savedItem} aria-label={`${savedItem?'Remove':'Save'} ${item.name}${savedItem?' from':' to'} watchlist`} title={saveReady?(savedItem?'Remove from watchlist':'Add to watchlist'):'Loading your watchlist'}>{savedItem?<Check size={15}/>:<Plus size={15}/>} </button></div>{item.recommendationReason&&<small className="q-card-reason">{item.recommendationReason}</small>}{onFeedback&&<div className="q-card-feedback"><button type="button" title="I like this recommendation" aria-label={'Like '+item.name} onClick={()=>onFeedback(item,'like').catch(error=>console.warn('Recommendation feedback failed',error))}><ThumbsUp size={13}/></button><button type="button" title="Not interested" aria-label={'Not interested in '+item.name} onClick={()=>onFeedback(item,'not_interested').catch(error=>console.warn('Recommendation feedback failed',error))}><ThumbsDown size={13}/></button></div>}</article>;
 }
 
 

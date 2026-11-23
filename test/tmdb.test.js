@@ -46,6 +46,15 @@ test('proxy supports existing regional, genre and detail requests without forwar
   assert.equal(tmdbQuery({ path: 'movie/550', append_to_response: 'external_ids,credits' }).params.get('append_to_response'), 'external_ids,credits');
 });
 
+test('metadata proxy allows bounded trailers and certification metadata without arbitrary appended paths', () => {
+  for (const path of ['movie/550/videos', 'tv/1399/videos', 'movie/550/release_dates', 'tv/1399/content_ratings'])
+    assert.equal(tmdbQuery({ path }).path, path);
+  assert.equal(tmdbQuery({ path: 'movie/550', append_to_response: 'credits,videos,release_dates' }).params.get('append_to_response'), 'credits,videos,release_dates');
+  assert.equal(tmdbQuery({ path: 'tv/1399', append_to_response: 'content_ratings' }).params.get('append_to_response'), 'content_ratings');
+  for (const query of [{ path: 'movie/550/videos/private' }, { path: 'movie/550', append_to_response: 'videos,account_states' }, { path: 'tv/1399/content_ratings/../account' }])
+    assert.throws(() => tmdbQuery(query));
+});
+
 test('unauthenticated catalogue requests never reach TMDb and are not cached', async t => {
   t.mock.method(globalThis, 'fetch', () => { throw new Error('No upstream should be called'); });
   const res = response();

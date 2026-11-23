@@ -4,10 +4,10 @@ import { loginBuckets, consumeLoginAttempt } from '../server/login-limit.js';
 
 process.env.SUPABASE_URL = 'https://auth-test.supabase.co';
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-server-key-never-used-on-network';
-const { parseCookies, requireSameOrigin, sessionFor, requireActive, requireAdmin } = await import('../server/auth.js');
+const { parseCookies, requireSameOrigin, sessionFor, requireActive, requireAdmin, requireViewing } = await import('../server/auth.js');
 const { default: login } = await import('../api/auth/login.js');
 const { default: permissions } = await import('../api/auth/permissions.js');
-const { default: members } = await import('../api/admin/members.js');
+const { default: members } = await import('../server/admin/members.js');
 const { default: me } = await import('../api/auth/me.js');
 
 const userId = '00000000-0000-4000-8000-000000000001';
@@ -173,4 +173,23 @@ test('owner account creation enforces twelve-character passwords', async t => {
   await members(request({ method: 'POST', body: { id: 'friend', password: 'sixsix' } }), res);
   assert.equal(res.code, 400);
   assert.match(res.body.error, /12–128/);
+});
+
+test('scheduled maintenance pauses viewer media while account sessions and admin access stay available', async t => {
+  let role = 'viewer', statusQueries = 0;
+  fetchMock(t, url => {
+    if (url.pathname === '/auth/v1/user') return Response.json(user);
+    if (url.pathname.endsWith('/qwerty_members')) return Response.json({ user_id: userId, username: 'owner', role, active: true });
+    assert.equal(url.pathname, '/rest/v1/qwerty_platform_config');
+    statusQueries++;
+    assert.equal(url.searchParams.get('id'), 'eq.true');
+    return Response.json({ settings: { maintenance: { enabled: true, message: 'The ship is in the yard.', startsAt: null, endsAt: null } } });
+  });
+  const paused = response();
+  assert.equal(await requireViewing(request(), paused), null);
+  assert.equal(paused.code, 503); assert.equal(paused.body.code, 'MAINTENANCE');
+  assert.ok(await requireActive(request(), response()), 'sign-in/account verification remains available');
+  role = 'admin';
+  assert.ok(await requireViewing(request(), response()), 'captains retain access');
+  assert.equal(statusQueries, 1);
 });

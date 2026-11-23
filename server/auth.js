@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { loadMaintenance } from './platform.js';
 
 const URL = process.env.SUPABASE_URL;
 const KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -112,6 +113,22 @@ export async function requireAdmin(req, res) {
   if (!active) return null;
   if (active.profile.role !== 'admin') { send(res, 403, { error: 'Admin access required.' }); return null; }
   return active;
+}
+
+export async function requireViewing(req, res) {
+  const active = await requireActive(req, res);
+  if (!active || active.profile.role === 'admin') return active;
+  try {
+    const maintenance = await loadMaintenance(supabase);
+    if (maintenance.active) {
+      send(res, 503, { code: 'MAINTENANCE', error: maintenance.message, reopensAt: maintenance.endsAt });
+      return null;
+    }
+    return active;
+  } catch {
+    send(res, 503, { error: 'Could not check viewing availability. Try again shortly.' });
+    return null;
+  }
 }
 
 export function validUsername(value) {

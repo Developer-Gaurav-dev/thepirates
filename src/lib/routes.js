@@ -36,6 +36,7 @@ export function parseRoute(pathname = '/', search = '') {
   if (path === '/anime') return { kind: 'catalog', section: 'Anime' };
   if (path === '/watchlist') return { kind: 'watchlist' };
   if (path === '/settings') return { kind: 'settings' };
+  if (path === '/explore') return { kind: 'explore' };
   if (path === '/search') return { kind: 'search', query: new URLSearchParams(search).get('q') || '' };
   if (path === '/') return { kind: 'home' };
   return { kind: 'notFound' };

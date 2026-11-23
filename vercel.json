@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/api/admin/:resource",
+      "destination": "/api/admin?resource=:resource"
+    },
+    {
       "source": "/(.*)",
       "destination": "/"
     }
@@ -11,7 +15,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "frame-src https://nxsha.space; object-src 'none'; base-uri 'self'"
+          "value": "frame-src https://nxsha.space https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'"
         },
         {
           "key": "X-Content-Type-Options",

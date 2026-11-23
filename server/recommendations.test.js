@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rankRecommendations, titleKey } from './recommendations.js';
+import { fetchCandidates, rankRecommendations, titleKey } from './recommendations.js';
 
 const candidate=(id,mediaType,genres,rating=8,popularity=100)=>({
   id:String(id),tmdbId:String(id),mediaType,type:mediaType==='tv'?'TV Show':'Movie',
@@ -71,4 +71,53 @@ test('a comedy-watching profile strongly prefers comedy over unrelated genres',(
   const history=[{title_key:'movie:tmdb:90',media_type:'movie',completed:true,last_watched_at:new Date().toISOString(),title:{tmdbId:'90',mediaType:'movie',genres:['Comedy'],language:'en'}}];
   const result=rankRecommendations([candidate(91,'movie',['Drama'],10,1000),candidate(92,'movie',['Comedy'],7,50)],history,[],'comedy-profile');
   assert.equal(result.sections[0].items[0].tmdbId,'92');
+});
+
+test('chosen genres personalize a new profile without claiming it watched titles',()=>{
+  const result=rankRecommendations([candidate(201,'movie',['Drama'],10,1000),candidate(202,'tv',['Science Fiction'],7,50)],[],[],'new-profile',{genres:['Science Fiction']});
+  assert.equal(result.sections[0].items[0].tmdbId,'202');
+  assert.equal(result.algorithmVersion,3);
+  assert.equal(result.coldStart,false);
+  assert.ok(result.sections.some(section=>section.title==='Your Chosen Genres'));
+  assert.equal(result.sections.some(section=>section.title==='Because You Watched'),false);
+});
+
+test('language-only preferences rank matching titles without cold-start rotation',()=>{
+  const english=candidate(203,'movie',['Drama'],9.9,1000),hindi={...candidate(204,'movie',['Drama'],7,60),language:'hi'};
+  const result=rankRecommendations([english,hindi],[],[],'new-profile',{languages:['hi']});
+  assert.equal(result.sections[0].items[0].tmdbId,'204');
+  assert.equal(result.sections[0].items[0].recommendationReason,'In a language you enjoy');
+  assert.equal(result.coldStart,false);
+});
+
+test('completed viewing gives more taste weight than a merely opened title',()=>{
+  const history=[
+    {title_key:'movie:tmdb:205',media_type:'movie',completed:false,title:{genres:['Action']},last_watched_at:new Date().toISOString()},
+    {title_key:'movie:tmdb:206',media_type:'movie',completed:true,title:{genres:['Drama']},last_watched_at:new Date().toISOString()}
+  ];
+  const result=rankRecommendations([candidate(207,'movie',['Action']),candidate(208,'tv',['Drama'])],history,[]);
+  assert.equal(result.sections[0].items[0].tmdbId,'208');
+});
+
+test('candidate feeds use chosen genres/languages, preserve media identities, and tolerate failed sources',async t=>{
+  const requests=[];
+  t.mock.method(globalThis,'fetch',async(input,options)=>{
+    const url=new URL(input);requests.push(url);
+    assert.equal(url.origin,'https://api.themoviedb.org');
+    assert.equal(options.headers.Authorization,'Bearer synthetic-token');
+    if(url.pathname==='/3/movie/popular')return Response.json({}, {status:502});
+    const mediaType=url.pathname.includes('/tv')?'tv':'movie';
+    const id=url.searchParams.has('with_original_language')?302:301;
+    const raw={id,genre_ids:[35],original_language:url.searchParams.get('with_original_language')||'en',vote_average:8,poster_path:'/fixture.jpg'};
+    raw[mediaType==='tv'?'name':'title']='Preferred '+mediaType;
+    if(url.pathname==='/3/trending/all/week')return Response.json({results:[{...raw,id:999,media_type:'movie',adult:true}]});
+    return Response.json({results:[raw]});
+  });
+  const results=await fetchCandidates('synthetic-token',[],{genres:['Comedy'],languages:['hi']});
+  assert.ok(requests.some(url=>url.searchParams.get('with_genres')==='35'));
+  assert.ok(requests.some(url=>url.searchParams.get('with_original_language')==='hi'));
+  assert.equal(requests.length,7);
+  assert.ok(results.some(title=>title.mediaType==='tv'&&title.tmdbId==='302'&&title.language==='hi'));
+  assert.ok(results.some(title=>title.mediaType==='movie'&&title.tmdbId==='302'));
+  assert.equal(results.some(title=>title.tmdbId==='999'),false);
 });

@@ -9,8 +9,8 @@ const cleanRules = rules => {
     const value = rule.rule_value.trim();
     if (value.length > 120) throw new Error('Permission value is too long.');
     if (rule.rule_type === 'media_type' && !['movie','tv'].includes(value)) throw new Error('Invalid media type.');
-    if (rule.rule_type === 'tmdbid' && !/^[1-9]\\d{0,11}$/.test(value)) throw new Error('TMDb rules must use a numeric TMDb ID.');
-    if (rule.rule_type === 'title' && !/^(movie|tv):([1-9]\\d{0,11}|tt\\d{6,12})$/.test(value)) throw new Error('Use movie:550 or tv:1399 for legacy title rules.');
+    if (rule.rule_type === 'tmdbid' && !/^[1-9]\d{0,11}$/.test(value)) throw new Error('TMDb rules must use a numeric TMDb ID.');
+    if (rule.rule_type === 'title' && !/^(movie|tv):([1-9]\d{0,11}|tt\d{6,12})$/.test(value)) throw new Error('Use movie:550 or tv:1399 for legacy title rules.');
     if (rule.rule_type === 'language' && !/^[a-z]{2,3}$/i.test(value)) throw new Error('Use a 2–3 letter language code.');
     if (rule.rule_type === 'country' && !/^[a-z]{2}$/i.test(value)) throw new Error('Use a 2-letter country code.');
     return { rule_type: rule.rule_type, rule_value: value, effect: rule.effect };
@@ -85,8 +85,11 @@ export default async function handler(req, res) {
         expiresAt:member.content_expires_at||null,globalRules});
     }
 
-    const rules=cleanRules(req.body?.rules);
-    const settings=cleanSettings(req.body?.settings||{});
+    let rules, settings;
+    try {
+      rules=cleanRules(req.body?.rules);
+      settings=cleanSettings(req.body?.settings||{});
+    } catch(error) { return send(res,400,{error:error.message}); }
     const expiresAt=req.body?.expiresAt ? new Date(req.body.expiresAt) : null;
     if(expiresAt && Number.isNaN(expiresAt.getTime()))return send(res,400,{error:'Invalid access expiry date.'});
     const {data:savedCount,error:replaceError}=await supabase.rpc('qwerty_replace_member_permissions',{
@@ -99,9 +102,7 @@ export default async function handler(req, res) {
     if(updateError)return send(res,503,{error:'Rules saved, but member settings were not saved. Reload and retry settings.'});
     await audit(admin,'content.permissions.updated',username,{ruleCount:savedCount,settings,expiresAt:expiresAt?.toISOString()||null});
     return send(res,200,{ok:true,count:savedCount,settings,expiresAt:expiresAt?.toISOString()||null});
-  }catch(error){
-    const message=String(error?.message||'');
-    if(message && message!=='')return send(res,400,{error:message});
+  }catch{
     return send(res,503,{error:'Permissions service is temporarily unavailable. Apply the content-control SQL migration if this is a new installation.'});
   }
 }

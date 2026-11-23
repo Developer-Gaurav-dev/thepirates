@@ -47,4 +47,20 @@ revoke all on public.qwerty_recommendation_feedback, public.qwerty_recommendatio
 grant all on public.qwerty_recommendation_feedback, public.qwerty_recommendation_cache
   to service_role;
 
+create or replace function public.qwerty_clear_watch_history(owner_id uuid,target_profile uuid)
+returns boolean language plpgsql security invoker set search_path='' as $$
+begin
+  if not exists(select 1 from public.qwerty_profiles p join public.qwerty_members m on m.user_id=p.user_id
+    where p.id=target_profile and p.user_id=owner_id and m.active and m.role in ('admin','viewer')) then
+    raise exception 'Profile access required' using errcode='42501';
+  end if;
+  delete from public.qwerty_watch_history where user_id=owner_id and profile_id=target_profile;
+  delete from public.qwerty_watch_progress where user_id=owner_id and profile_id=target_profile;
+  delete from public.qwerty_recommendation_cache where user_id=owner_id and profile_id=target_profile;
+  return true;
+end;
+$$;
+revoke all on function public.qwerty_clear_watch_history(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.qwerty_clear_watch_history(uuid,uuid) to service_role;
+
 commit;

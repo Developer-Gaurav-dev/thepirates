@@ -8,6 +8,9 @@ export default function ProfileGate({onChoose,onLogout}){
   const [manageOpen,setManageOpen]=useState(false),[passwordTarget,setPasswordTarget]=useState(null),[newPassword,setNewPassword]=useState('');
   const [busy,setBusy]=useState(false),[mainAccessToken,setMainAccessToken]=useState(''),[manageUnlock,setManageUnlock]=useState(false),[mainPassword,setMainPassword]=useState('');
   const main=profiles.find(profile=>profile.isPrimary);
+  const beginManage=()=>{
+    setError('');setManageOpen(!main.hasPassword);setManageUnlock(Boolean(main.hasPassword));setUnlockTarget(main.hasPassword?main:null);setUnlockPassword('');
+  };
   const load=async()=>{setLoading(true);setError('');try{const response=await fetch('/api/profiles',{credentials:'same-origin',cache:'no-store'});const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not load profiles.');setProfiles(data.profiles||[]);}catch(e){setError(e.message);}finally{setLoading(false);}};
   useEffect(()=>{load();},[]);
   const unlock=async(profile,password='')=>{
@@ -67,7 +70,7 @@ export default function ProfileGate({onChoose,onLogout}){
         {profiles.map(profile=><button key={profile.id} type="button" onClick={()=>profile.hasPassword?(setUnlockTarget(profile),setUnlockPassword('')):unlock(profile,'')} style={{border:0,background:'transparent',padding:8,display:'grid',justifyItems:'center',gap:10,color:'inherit'}}>
           <span style={{width:'min(100%,150px)',aspectRatio:'1',borderRadius:14,display:'grid',placeItems:'center',fontSize:52,fontWeight:800,color:'#fff',background:colors[profile.avatar]||colors.blue,position:'relative'}}>{profile.name.slice(0,1).toUpperCase()}{profile.hasPassword&&<Lock size={19} style={{position:'absolute',right:10,bottom:10}}/>}</span><strong>{profile.name}</strong>{profile.isPrimary?<small><ShieldCheck size={13} style={{display:'inline',verticalAlign:'middle'}}/> Main Profile</small>:profile.isKids&&<small>Kids</small>}
         </button>)}
-        {main&&<button type="button" onClick={()=>{setError('');setManageUnlock(true);setUnlockTarget(main);setUnlockPassword('');}} disabled={profiles.length>=5} aria-label="Add new profile" style={{border:0,background:'transparent',padding:8,display:'grid',justifyItems:'center',alignContent:'start',gap:10,color:'inherit',cursor:profiles.length>=5?'not-allowed':'pointer',opacity:profiles.length>=5?.5:1}}>
+        {main&&<button type="button" onClick={beginManage} disabled={profiles.length>=5} aria-label="Add new profile" style={{border:0,background:'transparent',padding:8,display:'grid',justifyItems:'center',alignContent:'start',gap:10,color:'inherit',cursor:profiles.length>=5?'not-allowed':'pointer',opacity:profiles.length>=5?.5:1}}>
           <span style={{width:'min(100%,150px)',aspectRatio:'1',borderRadius:14,display:'grid',placeItems:'center',fontSize:42,color:'var(--q-muted)',background:'rgba(40,86,166,.12)',border:'2px dashed var(--q-border,#52648c)'}}><Plus size={38}/></span><strong>Add profile</strong><small>{profiles.length>=5?'Profile limit reached':'Create another profile'}</small>
         </button>}
       </div>:<section style={{maxWidth:520,margin:'0 auto',display:'grid',gap:18}}>
@@ -86,6 +89,6 @@ export default function ProfileGate({onChoose,onLogout}){
         <h2>{passwordTarget.hasPassword?'Change':'Set'} password · {passwordTarget.name}</h2><label htmlFor="q-set-profile-password">New password (8–128 characters)</label><input id="q-set-profile-password" type="password" autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} required minLength={8} maxLength={128}/><button className="q-primary" disabled={busy||newPassword.length<8}>{busy?'Saving…':'Save password'}</button><button type="button" className="q-secondary" onClick={()=>setPasswordTarget(null)}>Cancel</button>
       </form>}
     </>}
-    <div style={{display:'flex',justifyContent:'center',gap:12,marginTop:34,flexWrap:'wrap'}}>{main&&<button className="q-secondary" onClick={()=>{setManageUnlock(true);setUnlockTarget(main);setUnlockPassword('');setManageOpen(false);}}><ShieldCheck size={16}/> Manage profiles</button>}<button className="q-secondary" onClick={onLogout}><LogOut size={16}/> Log out</button></div>
+    <div style={{display:'flex',justifyContent:'center',gap:12,marginTop:34,flexWrap:'wrap'}}>{main&&<button className="q-secondary" onClick={beginManage}><ShieldCheck size={16}/> Manage profiles</button>}<button className="q-secondary" onClick={onLogout}><LogOut size={16}/> Log out</button></div>
   </section></main>;
 }

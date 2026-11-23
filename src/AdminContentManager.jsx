@@ -2,6 +2,7 @@ import React, {useEffect, useMemo, useState} from 'react';
 
 const LANGUAGES='en,hi,ta,te,ml,bn,mr,kn,ja,ko,zh,es,fr,de,it,pt,ar'.split(',');
 const COUNTRIES='IN,US,GB,JP,KR,CN,FR,DE,IT,ES,CA,AU'.split(',').map(x=>x.toLowerCase());
+const toDatetimeLocal=value=>{if(!value)return '';const date=new Date(value);return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,23);};
 const downloadJson=(name,data)=>{
   const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();URL.revokeObjectURL(url);
@@ -22,7 +23,7 @@ export default function AdminContentManager({username}) {
       .then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not load content rules.');return data;})
       .then(data=>{if(!alive)return;setRules(data.rules||[]);setGlobalRules(data.globalRules||[]);
         setSettings({maxRating:data.settings?.maxRating||'',languages:data.settings?.languages||[],countries:data.settings?.countries||[]});
-        setExpiresAt(data.expiresAt?new Date(data.expiresAt).toISOString().slice(0,16):'');})
+        setExpiresAt(toDatetimeLocal(data.expiresAt));})
       .catch(err=>{if(alive)setError(err.message);}).finally(()=>{if(alive)setLoading(false);});
     return ()=>{alive=false;};
   },[open,username]);
@@ -49,7 +50,7 @@ export default function AdminContentManager({username}) {
   };
   const loadCollections=async()=>{try{const r=await fetch('/api/admin/collections',{credentials:'same-origin',cache:'no-store'});const d=await r.json();if(!r.ok)throw new Error(d.error||'Could not load collections.');setCollections(d.collections||[]);}catch(e){setError(e.message);}};
   const saveCollection=async()=>{
-    const name=window.prompt('Name for the new collection');if(!name)return;const raw=window.prompt('TMDb items, e.g. movie:550,tv:1399. Leave empty for an empty collection.','');if(raw===null)return;const items=raw.split(',').map(x=>x.trim()).filter(Boolean).map(x=>{const m=x.match(/^(movie|tv):([1-9]\\d{0,11})$/);return m?{mediaType:m[1],tmdbId:m[2]}:null;});if(items.some(x=>!x)){setError('Use movie:550 or tv:1399, separated by commas.');return;}
+    const name=window.prompt('Name for the new collection');if(!name)return;const raw=window.prompt('TMDb items, e.g. movie:550,tv:1399. Leave empty for an empty collection.','');if(raw===null)return;const items=raw.split(',').map(x=>x.trim()).filter(Boolean).map(x=>{const m=x.match(/^(movie|tv):([1-9]\d{0,11})$/);return m?{mediaType:m[1],tmdbId:m[2]}:null;});if(items.some(x=>!x)){setError('Use movie:550 or tv:1399, separated by commas.');return;}
     try{const r=await fetch('/api/admin/collections',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,items})});
       const d=await r.json();if(!r.ok)throw new Error(d.error||'Could not create collection.');setCollections(old=>[d.collection,...old]);setMessage('Created collection '+d.collection.name+'.');}
     catch(e){setError(e.message);}
@@ -57,7 +58,8 @@ export default function AdminContentManager({username}) {
   const addRule=()=>{
     const clean=value.trim();if(!clean)return;
     if(type==='media_type'&&!['movie','tv'].includes(clean)){setError('Choose Movies or TV shows.');return;}
-    if(['title','tmdbid'].includes(type)&&!/^[1-9]\d{0,11}$/.test(clean)){setError('Enter a numeric TMDb ID, for example 550.');return;}
+    if(type==='tmdbid'&&!/^[1-9]\d{0,11}$/.test(clean)){setError('Enter a numeric TMDb ID, for example 550.');return;}
+    if(type==='title'&&!/^(movie|tv):([1-9]\d{0,11}|tt\d{6,12})$/.test(clean)){setError('Use movie:550 or tv:1399 for a title rule.');return;}
     if(type==='language'&&!/^[a-z]{2,3}$/i.test(clean)){setError('Use a 2–3 letter language code.');return;}
     if(type==='country'&&!/^[a-z]{2}$/i.test(clean)){setError('Use a 2-letter country code.');return;}
     if(rules.some(rule=>rule.rule_type===type&&rule.rule_value.toLowerCase()===clean.toLowerCase()&&rule.effect===effect)){setError('That rule already exists.');return;}
@@ -84,7 +86,8 @@ export default function AdminContentManager({username}) {
       language:preview.language,country:preview.country,certification:preview.certification};
     const activeGlobal=globalRules.filter(r=>r.active!==false);
     const match=r=>r.rule_type==='media_type'?r.rule_value===title.mediaType:
-      ['title','tmdbid'].includes(r.rule_type)?r.rule_value===title.tmdbId:
+      r.rule_type==='tmdbid'?r.rule_value===title.tmdbId:
+      r.rule_type==='title'?r.rule_value===`${title.mediaType}:${title.tmdbId}`:
       r.rule_type==='genre'?title.genres.some(g=>g.toLowerCase()===r.rule_value.toLowerCase()):
       r.rule_type==='language'?title.language.toLowerCase()===r.rule_value.toLowerCase():
       r.rule_type==='country'?title.country.toLowerCase().split(/[\s,]+/).includes(r.rule_value.toLowerCase()):false;
@@ -135,7 +138,7 @@ export default function AdminContentManager({username}) {
             <small>Titles with missing certification metadata are hidden when a cap is active.</small>
           </label>
           <label>Access expires
-            <input type="datetime-local" value={expiresAt} onChange={e=>setExpiresAt(e.target.value)}/>
+            <input type="datetime-local" step="0.001" value={expiresAt} onChange={e=>setExpiresAt(e.target.value)}/>
             <small>Leave empty for no expiry. Use this for temporary access.</small>
           </label>
           <div><b>Allowed original languages</b><p className="q-admin-content-hint">No selections means all languages.</p><div className="q-admin-chip-grid">{LANGUAGES.map(code=><label key={code}><input type="checkbox" checked={settings.languages.includes(code)} onChange={()=>toggleValue('languages',code)}/>{code.toUpperCase()}</label>)}</div></div>
@@ -169,8 +172,14 @@ export default function AdminContentManager({username}) {
           <button type="button" onClick={()=>{loadCollections();saveCollection();}}>Create collection</button><div className="q-admin-rule-list">{collections.map(col=><div className="q-admin-rule" key={col.id}><b>{col.name}</b><code>{(col.items||[]).length} titles</code><span>{col.active?'ACTIVE':'HIDDEN'}</span></div>)}</div>
         </>}
         {tab==='backup'&&<div className="q-admin-content-actions q-admin-backup-actions">
-          <button type="button" onClick={()=>downloadJson('grand-line-'+username+'-permissions.json',{username,rules,settings,expiresAt})}>Export member rules</button>
-          <label className="q-admin-import-button">Import member rules<input type="file" accept="application/json,.json" onChange={async e=>{try{const file=e.target.files?.[0];if(!file)return;const data=JSON.parse(await file.text());if(!Array.isArray(data.rules)||data.rules.length>200)throw new Error('Invalid rules file.');setRules(data.rules);setSettings({...settings,...(data.settings||{})});setExpiresAt(data.expiresAt?new Date(data.expiresAt).toISOString().slice(0,16):'');setMessage('Imported locally. Save to apply changes.');}catch(err){setError(err.message);}e.target.value='';}}/></label>
+          <button type="button" onClick={()=>downloadJson('grand-line-'+username+'-permissions.json',{username,rules,settings,expiresAt:expiresAt?new Date(expiresAt).toISOString():null})}>Export member rules</button>
+          <label className="q-admin-import-button">Import member rules<input type="file" accept="application/json,.json" onChange={async e=>{try{
+            const file=e.target.files?.[0];if(!file)return;const data=JSON.parse(await file.text());
+            if(!Array.isArray(data?.rules)||data.rules.length>200||data.rules.some(rule=>!rule||typeof rule.rule_type!=='string'||typeof rule.rule_value!=='string'||!['allow','deny'].includes(rule.effect)))throw new Error('Invalid rules file.');
+            const importedSettings={...settings,...(data.settings||{})},importedExpiry=toDatetimeLocal(data.expiresAt);
+            if(!Array.isArray(importedSettings.languages)||!Array.isArray(importedSettings.countries)||importedSettings.languages.some(x=>typeof x!=='string')||importedSettings.countries.some(x=>typeof x!=='string'))throw new Error('Invalid restrictions in rules file.');
+            setRules(data.rules);setSettings(importedSettings);setExpiresAt(importedExpiry);setError('');setMessage('Imported locally. Save to apply changes.');
+          }catch(err){setError(err.message);}e.target.value='';}}/></label>
         </div>}
       </>}
       <div className="q-admin-content-actions"><button type="button" className="q-admin-content-save" disabled={saving||loading} onClick={save}>{saving?'Saving…':'Save all member controls'}</button></div>

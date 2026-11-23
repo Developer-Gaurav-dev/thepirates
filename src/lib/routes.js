@@ -1,4 +1,5 @@
 import { parseMediaId } from './identity.js';
+import { MAX_EPISODE } from './episodes.js';
 
 function safeDecode(segment) {
   try { return decodeURIComponent(segment); }
@@ -26,7 +27,7 @@ export function parseRoute(pathname = '/', search = '') {
     if ((detail[3] === undefined) !== (detail[4] === undefined)) return { kind: 'notFound' };
 
     const season = detail[3] === undefined ? 1 : positiveInteger(detail[3], 99);
-    const episode = detail[4] === undefined ? 1 : positiveInteger(detail[4], 999);
+    const episode = detail[4] === undefined ? 1 : positiveInteger(detail[4], MAX_EPISODE);
     if (!season || !episode) return { kind: 'notFound' };
     return { kind: 'detail', mediaType, id, season, episode };
   }
@@ -36,6 +37,7 @@ export function parseRoute(pathname = '/', search = '') {
   if (path === '/anime') return { kind: 'catalog', section: 'Anime' };
   if (path === '/watchlist') return { kind: 'watchlist' };
   if (path === '/settings') return { kind: 'settings' };
+  if (path === '/explore') return { kind: 'explore' };
   if (path === '/search') return { kind: 'search', query: new URLSearchParams(search).get('q') || '' };
   if (path === '/') return { kind: 'home' };
   return { kind: 'notFound' };
@@ -47,6 +49,6 @@ export function routeToPath(mediaType, id, season, episode) {
   const base = `/${mediaType}/${encodeURIComponent(parsed.value)}`;
   if (mediaType === 'movie') return base;
   const safeSeason = positiveInteger(season ?? 1, 99);
-  const safeEpisode = positiveInteger(episode ?? 1, 999);
+  const safeEpisode = positiveInteger(episode ?? 1, MAX_EPISODE);
   return safeSeason && safeEpisode ? `${base}/${safeSeason}/${safeEpisode}` : base;
 }

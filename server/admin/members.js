@@ -1,4 +1,5 @@
 import { requireAdmin, requireSameOrigin, send, supabase, validUsername } from '../../server/auth.js';
+import { auditAdmin } from '../../server/platform.js';
 
 export default async function handler(req, res) {
   if (!['GET', 'POST', 'PATCH'].includes(req.method)) return send(res, 405, { error: 'Method not allowed.' }, { Allow: 'GET, POST, PATCH' });
@@ -33,7 +34,8 @@ export default async function handler(req, res) {
           ? 'Account setup failed. An incomplete Auth user may remain; check it before retrying.'
           : 'Account setup failed; no account was kept.' });
       }
-      return send(res, 201, { member: { username, role: 'viewer', active: true } });
+      const auditWritten = await auditAdmin(supabase, admin, 'crew.account.created', username, { role: 'viewer' });
+      return send(res, 201, { member: { username, role: 'viewer', active: true }, auditWarning: auditWritten ? null : 'Account created, but the audit log is temporarily unavailable.' });
     }
     if (req.method === 'PATCH') {
       if (typeof req.body?.id !== 'string') return send(res, 400, { error: 'Invalid account ID.' });
@@ -51,7 +53,8 @@ export default async function handler(req, res) {
         const { error: passwordError } = await supabase.auth.admin.updateUserById(member.user_id, { password });
         if (passwordError) return send(res, 500, { error: 'Could not reset password.' });
       } else return send(res, 400, { error: 'Provide active or a new password of 12–128 characters.' });
-      return send(res, 200, { ok: true });
+      const auditWritten = await auditAdmin(supabase, admin, typeof active === 'boolean' ? 'crew.access.updated' : 'crew.password.reset', username, typeof active === 'boolean' ? { active } : {});
+      return send(res, 200, { ok: true, auditWarning: auditWritten ? null : 'Account updated, but the audit log is temporarily unavailable.' });
     }
     return send(res, 405, { error: 'Method not allowed.' });
   } catch {

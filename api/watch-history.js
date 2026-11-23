@@ -1,6 +1,7 @@
-import { requireActive, requireSameOrigin, send, supabase, requireProfileAccess } from '../server/auth.js';
+import { requireViewing as requireActive, requireSameOrigin, send, supabase, requireProfileAccess } from '../server/auth.js';
 import { makeTitleSnapshot, titleIdentity } from '../src/lib/identity.js';
-import { CACHE_TTL_MS, fetchCandidates, rankRecommendations } from '../server/recommendations.js';
+import { fetchCandidates, rankRecommendations } from '../server/recommendations.js';
+import { handleWatching } from '../server/watch-progress.js';
 
 const validKey = key => typeof key === 'string' && /^(movie|tv):(tmdb:[1-9]\d{0,11}|imdb:tt\d{6,12})$/.test(key);
 const validRecommendationKey = key => typeof key === 'string' && /^(movie|tv):tmdb:[1-9]\d{0,11}$/.test(key);
@@ -10,35 +11,39 @@ export default async function handler(req,res) {
   const session=await requireActive(req,res); if(!session)return;
   const userId=session.user.id;
   try {
+    let body = null;
+    if (req.method !== 'GET') {
+      try { body=typeof req.body==='string'?JSON.parse(req.body||'{}'):(req.body||{}); }
+      catch { return send(res,400,{error:'Invalid JSON request.'}); }
+      if(!body||typeof body!=='object'||Array.isArray(body))return send(res,400,{error:'Invalid request.'});
+    }
+    if(req.query?.action==='watching'||body?.action==='watching')
+      return await handleWatching(req,res,body,{userId,supabase,send,requireProfileAccess});
     if(req.method==='GET' && req.query?.action==='recommendations'){
       const profileId=String(req.query?.profileId||'');
-      const {data:profile,error:profileError}=await supabase.from('qwerty_profiles').select('id')
+      const {data:profile,error:profileError}=await supabase.from('qwerty_profiles').select('id,preferences')
         .eq('id',profileId).eq('user_id',userId).maybeSingle();
       if(profileError)throw profileError;
       if(!profile)return send(res,404,{error:'Profile not found.'});
       if(!await requireProfileAccess(req,res,userId,profileId))return;
-      const {data:cached,error:cacheError}=await supabase.from('qwerty_recommendation_cache')
-        .select('recommendations,computed_at').eq('user_id',userId).eq('profile_id',profileId).maybeSingle();
-      if(cacheError)throw cacheError;
-      const fresh=cached?.computed_at && cached?.recommendations?.algorithmVersion===2 && Date.now()-new Date(cached.computed_at).getTime()<CACHE_TTL_MS;
-      if(fresh && cached.recommendations && typeof cached.recommendations==='object' && !Array.isArray(cached.recommendations))
-        return send(res,200,{...cached.recommendations,cached:true});
-      const [{data:history,error:historyError},{data:feedback,error:feedbackError}]=await Promise.all([
+      const [{data:history,error:historyError},{data:feedback,error:feedbackError},{data:completed,error:completedError}]=await Promise.all([
         supabase.from('qwerty_watch_history').select('title_key,title,media_type,completed,last_watched_at')
           .eq('user_id',userId).eq('profile_id',profileId).order('last_watched_at',{ascending:false}).limit(100),
         supabase.from('qwerty_recommendation_feedback').select('title_key,title,action,updated_at')
-          .eq('user_id',userId).eq('profile_id',profileId).limit(300)
+          .eq('user_id',userId).eq('profile_id',profileId).limit(300),
+        supabase.from('qwerty_watch_progress').select('title_key,title,updated_at,completed,source').eq('user_id',userId)
+          .eq('profile_id',profileId).or('completed.eq.true,source.eq.provider').order('updated_at',{ascending:false}).limit(100)
       ]);
       if(historyError)throw historyError;
       if(feedbackError)throw feedbackError;
+      if(completedError)throw completedError;
+      const completionByTitle=new Map();
+      for(const row of completed||[])if(!completionByTitle.has(row.title_key))completionByTitle.set(row.title_key,{...row,media_type:row.title.mediaType,completed:Boolean(row.completed),last_watched_at:row.updated_at});
+      const tasteHistory=[...completionByTitle.values(),...(history||[]).filter(row=>!completionByTitle.has(row.title_key))];
       const token=process.env.TMDB_BEARER_TOKEN;
       if(!token)return send(res,503,{error:'Recommendations are temporarily unavailable. TMDb is not configured.'});
-      const candidates=await fetchCandidates(token,history||[]);
-      const result=rankRecommendations(candidates,history||[],feedback||[],profileId);
-      const {error:saveError}=await supabase.from('qwerty_recommendation_cache').upsert({
-        user_id:userId,profile_id:profileId,recommendations:result,computed_at:new Date().toISOString()
-      },{onConflict:'profile_id'});
-      if(saveError)console.warn('Recommendation cache write failed',saveError.message);
+      const candidates=await fetchCandidates(token,tasteHistory,profile.preferences||{});
+      const result=rankRecommendations(candidates,tasteHistory,feedback||[],profileId,profile.preferences||{});
       return send(res,200,{...result,cached:false});
     }
     if(req.method==='GET'){
@@ -50,8 +55,6 @@ export default async function handler(req,res) {
       if(historyError)throw historyError;
       return send(res,200,{entries:rows||[]});
     }
-    const body=typeof req.body==='string'?JSON.parse(req.body||'{}'):(req.body||{});
-    if(!body||typeof body!=='object'||Array.isArray(body))return send(res,400,{error:'Invalid request.'});
     if(req.method==='POST' && body.action==='recommendation-feedback'){
       if(!validRecommendationKey(body.titleKey)||!['like','dislike','not_interested'].includes(body.value)
         || !body.title || typeof body.title!=='object' || !['movie','tv'].includes(body.title.mediaType)
@@ -82,9 +85,8 @@ export default async function handler(req,res) {
       const {data:profile,error:profileError}=await supabase.from('qwerty_profiles').select('id').eq('id',body.profileId).eq('user_id',userId).maybeSingle();
       if(profileError)throw profileError;if(!profile)return send(res,404,{error:'Profile not found.'});
       if (!await requireProfileAccess(req,res,userId,body.profileId)) return;
-      const {error}=await supabase.from('qwerty_watch_history').delete().eq('user_id',userId).eq('profile_id',body.profileId);
+      const {error}=await supabase.rpc('qwerty_clear_watch_history',{owner_id:userId,target_profile:body.profileId});
       if(error)throw error;
-      await supabase.from('qwerty_recommendation_cache').delete().eq('user_id',userId).eq('profile_id',body.profileId);
       return send(res,200,{ok:true});
     }
     if(!validKey(body.key)||typeof body.profileId!=='string'||!body.title||typeof body.title!=='object')return send(res,400,{error:'Invalid viewing record.'});

@@ -9,17 +9,19 @@ const response = (data, ok = true) => ({ ok, json: async () => data });
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; };
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
-function endpoint(method, body, { account = 'user-a', session = true, rows = [], dbError = null } = {}) {
+function endpoint(method, body, { account = 'user-a', session = true, rows = [], dbError = null, ownsProfile = true, unlocked = true } = {}) {
   const calls = [];
   const query = { then(resolve) { return Promise.resolve({ data: rows, error: dbError }).then(resolve); } };
   for (const operation of ['select', 'eq', 'gt', 'order', 'limit', 'delete', 'upsert']) query[operation] = (...args) => { calls.push([operation, ...args]); return query; };
+  query.maybeSingle = async () => ({ data: ownsProfile ? { id: 'profile-a' } : null, error: dbError });
   const res = {};
   const dependencies = {
     requireActive: async () => session ? { user: { id: 'user-a' } } : null,
+    requireProfileAccess: async (_req, _res, userId, profileId) => { calls.push(['profileAccess', userId, profileId]); if (!unlocked) { res.status = 423; res.body = { error: 'Unlock this profile to continue.' }; } return unlocked; },
     send: (_res, status, result) => { res.status = status; res.body = result; },
     supabase: { from: table => { calls.push(['from', table]); return query; } },
   };
-  const req = { method, body, headers: { 'x-qwerty-account': account, 'content-type': 'application/json' }, query: {} };
+  const req = { method, body: body ? { profileId: 'profile-a', ...body } : body, headers: { 'x-qwerty-account': account, 'content-type': 'application/json' }, query: { profileId: 'profile-a' } };
   return { req, res, calls, run: () => handleWatchlist(req, res, dependencies) };
 }
 
@@ -41,7 +43,8 @@ test('watchlist server uses session identity and never the supplied user ID', as
   assert.equal(request.res.status, 200);
   const upsert = request.calls.find(call => call[0] === 'upsert');
   assert.equal(upsert[1].user_id, 'user-a');
-  assert.equal(upsert[2].onConflict, 'user_id,title_key');
+  assert.equal(upsert[1].profile_id, 'profile-a');
+  assert.equal(upsert[2].onConflict, 'user_id,profile_id,title_key');
   assert.equal(upsert[1].title_key, key);
 });
 
@@ -49,10 +52,12 @@ test('GET and DELETE are scoped to the authenticated user and deletion to one ke
   const read = endpoint('GET', null, { rows: [{ title_key: key, title }] });
   await read.run();
   assert.ok(read.calls.some(call => call[0] === 'eq' && call[1] === 'user_id' && call[2] === 'user-a'));
+  assert.ok(read.calls.some(call => call[0] === 'eq' && call[1] === 'profile_id' && call[2] === 'profile-a'));
   assert.deepEqual(read.res.body.entries, [{ key, title }]);
   const remove = endpoint('DELETE', { key, user_id: 'other-user' });
   await remove.run();
   assert.ok(remove.calls.some(call => call[0] === 'eq' && call[1] === 'user_id' && call[2] === 'user-a'));
+  assert.ok(remove.calls.some(call => call[0] === 'eq' && call[1] === 'profile_id' && call[2] === 'profile-a'));
   assert.ok(remove.calls.some(call => call[0] === 'eq' && call[1] === 'title_key' && call[2] === key));
 });
 
@@ -72,10 +77,27 @@ test('watchlist database errors remain recoverable without leaking database deta
   assert.doesNotMatch(request.res.body.error, /private connection/);
 });
 
+test('missing ownership or an expired unlock proof cannot read or modify watchlists', async () => {
+  for (const method of ['GET', 'PUT', 'DELETE']) for (const options of [{ ownsProfile: false }, { unlocked: false }]) {
+    const request = endpoint(method, { key, title }, options);
+    await request.run();
+    assert.equal(request.res.status, options.ownsProfile === false ? 404 : 423);
+    assert.equal(request.calls.some(call => call[0] === 'from' && call[1] === 'qwerty_watchlist'), false);
+  }
+});
+
+test('expired profile proof is surfaced for the UI to request unlocking again', async () => {
+  const store = createWatchlistStore({ accountId: 'user-a', profileId: 'profile-a', profileAccessToken: 'expired-fixture', fetcher: async () => ({ status: 423, ...response({ error: 'Unlock this profile to continue.' }, false) }) });
+  await store.refresh();
+  assert.equal(store.getSnapshot().locked, true);
+  assert.equal(store.getSnapshot().ready, false);
+  store.dispose();
+});
+
 test('same-title rapid clicks serialize into PUT then DELETE', async () => {
   const firstWrite = deferred();
   const calls = [];
-  const store = createWatchlistStore({ accountId: 'user-a', fetcher: async (_url, options) => {
+  const store = createWatchlistStore({ accountId: 'user-a', profileId: 'profile-a', profileAccessToken: 'fixture-proof', fetcher: async (_url, options) => {
     calls.push(options);
     if (!options.method) return response({ entries: [] });
     if (options.method === 'PUT') return firstWrite.promise;
@@ -97,7 +119,7 @@ test('same-title rapid clicks serialize into PUT then DELETE', async () => {
 
 test('failed writes preserve the requested state and retry only pending items', async () => {
   let fail = true, writes = 0;
-  const store = createWatchlistStore({ accountId: 'user-a', fetcher: async (_url, options) => {
+  const store = createWatchlistStore({ accountId: 'user-a', profileId: 'profile-a', profileAccessToken: 'fixture-proof', fetcher: async (_url, options) => {
     if (!options.method) return response({ entries: writes > 1 ? [{ key, title }] : [] });
     writes += 1;
     return fail ? response({ error: 'Try again.' }, false) : response({ ok: true });
@@ -117,7 +139,7 @@ test('failed writes preserve the requested state and retry only pending items', 
 test('a stale GET cannot overwrite a newer local mutation', async () => {
   const delayedRead = deferred();
   let reads = 0;
-  const store = createWatchlistStore({ accountId: 'user-a', fetcher: async (_url, options) => {
+  const store = createWatchlistStore({ accountId: 'user-a', profileId: 'profile-a', profileAccessToken: 'fixture-proof', fetcher: async (_url, options) => {
     if (options.method) return response({ ok: true });
     reads += 1;
     return reads === 1 ? response({ entries: [] }) : delayedRead.promise;
@@ -134,7 +156,7 @@ test('a stale GET cannot overwrite a newer local mutation', async () => {
 test('account disposal cancels queued work and never reuses the next account', async () => {
   const firstWrite = deferred();
   const calls = [];
-  const store = createWatchlistStore({ accountId: 'user-a', fetcher: async (_url, options) => {
+  const store = createWatchlistStore({ accountId: 'user-a', profileId: 'profile-a', profileAccessToken: 'fixture-proof', fetcher: async (_url, options) => {
     calls.push(options);
     return options.method ? firstWrite.promise : response({ entries: [] });
   } });
@@ -159,7 +181,7 @@ test('legacy list imports only explicitly, preserves old keys, and is not offere
     if (options.method) { writes.push(JSON.parse(options.body)); return response({ ok: true }); }
     return response({ entries: [] });
   } };
-  const first = createWatchlistStore({ ...settings, accountId: 'user-a' });
+  const first = createWatchlistStore({ ...settings, accountId: 'user-a', profileId: 'profile-a', profileAccessToken: 'fixture-proof' });
   await first.refresh();
   assert.equal(writes.length, 0);
   assert.deepEqual(first.getSnapshot().saved, []);
@@ -170,7 +192,7 @@ test('legacy list imports only explicitly, preserves old keys, and is not offere
   assert.equal(values.get('qwerty-watchlist-v4'), original);
   assert.equal(values.get('qwerty-watchlist-snapshots-v1'), 'original snapshots');
   first.dispose();
-  const second = createWatchlistStore({ ...settings, accountId: 'user-b' });
+  const second = createWatchlistStore({ ...settings, accountId: 'user-b', profileId: 'profile-b', profileAccessToken: 'fixture-other-proof' });
   await second.refresh();
   assert.equal(second.getSnapshot().legacyCount, 0);
   assert.deepEqual(second.getSnapshot().saved, []);
@@ -179,9 +201,9 @@ test('legacy list imports only explicitly, preserves old keys, and is not offere
 
 test('all watchlist pages load and StrictMode reconnect does not dispose the store', async () => {
   const releaseCalls = [];
-  const store = createWatchlistStore({ accountId: 'user-a', fetcher: async url => {
+  const store = createWatchlistStore({ accountId: 'user-a', profileId: 'profile-a', profileAccessToken: 'fixture-proof', fetcher: async url => {
     releaseCalls.push(url);
-    return response(url.includes('?') ? { entries: [{ key: 'tv:tmdb:550', title: { ...title, mediaType: 'tv' } }] } : { entries: [{ key, title }], nextCursor: key });
+    return response(new URL(url, 'https://fixture.invalid').searchParams.has('after') ? { entries: [{ key: 'tv:tmdb:550', title: { ...title, mediaType: 'tv' } }] } : { entries: [{ key, title }], nextCursor: key });
   } });
   const release = store.retain();
   release();

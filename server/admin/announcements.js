@@ -1,7 +1,7 @@
 import { requireAdmin, requireSameOrigin, send, supabase } from '../../server/auth.js';
 import { announcementView, auditAdmin, cleanAnnouncement, validRecordId } from '../../server/platform.js';
 
-const fields = 'id,title,body,severity,active,starts_at,ends_at,created_at,updated_at';
+const fields = '*';
 export default async function handler(req, res) {
   if (!['GET', 'POST', 'PATCH', 'DELETE'].includes(req.method)) return send(res, 405, { error: 'Method not allowed.' }, { Allow: 'GET, POST, PATCH, DELETE' });
   if (req.method !== 'GET' && !requireSameOrigin(req, res)) return;

@@ -25,7 +25,7 @@ export function cleanAnnouncement(value) {
   return { title: value.title.trim(), body: value.message.trim(), severity: value.severity, active: value.active, starts_at: startsAt, ends_at: endsAt };
 }
 export function announcementView(row) {
-  return { id: row.id, title: row.title, message: row.body, severity: row.severity, active: row.active, startsAt: row.starts_at, endsAt: row.ends_at, createdAt: row.created_at, updatedAt: row.updated_at };
+  return { id: row.id, title: row.title, message: row.body, severity: row.severity || 'info', active: row.active, startsAt: row.starts_at, endsAt: row.ends_at, createdAt: row.created_at, updatedAt: row.updated_at || row.created_at };
 }
 function missingTable(error) { return ['42P01', 'PGRST205'].includes(error?.code); }
 export async function loadMaintenance(db, now = Date.now()) {
@@ -41,7 +41,7 @@ export async function platformStatus(db, now = Date.now()) {
   const instant = new Date(now).toISOString();
   const [maintenance, broadcasts] = await Promise.all([
     loadMaintenance(db, now),
-    db.from('qwerty_announcements').select('id,title,body,severity,active,starts_at,ends_at,created_at,updated_at').eq('active', true)
+    db.from('qwerty_announcements').select('*').eq('active', true)
       .or(`starts_at.is.null,starts_at.lte.${instant}`).or(`ends_at.is.null,ends_at.gt.${instant}`).order('created_at', { ascending: false }).limit(5)
   ]);
   if (broadcasts.error && !missingTable(broadcasts.error)) throw new Error('Broadcasts are temporarily unavailable.');

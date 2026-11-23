@@ -71,6 +71,21 @@ test('public broadcasts exclude inactive, future and expired messages and omit a
   assert.equal(Object.hasOwn(result.announcements[0], 'created_by'), false);
 });
 
+test('public and admin broadcast reads support the original columns before activation without exposing extra fields', async t => {
+  const row = { id: broadcastId, title: 'Existing notice', body: 'Welcome aboard', active: true, starts_at: null, ends_at: null, created_at: '2026-11-01T00:00:00Z', created_by: userId, internal_note: 'server-only' };
+  mockAccount(t, url => {
+    if (url.pathname.endsWith('/qwerty_platform_config')) return Response.json({ settings: {} });
+    assert.ok(url.pathname.endsWith('/qwerty_announcements'));
+    if (url.searchParams.get('select') !== '*') return Response.json({ code: '42703', message: 'column severity does not exist' }, { status: 400 });
+    return Response.json([row]);
+  });
+  for (const handler of [status, announcements]) {
+    const res = response(); await handler(request(), res);
+    assert.equal(res.code, 200);
+    assert.deepEqual(res.body.announcements, [{ id: row.id, title: row.title, message: row.body, severity: 'info', active: true, startsAt: null, endsAt: null, createdAt: row.created_at, updatedAt: row.created_at }]);
+  }
+});
+
 test('viewers cannot read analytics or mutate Shipyard or broadcasts', async t => {
   mockAccount(t, () => assert.fail('Viewer must not reach admin data'), 'viewer');
   for (const [handler, req] of [[analytics, request()], [platform, request('PUT', { maintenance: schedule })], [announcements, request('POST', broadcast)]]) {

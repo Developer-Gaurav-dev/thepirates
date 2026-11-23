@@ -661,8 +661,8 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
     });
     const recommendationRows=(recommendationState.sections||[]).map(section=>({...section,items:section.items.filter(item=>canViewTitle(item,permissions)),recommended:true})).filter(section=>section.items.length);
     const rows = [
-      ...recommendationRows,
       ...(continueItems.length?[{title:'Recently opened',items:continueItems.slice(0,12)}]:[]),
+      ...recommendationRows,
       {title:'Seasonal discoveries',subtitle:seasonal.label,description:seasonal.description,items:seasonalMovies.slice(0,24)},
       {title:'Popular movies',items:movieList.slice(0,24)},
       {title:'Worth staying in for',items:showList.slice(0,24)},
@@ -749,11 +749,12 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
       <ShipBroadcasts announcements={announcements} scope={profile.id}/>
       {route.kind==='home'&&<>
         <div className="q-home-heading"><div><h1>Your next voyage starts here.</h1><p>Gather your crew. Find a story worth sailing into.</p></div><button className="q-text-button" onClick={()=>navigate('/explore')}>Explore the seas <ArrowRight size={16}/></button></div><HeroCarousel slides={heroSlides} fallback={heroFallback} onOpen={openTitle} onSave={toggleSaved} saved={saved} saveReady={watchlist.ready} onExplore={()=>navigate('/explore')} autoRotate={preferences.autoRotate} reduceMotion={preferences.reduceMotion||systemReducedMotion}/>
+        {rows.filter(row=>row.title==='Recently opened').map(row=><Shelf key={row.title} row={row} onOpen={openTitle} saved={saved} onSave={toggleSaved} saveReady={watchlist.ready}/>)}
         {!profileTaste.loading&&!profileTaste.preferences.onboarded&&<TastePreferences preferences={profileTaste.preferences} loading={profileTaste.loading} saving={profileTaste.saving} error={profileTaste.error} onRetry={profileTaste.retry} onSave={saveTaste} onSkip={()=>saveTaste({...profileTaste.preferences,onboarded:true})} onboarding supportsAutoplay/>}
         <ContinueWatching entries={watching.entries.filter(row=>canViewTitle(row.title,permissions))} loading={watching.loading} busyKey={continuingKey} error={watching.error||continuationError} onRetry={()=>{setContinuationError('');watching.refresh();}} onOpen={openWatching} onDismiss={watching.dismiss}/>
         <div className="q-catalog-shell">
           <div className="q-statusline">{catalogState==='loading'?<><LoaderCircle className="spin" size={14}/> Loading movie and series catalogues…</>:catalogState==='offline'?'Showing saved titles. Catalogue source unavailable.':catalogState==='cached'?'Showing cached catalogue while refreshing…':`Catalogue updated · ${allTitles.filter(t=>t.mediaType==='movie').length.toLocaleString()} movies · ${allTitles.filter(t=>t.mediaType==='tv').length.toLocaleString()} series`}</div>
-          {recommendationState.loading&&!recommendationState.sections.length&&<div className="q-recommendation-status"><LoaderCircle className="spin" size={15}/> Building recommendations for this profile…</div>}{recommendationState.error&&<div className="q-recommendation-status" role="status"><span>{recommendationState.error}</span><button type="button" onClick={recommendationState.refresh}>Retry</button></div>}{rows.map((row,i)=><Shelf key={row.title} row={row} onOpen={openTitle} saved={saved} onSave={toggleSaved} saveReady={watchlist.ready} onFeedback={recommendationState.feedback} index={i}/>) }
+          {recommendationState.loading&&!recommendationState.sections.length&&<div className="q-recommendation-status"><LoaderCircle className="spin" size={15}/> Building recommendations for this profile…</div>}{recommendationState.error&&<div className="q-recommendation-status" role="status"><span>{recommendationState.error}</span><button type="button" onClick={recommendationState.refresh}>Retry</button></div>}{rows.filter(row=>row.title!=='Recently opened').map((row,i)=><Shelf key={row.title} row={row} onOpen={openTitle} saved={saved} onSave={toggleSaved} saveReady={watchlist.ready} onFeedback={recommendationState.feedback} index={i}/>) }
         </div>
       </>}
       {route.kind==='explore'&&<ExploreSeas normalize={normaliseTmdb} permissions={permissions} renderCard={item=><PosterCard item={item} onOpen={openTitle} saved={saved} onSave={toggleSaved} saveReady={watchlist.ready}/>}/>}

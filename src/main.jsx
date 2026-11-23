@@ -215,20 +215,41 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
   const [tmdbSeasonState,setTmdbSeasonState] = useState('idle');
   const pageRequests = useRef(new Set());
   const [query,setQuery] = useState('');
-  const watchlist = useWatchlist(user.userId, profile.id, profile.accessToken, INITIAL_WATCHLIST);
-  const recommendationState = useRecommendations({active:route.kind==='home',profileId:profile.id,profileAccessToken:profile.accessToken});
+  const watchlist = useWatchlist(user.userId, profile.id, profile.accessToken, INITIAL_WATCHLIST, onSwitchProfile);
+  const recommendationState = useRecommendations({active:route.kind==='home',profileId:profile.id,profileAccessToken:profile.accessToken,onProfileLocked:onSwitchProfile});
   const { saved, savedSnapshots, toggleSaved } = watchlist;
   const [recentTitles,setRecentTitles] = useState(()=>readArrayStorage(`grand-line-recent:${profile.id}`).filter(entry=>entry&&entry.title&&typeof entry.title.name==='string'&&titleIdentity(entry.title)===entry.key));
   const [confirmHistoryDelete,setConfirmHistoryDelete] = useState(false);
+  const [historyError,setHistoryError] = useState('');
+  const [deletingHistory,setDeletingHistory] = useState(false);
+  const historyRevision = useRef(0), historyWrites = useRef(new Set()), historyDeleting = useRef(false), historyCurrent = useRef(true);
+  useEffect(()=>{historyCurrent.current=true;return()=>{historyCurrent.current=false;};},[]);
+  const requestHistory=async(url,options={})=>{
+    const response=await fetch(url,{...options,credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-Profile-Access':profile.accessToken},signal:AbortSignal.timeout(15000)});
+    const data=await response.json();
+    if(response.status===423&&historyCurrent.current)onSwitchProfile();
+    if(!response.ok)throw new Error(data.error||'Could not sync watch history. Try again.');
+    return data;
+  };
   const recordRecent=(title,resumeSeason=1,resumeEpisode=1)=>{
-    const key=titleIdentity(title);if(!key)return;
+    const key=titleIdentity(title);if(!key||historyDeleting.current)return;
+    historyRevision.current++;
     const snapshot=makeTitleSnapshot(title);
     setRecentTitles(previous=>[{key,title:snapshot,watchedAt:Date.now(),season:resumeSeason,episode:resumeEpisode},...previous.filter(entry=>entry.key!==key)].slice(0,30));
-    fetch('/api/watch-history',{method:'POST',headers:{'Content-Type':'application/json','X-Profile-Access':profile.accessToken},credentials:'same-origin',body:JSON.stringify({profileId:profile.id,key,title:snapshot,season:resumeSeason,episode:resumeEpisode})}).catch(()=>{});
+    const pending=requestHistory('/api/watch-history',{method:'POST',body:JSON.stringify({profileId:profile.id,key,title:snapshot,season:resumeSeason,episode:resumeEpisode})})
+      .catch(error=>{if(historyCurrent.current)setHistoryError(error.message);}).finally(()=>historyWrites.current.delete(pending));
+    historyWrites.current.add(pending);
   };
   const clearWatchHistory=async()=>{
-    writeJsonStorage(`grand-line-recent:${profile.id}`,[]);setRecentTitles([]);setConfirmHistoryDelete(false);
-    try{await fetch('/api/watch-history',{method:'DELETE',headers:{'Content-Type':'application/json','X-Profile-Access':profile.accessToken},credentials:'same-origin',body:JSON.stringify({profileId:profile.id})});}catch{}
+    if(historyDeleting.current)return;
+    historyDeleting.current=true;historyRevision.current++;setDeletingHistory(true);setHistoryError('');
+    try{
+      await Promise.all([...historyWrites.current]);
+      await requestHistory('/api/watch-history',{method:'DELETE',body:JSON.stringify({profileId:profile.id})});
+      if(!historyCurrent.current)return;
+      writeJsonStorage(`grand-line-recent:${profile.id}`,[]);setRecentTitles([]);setConfirmHistoryDelete(false);setHistoryError('');recommendationState.refresh();
+    }catch(error){if(historyCurrent.current)setHistoryError(error.message);}
+    finally{historyDeleting.current=false;if(historyCurrent.current)setDeletingHistory(false);}
   };
   const [menuOpen,setMenuOpen] = useState(false);
   useEffect(()=>{
@@ -240,7 +261,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
   },[menuOpen]);
   const [season,setSeason] = useState(route.season||1);
   const [episode,setEpisode] = useState(route.episode||1);
-  const [playbackServer,setPlaybackServer] = useState(()=>{try{return localStorage.getItem('grand-line-server:'+profile.id)||'Nitro - [Multi-Lang]';}catch{return 'Nitro - [Multi-Lang]';}});
+  const [playbackServer,setPlaybackServer] = useState(()=>{try{return localStorage.getItem('grand-line-server:'+profile.id)??'Nitro - [Multi-Lang]';}catch{return 'Nitro - [Multi-Lang]';}});
   const [systemReducedMotion,setSystemReducedMotion] = useState(()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   useEffect(()=>{const media=window.matchMedia('(prefers-reduced-motion: reduce)');const update=()=>setSystemReducedMotion(media.matches);media.addEventListener('change',update);return ()=>media.removeEventListener('change',update);},[]);
   const [preferences,setPreferences]=useState(()=>{
@@ -303,7 +324,8 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
   useEffect(()=>{writeJsonStorage(`grand-line-recent:${profile.id}`,recentTitles.slice(0,30));},[recentTitles,profile.id]);
   useEffect(()=>{
     let cancelled=false;
-    fetch(`/api/watch-history?profileId=${encodeURIComponent(profile.id)}`,{credentials:'same-origin',cache:'no-store',headers:{'X-Profile-Access':profile.accessToken}}).then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||'History unavailable');if(cancelled||!Array.isArray(data.entries))return;const remote=data.entries.map(row=>({key:row.title_key,title:row.title,watchedAt:new Date(row.last_watched_at).getTime(),season:row.season||1,episode:row.episode||1}));setRecentTitles(previous=>{const merged=new Map(remote.map(entry=>[entry.key,entry]));previous.forEach(entry=>{if(!merged.has(entry.key))merged.set(entry.key,entry);});return [...merged.values()].sort((a,b)=>(b.watchedAt||0)-(a.watchedAt||0)).slice(0,30);});}).catch(error=>console.warn('Cloud watch history unavailable',error));
+    const revision=historyRevision.current;
+    requestHistory(`/api/watch-history?profileId=${encodeURIComponent(profile.id)}`).then(data=>{if(cancelled||revision!==historyRevision.current||!Array.isArray(data.entries))return;const remote=data.entries.map(row=>({key:row.title_key,title:row.title,watchedAt:new Date(row.last_watched_at).getTime(),season:row.season||1,episode:row.episode||1}));setRecentTitles(previous=>{const merged=new Map(remote.map(entry=>[entry.key,entry]));previous.forEach(entry=>{if(!merged.has(entry.key))merged.set(entry.key,entry);});return [...merged.values()].sort((a,b)=>(b.watchedAt||0)-(a.watchedAt||0)).slice(0,30);});}).catch(error=>{if(!cancelled&&revision===historyRevision.current)setHistoryError(error.message);});
     return()=>{cancelled=true;};
   },[profile.id]);
 
@@ -616,6 +638,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
     <a className="q-skip-link" href="#main-content">Skip to content</a>
     {permissionError&&<div className="q-watchlist-status q-global-notice" role="alert"><p>{permissionError}</p><button onClick={()=>setPermissionRetry(value=>value+1)}>Retry access</button></div>}
     {watchlist.error&&<div className="q-watchlist-status q-global-notice" role="alert"><p>{watchlist.error}</p><button onClick={watchlist.retry}>Retry sync</button></div>}
+    {historyError&&<div className="q-watchlist-status q-global-notice" role="alert"><p>{historyError}</p></div>}
     <aside className={menuOpen?'q-nav open':'q-nav'}>
       <button className="q-brand" onClick={()=>navigate('/')} aria-label="GRAND LINE home"><span className="q-mark"><Play size={18} fill="currentColor"/></span><span className="q-brand-label">grand line<span>Your cinema, collected.</span></span></button>
       <nav id="main-navigation" className="q-links" aria-label="Main navigation">
@@ -634,7 +657,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
         <button className="q-mobile-toggle" onClick={()=>setMenuOpen(v=>!v)} aria-label="Toggle menu" aria-expanded={menuOpen} aria-controls="main-navigation">{menuOpen?<X size={21}/>:<Menu size={21}/>}</button>
         <span className="q-breadcrumb">Workspace <ChevronRight size={14}/><b>{adminOpen?'Access management':route.kind==='home'?'Discover':route.kind==='search'?'Search':route.kind==='watchlist'?'Watchlist':route.kind==='settings'?'Settings':route.kind==='detail'?'Title details':route.section==='TV Show'?'TV Shows':route.section||'Explore'}</b></span>
         <form className="q-search" role="search" onSubmit={submitSearch}><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search movies, shows, anime…" aria-label="Search catalogue" maxLength={200}/><button type="submit" aria-label="Go" title="Search"><ArrowRight size={17}/></button></form>
-        <div className="q-topbar-account"><span className="q-avatar" title={user.id} aria-label={'Signed in as '+user.id}>{user.id.slice(0,1).toUpperCase()}</span><button className="q-logout" onClick={onLogout} aria-label="Log out" title="Log out"><LogOut size={18}/></button></div>
+        <div className="q-topbar-account"><button type="button" className="q-logout" onClick={onSwitchProfile} aria-label="Switch profile" title={`${profile.name} · Switch profile (${user.id})`}>{profile.name.slice(0,1).toUpperCase()}</button><button className="q-logout" onClick={onLogout} aria-label="Log out" title="Log out"><LogOut size={18}/></button></div>
       </header>
       {sessionNotice}
       {adminOpen?<main id="main-content" tabIndex={-1}>{adminPanel}</main>:<>
@@ -688,7 +711,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
             </div>
           </section>
           <section className="q-settings-section"><div className="q-settings-section-head"><span className="q-settings-icon"><RotateCcw size={20}/></span><div><h2>Watch history</h2><p>Manage the movies and shows you've recently opened on this browser.</p></div></div>
-            <div className="q-setting-row"><div><b>Delete watch history</b><small>Remove your {recentTitles.length} recently opened {recentTitles.length===1?'title':'titles'}, including saved TV season and episode progress. This cannot be undone.</small></div><div className="q-history-actions">{confirmHistoryDelete&&<button type="button" className="q-history-cancel" onClick={()=>setConfirmHistoryDelete(false)}>Cancel</button>}<button type="button" className="q-danger-button" onClick={()=>confirmHistoryDelete?clearWatchHistory():setConfirmHistoryDelete(true)}>{confirmHistoryDelete?'Confirm delete':'Delete history'}</button></div></div>
+            <div className="q-setting-row"><div><b>Delete watch history</b><small>Remove your {recentTitles.length} recently opened {recentTitles.length===1?'title':'titles'}, including saved TV season and episode progress. This cannot be undone.</small></div><div className="q-history-actions">{confirmHistoryDelete&&<button type="button" className="q-history-cancel" disabled={deletingHistory} onClick={()=>setConfirmHistoryDelete(false)}>Cancel</button>}<button type="button" className="q-danger-button" disabled={deletingHistory} onClick={()=>confirmHistoryDelete?clearWatchHistory():setConfirmHistoryDelete(true)}>{deletingHistory?'Deleting…':confirmHistoryDelete?'Confirm delete':'Delete history'}</button></div></div>
           </section>
           <div className="q-settings-footer"><span><b>Preferences are stored locally</b><small>They apply to this browser and device only.</small></span><button type="button" className="q-settings-reset" onClick={()=>setPreferences({theme:'violet',autoRotate:true,reduceMotion:false,compactCards:false,showRatings:true})}><RotateCcw size={14}/> Reset to defaults</button></div>
         </div>

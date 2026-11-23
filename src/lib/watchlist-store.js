@@ -11,7 +11,7 @@ export function createWatchlistStore({ accountId, profileId, profileAccessToken 
   const requests = new Map();
   const failures = new Map();
   const abort = new AbortController();
-  let disposed = false, loaded = false, loading = false, importing = false, revision = 0, loadError = '', retainCount = 0;
+  let disposed = false, loaded = false, loading = false, importing = false, revision = 0, loadError = '', retainCount = 0, locked = false;
   let importHandled = false;
   try { importHandled = Boolean(storage?.getItem(IMPORT_MARKER)); } catch { /* Storage may be blocked; the current session can still import. */ }
   const legacyEntries = [...new Set((legacy.keys || []).filter(validKey))].map(key => ({ key, title: legacy.snapshots?.find(entry => entry.key === key)?.title || null }));
@@ -31,6 +31,7 @@ export function createWatchlistStore({ accountId, profileId, profileAccessToken 
       status: loadError || failures.size ? 'error' : !loaded ? 'loading' : requests.size || desired.size || importing ? 'saving' : 'ready',
       error: loadError || [...failures.values()][0] || '',
       ready: loaded,
+      locked,
       legacyCount: importHandled ? 0 : legacyEntries.length,
       importing,
     };
@@ -45,6 +46,7 @@ export function createWatchlistStore({ accountId, profileId, profileAccessToken 
       const response = await fetcher(url, { ...options, credentials: 'same-origin', cache: 'no-store', signal: controller.signal,
         headers: { 'Content-Type': 'application/json', 'X-Qwerty-Account': accountId, 'X-Profile-Access': profileAccessToken, ...options.headers } });
       const data = await response.json().catch(() => ({}));
+      if (response.status === 423 && !disposed) locked = true;
       if (!response.ok) throw new Error(data.error || 'Could not sync your watchlist. Please retry.');
       return data;
     } catch (error) {

@@ -13,7 +13,7 @@ create unique index if not exists qwerty_members_username_lower_uq
   on public.qwerty_members (lower(username));
 
 alter table public.qwerty_members enable row level security;
-revoke all on public.qwerty_members from anon, authenticated;
+revoke all on public.qwerty_members from public, anon, authenticated;
 grant all on public.qwerty_members to service_role;
 
 -- Bootstrap your owner account manually:

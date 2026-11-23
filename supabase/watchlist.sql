@@ -8,5 +8,5 @@ create table if not exists public.qwerty_watchlist (
 );
 
 alter table public.qwerty_watchlist enable row level security;
-revoke all on public.qwerty_watchlist from anon, authenticated;
+revoke all on public.qwerty_watchlist from public, anon, authenticated;
 grant all on public.qwerty_watchlist to service_role;

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 
-export function useRecommendations({active,profileId,profileAccessToken}) {
+export function useRecommendations({active,profileId,profileAccessToken,onProfileLocked}) {
   const [data,setData]=useState(null);
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState('');
   const [retry,setRetry]=useState(0);
+  const [locked,setLocked]=useState(false);
+  useEffect(()=>{if(locked)onProfileLocked?.();},[locked,onProfileLocked]);
 
   const refresh=useCallback(()=>setRetry(value=>value+1),[]);
 
@@ -21,6 +23,7 @@ export function useRecommendations({active,profileId,profileAccessToken}) {
           signal:AbortSignal.timeout(18000)
         });
         const payload=await response.json();
+        if(response.status===423&&!cancelled)setLocked(true);
         if(!response.ok)throw new Error(payload.error||'Recommendations could not be loaded.');
         if(!cancelled)setData({...payload,_profileId:profileId});
       }catch(cause){if(!cancelled)setError(cause.message||'Recommendations could not be loaded.');}
@@ -38,6 +41,7 @@ export function useRecommendations({active,profileId,profileAccessToken}) {
       body:JSON.stringify({action:'recommendation-feedback',profileId,titleKey:(item.mediaType==='tv'?'tv':'movie')+':tmdb:'+item.tmdbId,value,title:item})
     });
     const payload=await response.json();
+    if(response.status===423)setLocked(true);
     if(!response.ok)throw new Error(payload.error||'Your feedback could not be saved.');
     if(value==='dislike'||value==='not_interested'){
       setData(previous=>previous?{...previous,sections:(previous.sections||[]).map(section=>({...section,items:section.items.filter(candidate=>candidate.tmdbId!==item.tmdbId||candidate.mediaType!==item.mediaType)})).filter(section=>section.items.length)}:previous);

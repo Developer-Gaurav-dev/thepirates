@@ -145,6 +145,7 @@ test('successful login and session lookup expose the same stable account UUID', 
 
 test('permission save uses one atomic RPC and never deletes rows in the API', async t => {
   const methods = [];
+  let rpcCalls = 0;
   fetchMock(t, (url, options) => {
     methods.push(options.method || 'GET');
     if (url.pathname === '/auth/v1/user') return Response.json(user);
@@ -152,13 +153,16 @@ test('permission save uses one atomic RPC and never deletes rows in the API', as
       ? { user_id: viewerId, username: 'viewer', role: 'viewer' }
       : { user_id: userId, username: 'owner', role: 'admin', active: true });
     assert.equal(url.pathname, '/rest/v1/rpc/qwerty_replace_member_permissions');
+    rpcCalls++;
     assert.equal(JSON.parse(options.body).actor_id, userId);
+    assert.equal(JSON.parse(options.body).member_id, viewerId);
     return Response.json({ message: 'transaction failed' }, { status: 400 });
   });
   const res = response();
   await permissions(request({ method: 'PUT', body: { username: 'viewer', rules: [{ rule_type: 'media_type', rule_value: 'movie', effect: 'allow' }] } }), res);
   assert.equal(res.code, 503);
-  assert.match(res.body.error, /Reload before retrying/);
+  assert.match(res.body.error, /Could not confirm saved permissions/);
+  assert.equal(rpcCalls, 1);
   assert.equal(methods.includes('DELETE'), false);
 });
 

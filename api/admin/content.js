@@ -21,10 +21,9 @@ export default async function handler(req,res){
         (r.rule_type==='language'&&!/^[a-z]{2,3}$/i.test(v))||(r.rule_type==='country'&&!/^[a-z]{2}$/i.test(v)))throw new Error('Invalid rule value.');
       return {rule_type:r.rule_type,rule_value:v,effect:r.effect,active:r.active!==false,created_by:admin.user.id};
     });
-    const {error:delError}=await supabase.from('qwerty_global_content_rules').delete().neq('id',-1);
-    if(delError)return send(res,503,{error:'Could not replace global rules.'});
-    if(clean.length){const {error}=await supabase.from('qwerty_global_content_rules').insert(clean);if(error)return send(res,503,{error:'Could not save global rules.'});}
-    await supabase.from('qwerty_audit_logs').insert({actor_id:admin.user.id,actor_username:admin.profile.username,action:'content.global_rules.updated',target:'global',details:{count:clean.length}});
-    return send(res,200,{ok:true,count:clean.length});
+    const {data:count,error}=await supabase.rpc('qwerty_replace_global_content_rules',{actor_id:admin.user.id,new_rules:clean});
+    if(error)return send(res,503,{error:'Could not save global rules. Reload and retry.'});
+    await supabase.from('qwerty_audit_logs').insert({actor_id:admin.user.id,actor_username:admin.profile.username,action:'content.global_rules.updated',target:'global',details:{count}});
+    return send(res,200,{ok:true,count});
   }catch(e){return send(res,400,{error:e.message||'Invalid rules.'});}
 }

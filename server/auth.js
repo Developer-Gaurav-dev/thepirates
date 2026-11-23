@@ -121,8 +121,12 @@ export function validUsername(value) {
 
 // A short-lived proof that a password-protected profile was unlocked.
 // The service-role key is server-only and is already required by this module.
+function profilePasswordFingerprint(userId, profileId, passwordHash) {
+  return createHmac('sha256', KEY).update(JSON.stringify(['profile-password', userId, profileId, passwordHash])).digest('base64url');
+}
+
 export function createProfileAccessToken(userId, profileId, passwordHash = null) {
-  const payload = Buffer.from(JSON.stringify({ userId, profileId, passwordHash, expiresAt: Date.now() + 12 * 60 * 60 * 1000 })).toString('base64url');
+  const payload = Buffer.from(JSON.stringify({ userId, profileId, passwordFingerprint: profilePasswordFingerprint(userId, profileId, passwordHash), expiresAt: Date.now() + 12 * 60 * 60 * 1000 })).toString('base64url');
   const signature = createHmac('sha256', KEY).update(payload).digest('base64url');
   return `${payload}.${signature}`;
 }
@@ -137,7 +141,7 @@ function validProfileAccessToken(token, userId, profileId, passwordHash) {
   if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return false;
   try {
     const value = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
-    return value.userId === userId && value.profileId === profileId && value.passwordHash === passwordHash && Number(value.expiresAt) > Date.now();
+    return value.userId === userId && value.profileId === profileId && value.passwordFingerprint === profilePasswordFingerprint(userId, profileId, passwordHash) && Number(value.expiresAt) > Date.now();
   } catch { return false; }
 }
 

@@ -68,14 +68,62 @@ from public.qwerty_profiles p
 where w.user_id = p.user_id and p.is_primary and w.profile_id is null;
 
 -- A title can now be saved independently by each profile in the same account.
-alter table public.qwerty_watchlist drop constraint if exists qwerty_watchlist_pkey;
+do $$
+begin
+  if exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.qwerty_watchlist'::regclass
+      and conname = 'qwerty_watchlist_pkey'
+      and pg_get_constraintdef(oid) = 'PRIMARY KEY (user_id, title_key)'
+  ) then
+    alter table public.qwerty_watchlist drop constraint qwerty_watchlist_pkey;
+  end if;
+end;
+$$;
 create unique index if not exists qwerty_watchlist_user_profile_title_key_idx
   on public.qwerty_watchlist(user_id, profile_id, title_key);
 create index if not exists qwerty_watchlist_profile_idx on public.qwerty_watchlist(profile_id, title_key);
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.qwerty_watchlist'::regclass
+      and conname = 'qwerty_watchlist_profile_owner_fk'
+  ) then
+    alter table public.qwerty_watchlist
+      add constraint qwerty_watchlist_profile_owner_fk
+      foreign key (user_id, profile_id) references public.qwerty_profiles(user_id, id) on delete cascade;
+  end if;
+end;
+$$;
 
 alter table public.qwerty_profiles enable row level security;
 alter table public.qwerty_watch_history enable row level security;
 revoke all on public.qwerty_profiles, public.qwerty_watch_history from public, anon, authenticated;
 grant all on public.qwerty_profiles, public.qwerty_watch_history to service_role;
+
+-- Serialize inserts per account so two simultaneous requests cannot exceed five profiles.
+create or replace function public.qwerty_check_profile_limit()
+returns trigger language plpgsql security invoker set search_path = '' as $$
+begin
+  if tg_op = 'UPDATE' and old.user_id = new.user_id then return new; end if;
+  perform 1 from public.qwerty_members where user_id = new.user_id for update;
+  if not found then
+    raise exception 'Profile account must be provisioned' using errcode = '23503';
+  end if;
+  if (select count(*) from public.qwerty_profiles where user_id = new.user_id) >= 5 then
+    raise exception 'qwerty_profiles_account_limit: You can have up to 5 profiles per account.'
+      using errcode = '23514', constraint = 'qwerty_profiles_account_limit';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.qwerty_check_profile_limit() from public, anon, authenticated;
+grant execute on function public.qwerty_check_profile_limit() to service_role;
+drop trigger if exists qwerty_profiles_account_limit on public.qwerty_profiles;
+create trigger qwerty_profiles_account_limit
+  before insert or update of user_id on public.qwerty_profiles
+  for each row execute function public.qwerty_check_profile_limit();
 
 commit;

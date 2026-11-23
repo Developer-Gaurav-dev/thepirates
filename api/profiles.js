@@ -47,8 +47,14 @@ export default async function handler(req, res) {
         const { data: created, error: createError } = await supabase.from('qwerty_profiles')
           .insert({user_id:userId,name:session.profile.username,avatar:'blue',is_primary:true})
           .select(fields).single();
-        if (createError) throw createError;
-        data = [created];
+        if (createError?.code === '23505') {
+          const { data: existing, error: reloadError } = await supabase.from('qwerty_profiles').select(fields).eq('user_id',userId).order('created_at',{ascending:true});
+          if (reloadError || !existing?.length) throw reloadError || createError;
+          data = existing;
+        } else {
+          if (createError) throw createError;
+          data = [created];
+        }
       } else if (!data.some(row => row.is_primary)) {
         const { error: primaryError } = await supabase.from('qwerty_profiles').update({is_primary:true})
           .eq('id',data[0].id).eq('user_id',userId);
@@ -100,6 +106,7 @@ export default async function handler(req, res) {
       if (countError) throw countError;
       if ((count || 0) >= 5) return send(res,409,{error:'You can have up to 5 profiles per account.'});
       const { data, error } = await supabase.from('qwerty_profiles').insert({user_id:userId,name:body.name.trim(),avatar:colors.has(body.avatar)?body.avatar:'blue',is_kids:Boolean(body.isKids),is_primary:false}).select(fields).single();
+      if (error?.code === '23514' && error.message?.includes('qwerty_profiles_account_limit')) return send(res,409,{error:'You can have up to 5 profiles per account.'});
       if (error?.code === '23505') return send(res,409,{error:'That profile name already exists. Choose a different name.'});
       if (error) throw error;
       return send(res,201,{profile:safeProfile(data)});
@@ -126,8 +133,6 @@ export default async function handler(req, res) {
     const {count,error:countError}=await supabase.from('qwerty_profiles').select('id',{count:'exact',head:true}).eq('user_id',userId);
     if(countError)throw countError;
     if((count||0)<=1)return send(res,409,{error:'An account must keep at least one profile.'});
-    const {error:watchlistError}=await supabase.from('qwerty_watchlist').delete().eq('user_id',userId).eq('profile_id',body.profileId);
-    if(watchlistError)throw watchlistError;
     const {error}=await supabase.from('qwerty_profiles').delete().eq('user_id',userId).eq('id',body.profileId).eq('is_primary',false);
     if(error)throw error;
     return send(res,200,{ok:true});

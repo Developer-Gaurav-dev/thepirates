@@ -42,7 +42,18 @@ export default async function handler(req, res) {
       for (const row of data || []) {
         if (!latest.has(row.title_key)) latest.set(row.title_key, row);
       }
-      return send(res, 200, { entries: [...latest.values()].filter(row => !row.dismissed && !row.completed) });
+      // Backfill legacy history for titles that predate qwerty_watch_progress.
+      const { data: legacy, error: legacyError } = await supabase.from('qwerty_watch_history')
+        .select('title_key,title,season,episode,progress_seconds,duration_seconds,completed,last_watched_at')
+        .eq('user_id', userId).eq('profile_id', profileId)
+        .order('last_watched_at', { ascending: false }).limit(200);
+      if (legacyError) throw legacyError;
+      for (const row of legacy || []) {
+        if (!latest.has(row.title_key)) latest.set(row.title_key, {
+          ...row, updated_at: row.last_watched_at, dismissed: false, source: 'legacy'
+        });
+      }
+      return send(res, 200, { entries: [...latest.values()] });
     }
 
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});

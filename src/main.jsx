@@ -223,12 +223,12 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
   const recordRecent=(title,resumeSeason=1,resumeEpisode=1)=>{
     const key=titleIdentity(title);if(!key)return;
     const snapshot=makeTitleSnapshot(title);
-    setRecentTitles(previous=>[{key,title:snapshot,watchedAt:Date.now(),season:resumeSeason,episode:resumeEpisode},...previous.filter(entry=>entry.key!==key)].slice(0,30));
-    fetch('/api/watch-history',{method:'POST',headers:{'Content-Type':'application/json','X-Profile-Access':profile.accessToken},credentials:'same-origin',body:JSON.stringify({profileId:profile.id,key,title:snapshot,season:resumeSeason,episode:resumeEpisode})}).catch(()=>{});
+    setRecentTitles(previous=>{const prior=previous.find(entry=>entry.key===key&&Number(entry.season||1)===resumeSeason&&Number(entry.episode||1)===resumeEpisode);return [{key,title:snapshot,watchedAt:Date.now(),season:resumeSeason,episode:resumeEpisode,progressSeconds:prior?.progressSeconds||0,durationSeconds:prior?.durationSeconds||null},...previous.filter(entry=>entry.key!==key)].slice(0,30);});
+    fetch('/api/watch-progress',{method:'POST',headers:{'Content-Type':'application/json','X-Profile-Access':profile.accessToken},credentials:'same-origin',body:JSON.stringify({profileId:profile.id,key,title:snapshot,season:resumeSeason,episode:resumeEpisode})}).catch(()=>{});
   };
   const clearWatchHistory=async()=>{
     writeJsonStorage(`grand-line-recent:${profile.id}`,[]);setRecentTitles([]);setConfirmHistoryDelete(false);
-    try{await fetch('/api/watch-history',{method:'DELETE',headers:{'Content-Type':'application/json','X-Profile-Access':profile.accessToken},credentials:'same-origin',body:JSON.stringify({profileId:profile.id})});}catch{}
+    try{await fetch('/api/watch-progress',{method:'DELETE',headers:{'Content-Type':'application/json','X-Profile-Access':profile.accessToken},credentials:'same-origin',body:JSON.stringify({profileId:profile.id})});}catch{}
   };
   const [menuOpen,setMenuOpen] = useState(false);
   useEffect(()=>{
@@ -303,7 +303,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
   useEffect(()=>{writeJsonStorage(`grand-line-recent:${profile.id}`,recentTitles.slice(0,30));},[recentTitles,profile.id]);
   useEffect(()=>{
     let cancelled=false;
-    fetch(`/api/watch-history?profileId=${encodeURIComponent(profile.id)}`,{credentials:'same-origin',cache:'no-store',headers:{'X-Profile-Access':profile.accessToken}}).then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||'History unavailable');if(cancelled||!Array.isArray(data.entries))return;const remote=data.entries.map(row=>({key:row.title_key,title:row.title,watchedAt:new Date(row.last_watched_at).getTime(),season:row.season||1,episode:row.episode||1}));setRecentTitles(previous=>{const merged=new Map(remote.map(entry=>[entry.key,entry]));previous.forEach(entry=>{if(!merged.has(entry.key))merged.set(entry.key,entry);});return [...merged.values()].sort((a,b)=>(b.watchedAt||0)-(a.watchedAt||0)).slice(0,30);});}).catch(error=>console.warn('Cloud watch history unavailable',error));
+    fetch(`/api/watch-progress?profileId=${encodeURIComponent(profile.id)}`,{credentials:'same-origin',cache:'no-store',headers:{'X-Profile-Access':profile.accessToken}}).then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||'History unavailable');if(cancelled||!Array.isArray(data.entries))return;const remote=data.entries.map(row=>({key:row.title_key,title:row.title,watchedAt:new Date(row.updated_at).getTime(),season:row.season||1,episode:row.episode||1,progressSeconds:Number(row.progress_seconds)||0,durationSeconds:row.duration_seconds||null,completed:Boolean(row.completed)}));setRecentTitles(previous=>{const merged=new Map(remote.map(entry=>[entry.key,entry]));previous.forEach(entry=>{if(!merged.has(entry.key))merged.set(entry.key,entry);});return [...merged.values()].sort((a,b)=>(b.watchedAt||0)-(a.watchedAt||0)).slice(0,30);});}).catch(error=>console.warn('Cloud watch history unavailable',error));
     return()=>{cancelled=true;};
   },[profile.id]);
 
@@ -577,7 +577,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
     const byGenre=(name)=>allTitles.filter(t=>(t.genres||[]).some(g=>g.toLowerCase()===name.toLowerCase()));
     const india = allTitles.filter(t=>['hi','ta','te','ml','bn','mr','kn'].includes(t.language) || /india|in/.test(t.country));
     const korean = allTitles.filter(t=>t.language==='ko' || /korea|kr/.test(t.country));
-    const continueItems=recentTitles.filter(entry=>entry.title&&canViewTitle(entry.title,permissions)).map(entry=>({...entry.title,_resumeSeason:entry.season||1,_resumeEpisode:entry.episode||1,_resumeLabel:entry.title.mediaType==='tv'?`S${entry.season||1} · E${entry.episode||1}`:'Continue movie'}));
+    const continueItems=recentTitles.filter(entry=>entry.title&&!entry.completed&&canViewTitle(entry.title,permissions)).map(entry=>{const seconds=Math.max(0,Math.floor(Number(entry.progressSeconds)||0));const time=seconds>0?`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`:'';const episodeLabel=entry.title.mediaType==='tv'?`S${entry.season||1} · E${entry.episode||1}`:'Continue movie';return {...entry.title,_resumeSeason:entry.season||1,_resumeEpisode:entry.episode||1,_resumeProgressSeconds:seconds,_resumeDurationSeconds:entry.durationSeconds||null,_resumeLabel:`${episodeLabel}${time?` · ${time}`:''}`};});
     const seasonal = getCurrentSeasonalCollection();
     const seasonalMovies = movieList.filter(title => {
       const id = String(title.tmdbId || title.id || '');

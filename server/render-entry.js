@@ -69,6 +69,13 @@ export function createRenderServer() {
     const { pathname, query } = queryFromUrl(req.url || '/');
 
     if (pathname === '/healthz') {
+      if (req.method === 'HEAD') {
+        const body = JSON.stringify({ ok: true, service: 'thepirates' });
+        res.status(200);
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader('Content-Length', Buffer.byteLength(body));
+        return res.end();
+      }
       if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed.' });
       return res.status(200).json({ ok: true, service: 'thepirates' });
     }

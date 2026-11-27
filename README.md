@@ -1,6 +1,6 @@
 # GRAND LINE
 
-A private movie, TV and anime discovery app built with React and Vite. Vercel hosts the UI and authenticated APIs; Supabase stores accounts, access rules and watchlists. TMDb supplies search/details and Cinemeta supplements browse shelves.
+A private movie, TV and anime discovery app built with React and Vite. Vercel hosts the UI and proxies authenticated API requests to a Node.js backend on Render; Supabase stores accounts, access rules and watchlists. TMDb supplies search/details and Cinemeta supplements browse shelves.
 
 ## What it does
 
@@ -29,7 +29,7 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-Vite alone serves the frontend. Use Vercel development/preview for real API and authentication flows. The browser suite starts its own built-app preview on port 4178 and uses deterministic mocked APIs; it needs no production credentials.
+Vite alone serves the frontend. Run `npm start` with the backend environment variables to start the local Node API; Vercel production/preview proxies API requests to Render. The browser suite starts its own built-app preview on port 4178 and uses deterministic mocked APIs; it needs no production credentials.
 
 The browser suite also exercises responsive navigation, account management, theme persistence, movie/TV details, episode selection and retry states. Screenshots under `output/playwright/fixture-*.png` use explicitly labeled synthetic artwork; they are layout/flow checks, not live-account evidence.
 
@@ -48,15 +48,18 @@ Existing installations should run the new scripts in order before enabling profi
 
 Create the owner in Supabase Auth with a confirmed email of `yourid@login.qwerty.invalid`, then follow the explicit bootstrap SQL in `schema.sql`. The member role is authoritative; editable user metadata is never used for authorization.
 
-## Vercel setup
+## Hosting setup
 
-Set these server-only environment variables for each required environment (Production and Preview):
+Vercel serves the Vite frontend. Render runs the Node.js API service from branch `2d` and exposes the same `/api/*` routes. Vercel proxies those requests to Render so browser requests remain same-origin and the HttpOnly, Secure, SameSite=Strict session cookies continue to work.
+
+Set these server-only environment variables on the Render service:
 
 - `SUPABASE_URL`
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `TMDB_BEARER_TOKEN`
+- `FRONTEND_ORIGINS` (comma-separated exact Vercel origins, including the production domain)
 
-Never prefix these with `VITE_` or commit their values. Public API handlers live under `api/`; shared server code lives under `server/`. The existing SPA rewrite supports direct title URLs.
+Never prefix secrets with `VITE_` or commit their values. Public API handlers live under `api/`; shared server code lives under `server/`. The Render entry point is `server/render-entry.js`; the Vercel build is configured as a static frontend build with an API proxy and SPA fallback.
 
 Work is reviewed on `codex/grand-line-upgrade`. Pushes and pull requests run unit/API tests, a production build, and browser checks. A preview uses its configured Supabase project; a preview connected to the production database shares accounts and saved data.
 

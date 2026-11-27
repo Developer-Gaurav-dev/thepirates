@@ -44,8 +44,14 @@ export function requireSameOrigin(req, res) {
   if (origin) {
     try {
       const parsed = new globalThis.URL(origin);
-      const protocol = req.headers['x-forwarded-proto'] || (req.socket?.encrypted ? 'https' : process.env.VERCEL ? 'https' : 'http');
-      matches = parsed.host === req.headers.host && parsed.protocol === `${protocol}:`;
+      const protocol = String(req.headers['x-forwarded-proto'] || (req.socket?.encrypted ? 'https' : process.env.VERCEL ? 'https' : 'http')).split(',')[0].trim();
+      const sameHost = parsed.host === req.headers.host && parsed.protocol === `${protocol}:`;
+      // When Vercel proxies /api/* to Render, the browser Origin remains the
+      // Vercel site while Host belongs to Render. Trust only explicitly listed
+      // frontend origins; never accept an arbitrary cross-origin request.
+      const trustedOrigins = new Set(String(process.env.FRONTEND_ORIGINS || '')
+        .split(',').map(value => value.trim()).filter(Boolean));
+      matches = sameHost || trustedOrigins.has(parsed.origin);
     } catch { matches = false; }
   }
   if (!matches || req.headers?.['sec-fetch-site'] === 'cross-site') {

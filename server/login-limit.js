@@ -2,9 +2,15 @@ import { createHmac } from 'node:crypto';
 import { isIP } from 'node:net';
 
 export function loginBuckets(req, username, secret) {
-  // Vercel overwrites this header with the client address; do not trust a user-supplied forwarding chain.
-  const forwarded = req.headers?.['x-vercel-forwarded-for'];
-  const address = typeof forwarded === 'string' ? forwarded.split(',')[0].trim() : req.socket?.remoteAddress;
+  // Vercel supplies its own client-IP header. On Render, use the right-most
+  // address appended by the platform proxy, falling back to the socket peer.
+  const vercelAddress = req.headers?.['x-vercel-forwarded-for'];
+  const forwarded = req.headers?.['x-forwarded-for'];
+  const address = typeof vercelAddress === 'string'
+    ? vercelAddress.split(',')[0].trim()
+    : typeof forwarded === 'string'
+      ? forwarded.split(',').at(-1).trim()
+      : req.socket?.remoteAddress;
   const ip = isIP(address || '') ? address : 'unknown';
   return [`ip:${ip}`, `account:${username}`].map(value => createHmac('sha256', secret).update(value).digest('hex'));
 }

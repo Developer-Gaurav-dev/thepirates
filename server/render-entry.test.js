@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { API_ROUTES, queryFromUrl } from './render-entry.js';
+
+test('Render adapter registers every existing API route', () => {
+  assert.deepEqual(Object.keys(API_ROUTES).sort(), [
+    '/api/admin/audit',
+    '/api/admin/collections',
+    '/api/admin/content',
+    '/api/admin/members',
+    '/api/auth/login',
+    '/api/auth/logout',
+    '/api/auth/me',
+    '/api/auth/permissions',
+    '/api/profiles',
+    '/api/tmdb',
+    '/api/watch-history',
+    '/api/watch-progress',
+    '/api/watchlist'
+  ].sort());
+});
+
+test('Render adapter parses query strings and repeated parameters', () => {
+  const parsed = queryFromUrl('/api/tmdb?query=one&genre=1&genre=2');
+  assert.equal(parsed.pathname, '/api/tmdb');
+  assert.equal(parsed.query.query, 'one');
+  assert.deepEqual(parsed.query.genre, ['1', '2']);
+});

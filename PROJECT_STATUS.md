@@ -36,3 +36,12 @@ Use the pull request and its Vercel preview to review this branch. Main/producti
 Actual signed-in provider calls and playback require a user account and were not exercised by the mocked browser suite. Third-party playback is not guaranteed. Content rules remain a client UI filter rather than a server metadata secrecy boundary. Browser catalogue storage remains bounded by the browser quota. Legacy records lacking snapshots may remain unresolved until matching catalogue data is loaded.
 
 Supabase security advisor reports the existing leaked-password-protection setting is disabled. Review [password protection](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection) separately; no plan upgrade was made. The RLS-without-policy informational notices are intentional for these service-role-only tables.
+
+
+## Render backend migration
+
+- Working branch: `2d`; pre-migration snapshot: `backup/2d-before-render-2026-11-27`.
+- Vercel remains the static frontend host; Render runs the existing authenticated API handlers through `server/render-entry.js`.
+- The browser-facing API proxy must remain same-origin on Vercel so secure session cookies and CSRF checks continue to work.
+- Render requires `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `TMDB_BEARER_TOKEN`, and the exact production Vercel origin in `FRONTEND_ORIGINS`.
+- Do not switch the Vercel API proxy until the Render service has these environment variables and passes health/API checks.

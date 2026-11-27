@@ -12,7 +12,8 @@
     "preview": "vite preview --host 0.0.0.0",
     "test": "node --test",
     "check": "npm test && npm run build",
-    "test:browser": "node e2e/smoke.mjs"
+    "test:browser": "node e2e/smoke.mjs",
+    "start": "node server/render-entry.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.80.0",

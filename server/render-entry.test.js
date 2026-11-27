@@ -26,3 +26,26 @@ test('Render adapter parses query strings and repeated parameters', () => {
   assert.equal(parsed.query.query, 'one');
   assert.deepEqual(parsed.query.genre, ['1', '2']);
 });
+
+
+test('health endpoint supports GET and HEAD checks', async t => {
+  const { createRenderServer } = await import('./render-entry.js');
+  const server = createRenderServer();
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  t.after(() => new Promise(resolve => server.close(resolve)));
+
+  const address = server.address();
+  const url = `http://127.0.0.1:${address.port}/healthz`;
+
+  const getResponse = await fetch(url);
+  assert.equal(getResponse.status, 200);
+  assert.deepEqual(await getResponse.json(), { ok: true, service: 'thepirates' });
+
+  const headResponse = await fetch(url, { method: 'HEAD' });
+  assert.equal(headResponse.status, 200);
+  assert.equal(await headResponse.text(), '');
+  assert.equal(headResponse.headers.get('content-type'), 'application/json; charset=utf-8');
+});

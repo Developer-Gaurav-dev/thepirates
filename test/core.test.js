@@ -44,6 +44,10 @@ test('rejects malformed IDs and invalid episode paths safely', () => {
 test('round-trips route builder inputs', () => {
   assert.equal(routeToPath('movie', '550'), '/movie/550');
   assert.equal(routeToPath('tv', '1399', 1, 2), '/tv/1399/1/2');
+  assert.deepEqual(parseRoute('/tv/21/1/1000'), { kind: 'detail', mediaType: 'tv', id: '21', season: 1, episode: 1000 });
+  assert.deepEqual(parseRoute('/tv/21/1/1001'), { kind: 'detail', mediaType: 'tv', id: '21', season: 1, episode: 1001 });
+  assert.equal(routeToPath('tv', '21', 1, 1000), '/tv/21/1/1000');
+  assert.equal(routeToPath('tv', '21', 1, 1001), '/tv/21/1/1001');
   assert.equal(routeToPath('movie', '550', 1, 2), '/movie/550');
   assert.equal(routeToPath('tv', 'bad-id', 1, 2), null);
 });

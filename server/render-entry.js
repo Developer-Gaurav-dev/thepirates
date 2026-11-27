@@ -1,19 +1,19 @@
 import { createServer as createHttpServer } from 'node:http';
 
 export const API_ROUTES = Object.freeze({
-  '/api/auth/login': '../api/auth/login.js',
-  '/api/auth/logout': '../api/auth/logout.js',
-  '/api/auth/me': '../api/auth/me.js',
-  '/api/auth/permissions': '../api/auth/permissions.js',
-  '/api/admin/audit': '../api/admin/audit.js',
-  '/api/admin/collections': '../api/admin/collections.js',
-  '/api/admin/content': '../api/admin/content.js',
-  '/api/admin/members': '../api/admin/members.js',
-  '/api/profiles': '../api/profiles.js',
-  '/api/tmdb': '../api/tmdb.js',
-  '/api/watch-history': '../api/watch-history.js',
-  '/api/watch-progress': '../api/watch-progress.js',
-  '/api/watchlist': '../api/watchlist.js'
+  '/api/auth/login': '../render-api/auth/login.js',
+  '/api/auth/logout': '../render-api/auth/logout.js',
+  '/api/auth/me': '../render-api/auth/me.js',
+  '/api/auth/permissions': '../render-api/auth/permissions.js',
+  '/api/admin/audit': '../render-api/admin/audit.js',
+  '/api/admin/collections': '../render-api/admin/collections.js',
+  '/api/admin/content': '../render-api/admin/content.js',
+  '/api/admin/members': '../render-api/admin/members.js',
+  '/api/profiles': '../render-api/profiles.js',
+  '/api/tmdb': '../render-api/tmdb.js',
+  '/api/watch-history': '../render-api/watch-history.js',
+  '/api/watch-progress': '../render-api/watch-progress.js',
+  '/api/watchlist': '../render-api/watchlist.js'
 });
 
 export function queryFromUrl(requestUrl = '/') {

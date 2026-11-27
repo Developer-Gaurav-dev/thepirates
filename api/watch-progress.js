@@ -1,7 +1,7 @@
 import { requireActive, requireSameOrigin, send, supabase, requireProfileAccess } from '../server/auth.js';
 import { makeTitleSnapshot, titleIdentity } from '../src/lib/identity.js';
 
-const validKey = key => typeof key === 'string' && /^(movie|tv):(tmdb:[1-9]\\d{0,11}|imdb:tt\\d{6,12})$/.test(key);
+const validKey = key => typeof key === 'string' && /^(movie|tv):(tmdb:[1-9]\d{0,11}|imdb:tt\d{6,12})$/.test(key);
 const clampSeconds = value => Math.max(0, Math.min(86400, Math.floor(Number(value) || 0)));
 
 async function resolveProfile(req, res, userId, profileId) {

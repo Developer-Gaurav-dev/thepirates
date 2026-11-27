@@ -26,9 +26,6 @@ create table if not exists public.qwerty_watch_progress (
     )
 );
 
-create index if not exists qwerty_watch_progress_profile_updated_idx
-  on public.qwerty_watch_progress(profile_id, updated_at desc);
-
 alter table public.qwerty_watch_progress enable row level security;
 revoke all on public.qwerty_watch_progress from public, anon, authenticated;
 grant all on public.qwerty_watch_progress to service_role;

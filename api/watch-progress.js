@@ -90,13 +90,13 @@ export default async function handler(req, res) {
 
     const hasProgress = Object.prototype.hasOwnProperty.call(body, 'progressSeconds');
     const hasDuration = Object.prototype.hasOwnProperty.call(body, 'durationSeconds');
-    const progressSeconds = hasProgress ? clampSeconds(body.progressSeconds) : (existing?.progress_seconds || 0);
+    const progressSeconds = hasProgress ? clampSeconds(body.progressSeconds) : (existing?.completed ? 0 : (existing?.progress_seconds || 0));
     const durationSeconds = hasDuration
       ? (body.durationSeconds == null ? null : Math.max(1, Math.min(86400, Math.floor(Number(body.durationSeconds) || 1))))
       : (existing?.duration_seconds ?? null);
-    const completed = typeof body.completed === 'boolean' ? body.completed : Boolean(existing?.completed);
-    const dismissed = typeof body.dismissed === 'boolean' ? body.dismissed : Boolean(existing?.dismissed);
-    const source = body.source === 'provider' ? 'provider' : 'manual';
+    const completed = typeof body.completed === 'boolean' ? body.completed : false;
+    const dismissed = typeof body.dismissed === 'boolean' ? body.dismissed : false;
+    const source = body.source === 'provider' ? 'provider' : body.source === 'manual' ? 'manual' : (existing?.source || 'manual');
     const now = new Date().toISOString();
 
     const progressRecord = {

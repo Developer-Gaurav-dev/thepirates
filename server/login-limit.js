@@ -19,6 +19,17 @@ export async function consumeLoginAttempt(db, req, username) {
   const { data, error } = await db.rpc('qwerty_consume_login_attempt', {
     bucket_keys: loginBuckets(req, username, process.env.SUPABASE_SERVICE_ROLE_KEY)
   });
-  if (error || !data || typeof data.allowed !== 'boolean') throw new Error('Login protection unavailable');
+  if (error) {
+    throw Object.assign(new Error('Login protection unavailable'), {
+      causeCode: error.code || null,
+      causeStatus: error.status || null,
+      causeName: error.name || null
+    });
+  }
+  if (!data || typeof data.allowed !== 'boolean') {
+    throw Object.assign(new Error('Login protection returned an invalid response'), {
+      causeCode: 'INVALID_RPC_RESPONSE'
+    });
+  }
   return data;
 }

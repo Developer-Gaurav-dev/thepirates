@@ -70,8 +70,12 @@ export default async function handler(req, res) {
     setSessionCookies(res, data.session);
     logAuth('LOGIN_SUCCESS');
     return send(res, 200, { user: { id: member.username, userId: member.user_id, role: member.role } });
-  } catch {
-    logAuth('LOGIN_SERVICE_UNAVAILABLE');
+  } catch (error) {
+    logAuth('LOGIN_SERVICE_UNAVAILABLE', {
+      errorName: error?.causeName || error?.name || null,
+      errorCode: error?.causeCode || error?.code || null,
+      errorStatus: error?.causeStatus || error?.status || null
+    });
     return send(res, 503, { error: 'Sign-in is temporarily unavailable. Try again shortly.' });
   }
 }

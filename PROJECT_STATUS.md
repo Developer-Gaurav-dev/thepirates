@@ -45,3 +45,14 @@ Supabase security advisor reports the existing leaked-password-protection settin
 - The browser-facing API proxy must remain same-origin on Vercel so secure session cookies and CSRF checks continue to work.
 - Render requires `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `TMDB_BEARER_TOKEN`, and the exact production Vercel origin in `FRONTEND_ORIGINS`.
 - Do not switch the Vercel API proxy until the Render service has these environment variables and passes health/API checks.
+
+
+## User intelligence and watch analytics (2026-11-28)
+
+- Added an admin-only analytics dashboard with account selection, recent sign-in history, approximate location, masked IP, inferred device/OS/browser details, daily active-player time chart and most-viewed titles.
+- Added `supabase/user-intelligence.sql`. Apply this migration in the production Supabase SQL Editor before expecting analytics data.
+- Successful sign-ins write device/location metadata to `qwerty_login_events`. Location is sourced only from trusted Vercel/Cloudflare proxy headers; missing values remain unavailable. IP is masked before storage.
+- Added `/api/watch-activity` and client heartbeats for the loaded, visible external player. This is explicitly an estimate of active-player page time, not verified playback duration; cross-origin players do not expose reliable pause/play state.
+- Analytics endpoints are admin-only and database tables are service-role-only with RLS enabled. A sign-in-screen notice discloses collection.
+- Admin analytics reads the latest 2,000 sign-ins and 5,000 viewing heartbeats; older events may not appear in the current dashboard response.
+- No production deployment or database migration was performed as part of these repository commits.

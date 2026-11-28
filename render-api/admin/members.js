@@ -44,13 +44,22 @@ export default async function handler(req, res) {
       const { data: member, error } = await supabase.from('qwerty_members')
         .select('user_id, username, role').eq('username', username).maybeSingle();
       if (error || !member || member.role === 'admin') return send(res, 404, { error: 'Account not found.' });
-      if (typeof active === 'boolean') {
+      if (req.body?.revoke_sessions === true) {
+        const { data: revokedCount, error: revokeError } = await supabase.rpc('admin_revoke_member_sessions', {
+          target_user_id: member.user_id
+        });
+        if (revokeError) {
+          console.error('[ADMIN] Session revocation failed:', revokeError.message);
+          return send(res, 500, { error: 'Could not log this account out of every device.' });
+        }
+        return send(res, 200, { ok: true, revokedSessions: Number(revokedCount) || 0 });
+      } else if (typeof active === 'boolean') {
         const { error: updateError } = await supabase.from('qwerty_members').update({ active }).eq('user_id', member.user_id);
         if (updateError) return send(res, 500, { error: 'Could not update account.' });
       } else if (typeof password === 'string' && password.length >= 12 && password.length <= 128) {
         const { error: passwordError } = await supabase.auth.admin.updateUserById(member.user_id, { password });
         if (passwordError) return send(res, 500, { error: 'Could not reset password.' });
-      } else return send(res, 400, { error: 'Provide active or a new password of 12–128 characters.' });
+      } else return send(res, 400, { error: 'Provide active, revoke_sessions, or a new password of 12–128 characters.' });
       return send(res, 200, { ok: true });
     }
     return send(res, 405, { error: 'Method not allowed.' });

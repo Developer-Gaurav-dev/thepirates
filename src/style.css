@@ -1175,3 +1175,5 @@ button,input,select,textarea,option{
  .q-admin-analytics-logins article{grid-template-columns:1fr}
 }
 @media(max-width:420px){.q-admin-analytics-device-grid{grid-template-columns:1fr}.q-admin-analytics-summary strong{font-size:21px}}
+
+.q-auth-privacy-note{margin:12px 0 0;padding:10px 12px;border-left:3px solid #55f6d2;background:rgba(17,26,48,.72);color:#a9b8d2;font-size:12px;line-height:1.5}

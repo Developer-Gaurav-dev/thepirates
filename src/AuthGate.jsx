@@ -2,6 +2,7 @@ import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {Eye, EyeOff, LoaderCircle, Plus, Play, ShieldCheck, X} from 'lucide-react';
 import './auth.css';
 import AdminContentManager from './AdminContentManager.jsx';
+import AdminAnalytics from './AdminAnalytics.jsx';
 import ProfileGate from './ProfileGate.jsx';
 
 function MaintenanceScreen(){
@@ -180,6 +181,7 @@ export default function AuthGate({App}){
         </article>)}</div>}
       </section>
     </div>
+    <AdminAnalytics />
     <div className="q-admin-utility-row"><button type="button" onClick={()=>{setMemberSearch('');setMemberFilter('all');setMemberRole('all');setMemberSort('recent');setSelectedMembers([]);}}>Reset all filters</button></div><p className="q-admin-footnote"><ShieldCheck size={17} aria-hidden="true"/><span>Existing passwords are kept private. Use a password reset to help someone regain access. Account details are based on recorded sign-in activity.</span></p>
   </section>:null;
   return <><button type="button" onClick={()=>setSelectedProfile(null)} title="Switch profile" style={{position:'fixed',right:16,top:12,zIndex:120,background:'#1b2231',border:'1px solid #52617a',borderRadius:999,padding:'8px 12px',color:'#fff',display:'flex',alignItems:'center',gap:8}}><span style={{width:22,height:22,borderRadius:7,display:'grid',placeItems:'center',background:'#2856a6',fontWeight:800}}>{selectedProfile.name.slice(0,1).toUpperCase()}</span>{selectedProfile.name} · Switch</button><App key={(user.userId||user.id)+':'+selectedProfile.id} user={user} profile={selectedProfile} onSwitchProfile={()=>setSelectedProfile(null)} onLogout={logout} onManageAccess={user.role==='admin'?()=>setShowAdmin(true):undefined} onCloseAdmin={()=>setShowAdmin(false)} adminOpen={showAdmin&&user.role==='admin'} sessionNotice={sessionNotice} adminPanel={adminPanel}/></>;

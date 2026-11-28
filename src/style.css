@@ -1265,3 +1265,5 @@ button,input,select,textarea,option{
  .q-ai-global-stats>article>b{font-size:20px}
  .q-ai-access-grid{grid-template-columns:1fr}
 }
+
+.q-admin-analytics-users>button>i.is-enabled{background:#55f6d2;box-shadow:0 0 6px rgba(85,246,210,.55)}

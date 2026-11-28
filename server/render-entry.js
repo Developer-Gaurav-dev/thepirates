@@ -9,6 +9,8 @@ export const API_ROUTES = Object.freeze({
   '/api/admin/collections': '../render-api/admin/collections.js',
   '/api/admin/content': '../render-api/admin/content.js',
   '/api/admin/members': '../render-api/admin/members.js',
+  '/api/admin/analytics': '../render-api/admin/analytics.js',
+  '/api/watch-activity': '../render-api/watch-activity.js',
   '/api/profiles': '../render-api/profiles.js',
   '/api/tmdb': '../render-api/tmdb.js',
   '/api/watch-history': '../render-api/watch-history.js',

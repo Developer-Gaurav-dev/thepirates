@@ -42,7 +42,7 @@ function Breakdown({ title, icon: Icon, items, empty = 'No data recorded yet.' }
 }
 
 export default function AdminAnalytics() {
-  const [data, setData] = useState({ members: [], logins: [], viewing: [], profiles: [], watchlist: [] });
+  const [data, setData] = useState({ members: [], logins: [], viewing: [], profiles: [], watchlist: [], sessions: [] });
   const [selected, setSelected] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -58,7 +58,7 @@ export default function AdminAnalytics() {
       if (!response.ok) throw new Error(payload.error || 'Could not load analytics.');
       setData({
         members: payload.members || [], logins: payload.logins || [], viewing: payload.viewing || [],
-        profiles: payload.profiles || [], watchlist: payload.watchlist || [], generatedAt: payload.generatedAt,
+        profiles: payload.profiles || [], watchlist: payload.watchlist || [], sessions: payload.sessions || [], generatedAt: payload.generatedAt,
         limits: payload.limits || {}
       });
       setError('');
@@ -79,7 +79,7 @@ export default function AdminAnalytics() {
   const selectedLogins = data.logins.filter(item => item.user_id === selected);
   const selectedViewing = data.viewing.filter(item => item.user_id === selected && new Date(item.recorded_at).getTime() >= cutoff);
   const selectedProfiles = data.profiles.filter(item => item.user_id === selected);
-  const selectedWatchlist = data.watchlist.filter(item => item.user_id === selected);
+  const selectedWatchlist = data.watchlist.filter(item => item.user_id === selected);\n  const selectedSessions = data.sessions.filter(item => item.user_id === selected);
   const totalSeconds = selectedViewing.reduce((sum, item) => sum + (Number(item.active_seconds) || 0), 0);
   const globalSeconds = data.viewing.reduce((sum, item) => sum + (Number(item.active_seconds) || 0), 0);
   const activeUsers7d = new Set(data.viewing.filter(item => Date.now() - new Date(item.recorded_at).getTime() <= 7 * 86400000).map(item => item.user_id)).size;
@@ -146,7 +146,7 @@ export default function AdminAnalytics() {
       <article><Activity/><span>Active viewers · 7 days</span><b>{activeUsers7d}</b><small>Users with recorded viewing events</small></article>
       <article><Clock3/><span>Tracked player time</span><b>{hours(globalSeconds)}</b><small>All retained viewing events</small></article>
       <article><Eye/><span>Viewing events</span><b>{data.viewing.length.toLocaleString()}</b><small>Stored heartbeat records</small></article>
-      <article><ShieldCheck/><span>Login events</span><b>{data.logins.length.toLocaleString()}</b><small>Recorded sign-ins</small></article>
+      <article><ShieldCheck/><span>Login events</span><b>{data.logins.length.toLocaleString()}</b><small>Recorded sign-ins</small></article>\n      <article><Monitor/><span>Active refresh sessions</span><b>{data.sessions.length.toLocaleString()}</b><small>Currently unexpired sessions</small></article>
       <article><Layers3/><span>Profiles / watchlists</span><b>{data.profiles.length} / {data.watchlist.length}</b><small>Stored profile and saved-title rows</small></article>
     </div>
     <div className="q-ai-global-grid">
@@ -160,7 +160,7 @@ export default function AdminAnalytics() {
         <div className="q-admin-analytics-subhead"><h3>Accounts</h3><span>{filteredMembers.length}/{data.members.length}</span></div>
         <label className="q-ai-search"><Search size={15}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Find an account…"/></label>
         {filteredMembers.map(item => <button type="button" key={item.user_id} className={selected === item.user_id ? 'is-selected' : ''} onClick={() => {setSelected(item.user_id);setTab('overview');}}>
-          <span className="q-admin-analytics-avatar">{item.username.slice(0, 1).toUpperCase()}</span><span><b>{item.username}</b><small>{item.role} · {item.active ? 'Enabled' : 'Disabled'}</small></span><i className={item.active?'is-online':''}/>
+          <span className="q-admin-analytics-avatar">{item.username.slice(0, 1).toUpperCase()}</span><span><b>{item.username}</b><small>{item.role} · {item.active ? 'Enabled' : 'Disabled'}</small></span><i className={item.active?'is-enabled':''}/>
         </button>)}
         {!filteredMembers.length && <p className="q-admin-analytics-empty">{loading ? 'Loading accounts…' : 'No matching accounts.'}</p>}
       </aside>
@@ -174,7 +174,7 @@ export default function AdminAnalytics() {
             <div className="q-ai-user-stats">
               <article><Clock/><span>Tracked time</span><b>{hours(totalSeconds)}</b></article>
               <article><Activity/><span>Viewing events</span><b>{selectedViewing.length}</b></article>
-              <article><ShieldCheck/><span>Recorded sign-ins</span><b>{selectedLogins.length}</b></article>
+              <article><ShieldCheck/><span>Recorded sign-ins</span><b>{selectedLogins.length}</b></article>\n              <article><Monitor/><span>Active device sessions</span><b>{selectedSessions.length}</b></article>
               <article><UserRound/><span>Profiles</span><b>{selectedProfiles.length}</b></article>
               <article><Bookmark/><span>Saved titles</span><b>{selectedWatchlist.length}</b></article>
               <article><CalendarDays/><span>Last watch event</span><b>{lastActivity ? dateLabel(lastActivity.recorded_at) : 'None'}</b></article>
@@ -201,6 +201,7 @@ export default function AdminAnalytics() {
               <article><Globe2 size={17}/><span>Masked IP</span><b>{latestLogin?.ip_masked || 'Unavailable'}</b></article>
             </div>
             <div className="q-ai-two-col"><Breakdown title="Devices seen" icon={Smartphone} items={deviceMix}/><Breakdown title="Browser versions / families" icon={Globe2} items={browserMix}/><Breakdown title="Operating systems" icon={Laptop} items={osMix}/><Breakdown title="Locations" icon={MapPin} items={locationMix}/></div>
+            <section className="q-ai-panel"><h4><Monitor size={16}/> Active refresh sessions</h4><p className="q-ai-muted">These are unexpired Supabase refresh sessions, not a live online indicator. Revoking them stops future refreshes; already-issued access tokens expire separately.</p>{selectedSessions.length?<div className="q-ai-table-wrap"><table className="q-ai-table"><thead><tr><th>Session device / browser</th><th>Masked network IP</th><th>Created</th><th>Last refreshed</th><th>Expires</th></tr></thead><tbody>{selectedSessions.map((item,index)=><tr key={item.created_at+'-'+index}><td>{item.user_agent||'Unknown'}</td><td>{item.ip_masked||'Unavailable'}</td><td>{dateLabel(item.created_at)}</td><td>{dateLabel(item.last_refreshed_at)}</td><td>{dateLabel(item.expires_at)}</td></tr>)}</tbody></table></div>:<p className="q-admin-analytics-empty">No unexpired refresh sessions found.</p>}</section>
             <section className="q-ai-panel"><h4><ShieldCheck size={16}/> Sign-in history</h4>{selectedLogins.length?<div className="q-ai-login-list">{selectedLogins.slice(0,100).map(item=><article key={item.id}><div><b>{item.device_model||item.device_type||'Unknown device'}</b><small>{item.operating_system||'Unknown OS'} · {item.browser||'Unknown browser'}</small></div><div><b>{[item.city,item.region,item.country].filter(Boolean).join(', ')||'Location unavailable'}</b><small>{item.ip_masked||'IP unavailable'} · {dateLabel(item.logged_in_at)}</small></div></article>)}</div>:<p className="q-admin-analytics-empty">No sign-in events recorded yet.</p>}</section>
           </>}
           {tab==='profiles' && <>

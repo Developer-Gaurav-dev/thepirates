@@ -557,8 +557,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
     };
     const onLoad=()=>start();
     frame.addEventListener('load',onLoad);
-    // The iframe may already have loaded before this effect attaches.
-    start();
+    // Count only after the external player iframe has fired its load event.
     return ()=>{
       frame.removeEventListener('load',onLoad);
       if(timer)clearInterval(timer);

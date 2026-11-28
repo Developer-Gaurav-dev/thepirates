@@ -79,7 +79,8 @@ export default function AdminAnalytics() {
   const selectedLogins = data.logins.filter(item => item.user_id === selected);
   const selectedViewing = data.viewing.filter(item => item.user_id === selected && new Date(item.recorded_at).getTime() >= cutoff);
   const selectedProfiles = data.profiles.filter(item => item.user_id === selected);
-  const selectedWatchlist = data.watchlist.filter(item => item.user_id === selected);\n  const selectedSessions = data.sessions.filter(item => item.user_id === selected);
+  const selectedWatchlist = data.watchlist.filter(item => item.user_id === selected);
+  const selectedSessions = data.sessions.filter(item => item.user_id === selected);
   const totalSeconds = selectedViewing.reduce((sum, item) => sum + (Number(item.active_seconds) || 0), 0);
   const globalSeconds = data.viewing.reduce((sum, item) => sum + (Number(item.active_seconds) || 0), 0);
   const activeUsers7d = new Set(data.viewing.filter(item => Date.now() - new Date(item.recorded_at).getTime() <= 7 * 86400000).map(item => item.user_id)).size;
@@ -146,7 +147,8 @@ export default function AdminAnalytics() {
       <article><Activity/><span>Active viewers · 7 days</span><b>{activeUsers7d}</b><small>Users with recorded viewing events</small></article>
       <article><Clock3/><span>Tracked player time</span><b>{hours(globalSeconds)}</b><small>All retained viewing events</small></article>
       <article><Eye/><span>Viewing events</span><b>{data.viewing.length.toLocaleString()}</b><small>Stored heartbeat records</small></article>
-      <article><ShieldCheck/><span>Login events</span><b>{data.logins.length.toLocaleString()}</b><small>Recorded sign-ins</small></article>\n      <article><Monitor/><span>Active refresh sessions</span><b>{data.sessions.length.toLocaleString()}</b><small>Currently unexpired sessions</small></article>
+      <article><ShieldCheck/><span>Login events</span><b>{data.logins.length.toLocaleString()}</b><small>Recorded sign-ins</small></article>
+      <article><Monitor/><span>Active refresh sessions</span><b>{data.sessions.length.toLocaleString()}</b><small>Currently unexpired sessions</small></article>
       <article><Layers3/><span>Profiles / watchlists</span><b>{data.profiles.length} / {data.watchlist.length}</b><small>Stored profile and saved-title rows</small></article>
     </div>
     <div className="q-ai-global-grid">
@@ -174,7 +176,8 @@ export default function AdminAnalytics() {
             <div className="q-ai-user-stats">
               <article><Clock/><span>Tracked time</span><b>{hours(totalSeconds)}</b></article>
               <article><Activity/><span>Viewing events</span><b>{selectedViewing.length}</b></article>
-              <article><ShieldCheck/><span>Recorded sign-ins</span><b>{selectedLogins.length}</b></article>\n              <article><Monitor/><span>Active device sessions</span><b>{selectedSessions.length}</b></article>
+              <article><ShieldCheck/><span>Recorded sign-ins</span><b>{selectedLogins.length}</b></article>
+              <article><Monitor/><span>Active device sessions</span><b>{selectedSessions.length}</b></article>
               <article><UserRound/><span>Profiles</span><b>{selectedProfiles.length}</b></article>
               <article><Bookmark/><span>Saved titles</span><b>{selectedWatchlist.length}</b></article>
               <article><CalendarDays/><span>Last watch event</span><b>{lastActivity ? dateLabel(lastActivity.recorded_at) : 'None'}</b></article>

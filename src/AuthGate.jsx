@@ -149,6 +149,7 @@ export default function AuthGate({App}){
         {error&&<div className="q-auth-error" role="alert">{error}</div>}
         <button className="q-primary q-auth-submit" disabled={busy}>{busy?<><LoaderCircle className="spin" size={18} aria-hidden="true"/> Signing in…</>:'Log in'}</button>
         <p className="q-auth-access-note"><ShieldCheck size={18} aria-hidden="true"/><span>By invitation only. Ask the owner for an access ID if you don't have one yet.</span></p>
+        <p className="q-auth-privacy-note">For service analytics, Grand Line records approximate sign-in location and device details, plus estimated active-player time. Location may be unavailable or imprecise.</p>
       </form>
       <span className="q-auth-bottom-note">A place for your next favorite story.</span>
     </section>

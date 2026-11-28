@@ -1,6 +1,45 @@
 import { createAuthClient, supabase, send, setSessionCookies, requireSameOrigin } from '../../server/auth.js';
 import { consumeLoginAttempt } from '../../server/login-limit.js';
 
+
+function parseLoginDevice(userAgent = '') {
+  const ua = String(userAgent);
+  const deviceType = /iPad|Tablet/i.test(ua) ? 'Tablet' : /Mobile|Android|iPhone|iPod/i.test(ua) ? 'Mobile' : 'Desktop';
+  let deviceModel = null;
+  const androidModel = ua.match(/Android[^;)]*;\\s*([^;)]+?)(?:\\s+Build\\/|\\))/i);
+  if (androidModel) deviceModel = androidModel[1].replace(/;.*$/, '').trim().slice(0, 80);
+  else if (/iPhone/i.test(ua)) deviceModel = 'Apple iPhone';
+  else if (/iPad/i.test(ua)) deviceModel = 'Apple iPad';
+  else if (/Windows NT/i.test(ua)) deviceModel = 'Windows PC';
+  else if (/Macintosh|Mac OS X/i.test(ua)) deviceModel = 'Mac';
+  else if (/Linux/i.test(ua)) deviceModel = 'Linux device';
+
+  const operatingSystem = /Windows NT 10/i.test(ua) ? 'Windows 10/11'
+    : /Windows NT 6\\.3/i.test(ua) ? 'Windows 8.1'
+    : /Android ([0-9.]+)/i.exec(ua)?.[0]
+    || (/iPhone|iPad|iPod/i.test(ua) ? 'iOS' : /Mac OS X/i.test(ua) ? 'macOS' : /Linux/i.test(ua) ? 'Linux' : 'Unknown');
+  const browser = /Edg\\//i.test(ua) ? 'Microsoft Edge'
+    : /OPR\\//i.test(ua) ? 'Opera'
+    : /Firefox\\//i.test(ua) ? 'Firefox'
+    : /CriOS|Chrome\\//i.test(ua) ? 'Chrome'
+    : /Safari\\//i.test(ua) ? 'Safari' : 'Unknown';
+  return { device_type: deviceType, device_model: deviceModel, operating_system: operatingSystem, browser };
+}
+function maskIp(value = '') {
+  const ip = String(value).split(',')[0].trim();
+  if (/^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(ip)) return ip.replace(/\\.\\d{1,3}$/, '.x');
+  if (ip.includes(':')) return ip.split(':').slice(0, 3).join(':') + '::';
+  return null;
+}
+function loginLocation(headers = {}) {
+  const clean = value => typeof value === 'string' && value.length <= 100 ? value.trim() || null : null;
+  return {
+    country: clean(headers['x-vercel-ip-country'] || headers['cf-ipcountry']),
+    region: clean(headers['x-vercel-ip-country-region']),
+    city: clean(headers['x-vercel-ip-city'])
+  };
+}
+
 function logAuth(event, details = {}) {
   // Never log passwords, cookies, access tokens, refresh tokens, or API keys.
   console.info('[QWERTY_AUTH]', JSON.stringify({
@@ -68,6 +107,17 @@ export default async function handler(req, res) {
     }
 
     setSessionCookies(res, data.session);
+    const device = parseLoginDevice(req.headers?.['user-agent']);
+    const location = loginLocation(req.headers || {});
+    const forwardedIp = req.headers?.['x-forwarded-for'] || req.headers?.['x-real-ip'] || '';
+    const { error: telemetryError } = await supabase.from('qwerty_login_events').insert({
+      user_id: member.user_id,
+      username: member.username,
+      ...location,
+      ...device,
+      ip_masked: maskIp(forwardedIp)
+    });
+    if (telemetryError) console.warn('[QWERTY_AUTH] Login telemetry was not stored:', telemetryError.message);
     logAuth('LOGIN_SUCCESS');
     return send(res, 200, { user: { id: member.username, userId: member.user_id, role: member.role } });
   } catch (error) {

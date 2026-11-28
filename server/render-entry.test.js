@@ -4,6 +4,7 @@ import { API_ROUTES, queryFromUrl } from './render-entry.js';
 
 test('Render adapter registers every existing API route', () => {
   assert.deepEqual(Object.keys(API_ROUTES).sort(), [
+    '/api/admin/analytics',
     '/api/admin/audit',
     '/api/admin/collections',
     '/api/admin/content',
@@ -14,6 +15,7 @@ test('Render adapter registers every existing API route', () => {
     '/api/auth/permissions',
     '/api/profiles',
     '/api/tmdb',
+    '/api/watch-activity',
     '/api/watch-history',
     '/api/watch-progress',
     '/api/watchlist'

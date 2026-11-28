@@ -521,6 +521,51 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
   const selectedHistoryKey=selected?titleIdentity(selected):'';
   useEffect(()=>{
     if(route.kind!=='detail'||!selected||!selectedHistoryKey)return;
+    const frame=document.querySelector('.q-iframe-wrap iframe');
+    if(!frame)return;
+    let timer=null;
+    let lastTick=0;
+    const visible=()=>{
+      if(document.visibilityState!=='visible'||!document.hasFocus())return false;
+      const rect=frame.getBoundingClientRect();
+      return rect.width>0&&rect.height>0&&rect.bottom>0&&rect.top<window.innerHeight;
+    };
+    const heartbeat=()=>{
+      const now=Date.now();
+      if(!visible()){lastTick=now;return;}
+      const elapsed=lastTick?Math.floor((now-lastTick)/1000):30;
+      lastTick=now;
+      if(elapsed<1||elapsed>45)return;
+      fetch('/api/watch-activity',{
+        method:'POST',
+        headers:{'Content-Type':'application/json','X-Profile-Access':profile.accessToken},
+        credentials:'same-origin',
+        keepalive:true,
+        body:JSON.stringify({
+          eventId:crypto.randomUUID(),
+          profileId:profile.id,
+          key:selectedHistoryKey,
+          title:makeTitleSnapshot(selected),
+          activeSeconds:Math.min(45,elapsed)
+        })
+      }).catch(()=>{});
+    };
+    const start=()=>{
+      if(timer)return;
+      lastTick=Date.now();
+      timer=setInterval(heartbeat,30000);
+    };
+    const onLoad=()=>start();
+    frame.addEventListener('load',onLoad);
+    // The iframe may already have loaded before this effect attaches.
+    start();
+    return ()=>{
+      frame.removeEventListener('load',onLoad);
+      if(timer)clearInterval(timer);
+    };
+  },[route.kind,selectedHistoryKey,profile.id,profile.accessToken]);
+  useEffect(()=>{
+    if(route.kind!=='detail'||!selected||!selectedHistoryKey)return;
     // Keep the local Continue Watching list and the server-side profile history in sync.
     // Recommendations read only the server-side history, so this write is essential.
     recordRecent(selected,selected.mediaType==='tv'?season:1,selected.mediaType==='tv'?episode:1);
@@ -680,6 +725,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
 
         <div className="q-server-picker"><label htmlFor="q-playback-server">Playback server</label><select id="q-playback-server" value={playbackServer} onChange={event=>{const value=event.target.value;setPlaybackServer(value);try{localStorage.setItem('grand-line-server:'+profile.id,value);}catch{}}}><option value="">Auto · Best available</option><option value="Nitro - [Multi-Lang]">Nitro · Multi-language (recommended)</option><option value="ShowNitro">ShowNitro</option><option value="Mahalala">Mahalala</option><option value="Multi-bill">Multi-bill</option><option value="AwsPly">AwsPly</option><option value="Citadel">Citadel</option></select><span>Choose a provider; Auto lets the player decide.</span></div>
         <div className="q-iframe-wrap"><iframe key={playerUrl} src={playerUrl} title={`Watch ${selected.name}`} sandbox="allow-scripts allow-same-origin allow-forms allow-downloads allow-presentation allow-orientation-lock" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="no-referrer"/></div>
+        <p className="q-player-telemetry-note">Grand Line records estimated active-player time while this player is visible. Because playback is hosted externally, pause and play status may not be available.</p>
         {selected.mediaType==='movie'&&<div className="q-download-actions"><a className="q-download-button" href={movieDownloadUrl} target="_blank" rel="noopener noreferrer"><Download size={16}/><span>Download options</span><ChevronRight size={15}/></a><span>Choose an available language and video quality in Nxsha.</span></div>}
         {selected.mediaType==='tv'&&<div className="q-tv-browser"><div className="q-tv-toolbar"><div className="q-tv-count"><strong>{tmdbShowInfo?.number_of_seasons ?? '—'}</strong><span>Seasons</span><i>·</i><strong>{tmdbSeasonInfo?.episodes?.length ?? '—'}</strong><span>Selected season</span><i>·</i><strong>{(tmdbShowInfo?.seasons||[]).reduce((total,item)=>total+(Number(item.episode_count)||0),0)||'—'}</strong><span>Total episodes</span></div><label>Season <select value={season} onChange={e=>updateEpisode('season',e.target.value)}>{(tmdbShowInfo?.seasons||[]).filter(item=>item.season_number>0).map(item=><option key={item.id||item.season_number} value={item.season_number}>Season {item.season_number} · {item.episode_count} episodes</option>)}</select></label><label>Episode <input type="number" min="1" max={tmdbSeasonInfo?.episodes?.length||Number.MAX_SAFE_INTEGER} value={episode} onChange={e=>updateEpisode('episode',e.target.value)}/></label><button type="button" className="q-episode-step" onClick={()=>updateEpisode('episode',episode-1)} disabled={episode<=1}>Previous</button><button type="button" className="q-episode-step" onClick={()=>updateEpisode('episode',episode+1)} disabled={Boolean(tmdbSeasonInfo?.episodes?.length&&episode>=tmdbSeasonInfo.episodes.length)}>Next episode <ChevronRight size={14}/></button></div><div className="q-tv-episode-list"><div className="q-tv-list-heading"><strong>Season {season} episodes</strong><span>{tmdbSeasonState==='loading'?'Loading episodes…':tmdbSeasonInfo?.episodes?.length?tmdbSeasonInfo.episodes.length+' episodes':'Episode guide unavailable'}</span></div>{(tmdbSeasonInfo?.episodes||[]).map(item=><div className="q-tv-episode-row" key={item.id||item.episode_number}><button type="button" className={Number(episode)===item.episode_number?'q-tv-episode active':'q-tv-episode'} onClick={()=>updateEpisode('episode',item.episode_number)}><span className="q-tv-episode-number">{item.episode_number}</span>{item.still_path?<img src={'https://image.tmdb.org/t/p/w300'+item.still_path} alt=""/>:<span className="q-tv-no-still">GRAND LINE</span>}<span className="q-tv-episode-copy"><strong>{item.name||'Episode '+item.episode_number}</strong><small>{item.air_date||'Release date unavailable'}{item.runtime?' · '+item.runtime+' min':''}</small><span>{item.overview||'No episode description available.'}</span></span><span className="q-tv-play"><Play size={15} fill="currentColor"/></span></button><a className="q-download-button q-episode-download" href={episodeDownloadUrl(item.episode_number)} target="_blank" rel="noopener noreferrer" aria-label={`Open download options for episode ${item.episode_number}`}><Download size={15}/><span>Download</span><ChevronRight size={14}/></a></div>)}</div></div>}
         <p className="q-fineprint"><Info size={13}/> Playback availability depends on Nxsha and its third-party providers. Only embed content you are authorized to access or make available.</p>

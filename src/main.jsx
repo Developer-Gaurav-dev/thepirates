@@ -19,6 +19,7 @@ import { loadCatalogPages } from './lib/catalog-loader.js';
 import { useWatchlist } from './lib/useWatchlist.js';
 import { useRecommendations } from './lib/useRecommendations.js';
 import './recommendations.css';
+import './grid-theme.css';
 
 
 const IMAGE = 'https://image.tmdb.org/t/p';

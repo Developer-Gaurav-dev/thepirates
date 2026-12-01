@@ -706,30 +706,27 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
   },[allTitles,recentTitles,permissions,recommendationState.sections]);
 
   if(!permissionsReady)return <div className="q-auth-screen q-auth-checking"><div className="q-auth-loading"><LoaderCircle className="spin" size={24}/><p>Opening your library…</p></div></div>;
-  return <div className="q-app" data-theme={preferences.theme} data-motion={preferences.reduceMotion?'reduced':'full'} data-card-density={preferences.compactCards?'compact':'comfortable'} data-show-ratings={preferences.showRatings?'yes':'no'}>
+  return <div className="q-app g-app" data-theme={preferences.theme} data-motion={preferences.reduceMotion?'reduced':'full'} data-card-density={preferences.compactCards?'compact':'comfortable'} data-show-ratings={preferences.showRatings?'yes':'no'}>
     <a className="q-skip-link" href="#main-content">Skip to content</a>
     {permissionError&&<div className="q-watchlist-status q-global-notice" role="alert"><p>{permissionError}</p><button onClick={()=>setPermissionRetry(value=>value+1)}>Retry access</button></div>}
     {watchlist.error&&<div className="q-watchlist-status q-global-notice" role="alert"><p>{watchlist.error}</p><button onClick={watchlist.retry}>Retry sync</button></div>}
-    <aside className={menuOpen?'q-nav open':'q-nav'}>
-      <button className="q-brand" onClick={()=>navigate('/')} aria-label="GRAND LINE home"><span className="q-mark"><Play size={18} fill="currentColor"/></span><span className="q-brand-label">grand line<span>Your cinema, collected.</span></span></button>
-      <nav id="main-navigation" className="q-links" aria-label="Main navigation">
-        <span className="q-nav-label">Explore</span>
-        {navItems.map(({label,path,icon:Icon},index)=>{
-          const active=!adminOpen&&(path==='/'?route.kind==='home':path==='/movies'?route.section==='Movie'&&route.kind==='catalog':path==='/tv'?route.section==='TV Show'&&route.kind==='catalog':path==='/anime'?route.section==='Anime'&&route.kind==='catalog':path==='/settings'?route.kind==='settings':route.kind==='watchlist');
-          return <React.Fragment key={path}>{index===4&&<span className="q-nav-label">Your space</span>}<button aria-label={label} title={label} aria-current={active?'page':undefined} className={active?'active':''} onClick={()=>navigate(path)}><Icon size={19}/><span className="q-link-label">{label}</span>{path==='/watchlist'&&saved.length>0&&<span className="q-nav-count" aria-hidden="true">{saved.length}</span>}</button></React.Fragment>;
-        })}
-        {onManageAccess&&<button className={adminOpen?'active':''} aria-label="Manage access" title="Manage access" aria-current={adminOpen?'page':undefined} onClick={()=>{onManageAccess();setMenuOpen(false);}}><ShieldCheck size={19}/><span className="q-link-label">Manage access</span></button>}
-      </nav>
-      <div className="q-sidebar-account"><span className="q-avatar" aria-hidden="true">{user.id.slice(0,1).toUpperCase()}</span><span><b>{user.id}</b><small>{user.role==='admin'?'Owner workspace':'Private workspace'}</small></span><span className="q-online-dot" title="Signed in"/></div>
-    </aside>
-    {menuOpen&&<button className="q-menu-scrim" aria-label="Close navigation" onClick={()=>{setMenuOpen(false);document.querySelector('.q-mobile-toggle')?.focus();}}/>}
-    <div className="q-workspace">
-      <header className="q-topbar">
-        <button className="q-mobile-toggle" onClick={()=>setMenuOpen(v=>!v)} aria-label="Toggle menu" aria-expanded={menuOpen} aria-controls="main-navigation">{menuOpen?<X size={21}/>:<Menu size={21}/>}</button>
-        <span className="q-breadcrumb">Workspace <ChevronRight size={14}/><b>{adminOpen?'Access management':route.kind==='home'?'Discover':route.kind==='search'?'Search':route.kind==='watchlist'?'Watchlist':route.kind==='settings'?'Settings':route.kind==='detail'?'Title details':route.section==='TV Show'?'TV Shows':route.section||'Explore'}</b></span>
-        <form className="q-search" role="search" onSubmit={submitSearch}><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search movies, shows, anime…" aria-label="Search catalogue" maxLength={200}/><button type="submit" aria-label="Go" title="Search"><ArrowRight size={17}/></button></form>
-        <div className="q-topbar-account"><span className="q-avatar" title={user.id} aria-label={'Signed in as '+user.id}>{user.id.slice(0,1).toUpperCase()}</span><button className="q-logout" onClick={onLogout} aria-label="Log out" title="Log out"><LogOut size={18}/></button></div>
+    <div className="g-frame">
+      <header className="g-header">
+        <button className="g-brand" onClick={()=>navigate('/')} aria-label="Grand Line home"><span className="g-brand-mark"><Play size={15} fill="currentColor"/></span><span>GRAND LINE<small>YOUR PRIVATE CINEMA</small></span></button>
+        <nav id="main-navigation" className={menuOpen?'g-nav open':'g-nav'} aria-label="Main navigation">
+          {navItems.map(({label,path,icon:Icon})=>{
+            const active=!adminOpen&&(path==='/'?route.kind==='home':path==='/movies'?route.section==='Movie'&&route.kind==='catalog':path==='/tv'?route.section==='TV Show'&&route.kind==='catalog':path==='/anime'?route.section==='Anime'&&route.kind==='catalog':path==='/settings'?route.kind==='settings':route.kind==='watchlist');
+            return <button key={path} className={active?'g-nav-link active':'g-nav-link'} aria-current={active?'page':undefined} onClick={()=>{navigate(path);setMenuOpen(false);}}><Icon size={15}/><span>{label}</span>{path==='/watchlist'&&saved.length>0&&<i>{saved.length}</i>}</button>;
+          })}
+          {onManageAccess&&<button className={adminOpen?'g-nav-link active':'g-nav-link'} onClick={()=>{onManageAccess();setMenuOpen(false);}}><ShieldCheck size={15}/><span>Access</span></button>}
+        </nav>
+        <div className="g-header-tools">
+          <form className="g-search" role="search" onSubmit={submitSearch}><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search your library" aria-label="Search catalogue" maxLength={200}/><button type="submit" aria-label="Search"><ArrowRight size={15}/></button></form>
+          <div className="g-user"><span>{user.id.slice(0,1).toUpperCase()}</span><b>{user.id}</b><button onClick={onLogout} aria-label="Log out" title="Log out"><LogOut size={15}/></button></div>
+          <button className="g-mobile-menu" onClick={()=>setMenuOpen(v=>!v)} aria-label="Toggle navigation" aria-expanded={menuOpen}><Menu size={19}/></button>
+        </div>
       </header>
+      <div className="g-workspace">
       {sessionNotice}
       {adminOpen?<main id="main-content" tabIndex={-1}>{adminPanel}</main>:<>
     {route.kind==='detail'&&!selected&&/^\d+$/.test(String(route.id||''))&&!allTitles.some(t=>titleMatchesRoute(t,route))&&tmdbDetailState!=='error'&&tmdbDetailState!=='ready' ? <main id="main-content" tabIndex={-1} className="q-results-page"><div className="q-empty"><Compass size={30}/><h1>Loading title…</h1><p>Fetching title details and checking your Grand Line access.</p></div></main> : route.kind==='detail'&&!selected ? <main id="main-content" tabIndex={-1} className="q-results-page"><div className="q-empty"><Compass size={30}/><h1>{tmdbDetailState==='error'?'Could not load this title':'Title not available'}</h1><p>{tmdbDetailState==='error'?'The catalogue could not be reached. Try loading the details again.':"This title isn't included in your Grand Line access permissions."}</p>{tmdbDetailState==='error'&&<button className="q-primary" onClick={()=>setDetailRetry(value=>value+1)}>Retry title</button>}<button className="q-secondary" onClick={()=>navigate('/')}>Back to your library</button></div></main> : selected ? <main id="main-content" tabIndex={-1} className="q-detail">
@@ -755,10 +752,27 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
       </section>
     </main> : <main id="main-content" tabIndex={-1}>
       {route.kind==='home'&&<>
-        <div className="q-home-heading"><div><h1>Your next great watch.</h1><p>Find a new favourite. Save it for a night in.</p></div><button className="q-text-button" onClick={()=>navigate('/movies')}>Explore movies <ArrowRight size={16}/></button></div><HeroCarousel slides={heroSlides} fallback={heroFallback} onOpen={openTitle} onSave={toggleSaved} saved={saved} saveReady={watchlist.ready} onExplore={()=>navigate('/movies')} autoRotate={preferences.autoRotate} reduceMotion={preferences.reduceMotion||systemReducedMotion}/>
-        <div className="q-catalog-shell">
-          <div className="q-statusline">{catalogState==='loading'?<><LoaderCircle className="spin" size={14}/> Loading movie and series catalogues…</>:catalogState==='offline'?'Showing saved titles. Catalogue source unavailable.':catalogState==='cached'?'Showing cached catalogue while refreshing…':`Catalogue updated · ${allTitles.filter(t=>t.mediaType==='movie').length.toLocaleString()} movies · ${allTitles.filter(t=>t.mediaType==='tv').length.toLocaleString()} series`}</div>
-          {recommendationState.loading&&!recommendationState.sections.length&&<div className="q-recommendation-status"><LoaderCircle className="spin" size={15}/> Building recommendations for this profile…</div>}{recommendationState.error&&<div className="q-recommendation-status" role="status"><span>{recommendationState.error}</span><button type="button" onClick={recommendationState.refresh}>Retry</button></div>}{rows.map((row,i)=><Shelf key={row.title} row={row} onOpen={openTitle} saved={saved} onSave={toggleSaved} saveReady={watchlist.ready} onFeedback={recommendationState.feedback} index={i}/>) }
+        <section className="g-welcome">
+          <div><span className="g-overline">YOUR LIBRARY / DISCOVER</span><h1>Find your next <em>obsession.</em></h1><p>A world of films, series and anime, collected in one place.</p></div>
+          <div className="g-welcome-actions"><button onClick={()=>navigate('/movies')}>Browse films <ArrowRight size={16}/></button><span>{allTitles.length.toLocaleString()} TITLES IN YOUR LIBRARY</span></div>
+        </section>
+        <section className="g-spotlight" aria-label="Featured title">
+          <div className="g-spotlight-art" style={{backgroundImage:heroSlides[0]?.backdrop ? 'linear-gradient(90deg,#0a0d12 0%,rgba(10,13,18,.92) 30%,rgba(10,13,18,.18) 100%),url('+JSON.stringify(heroSlides[0].backdrop)+')' : 'none'}}/>
+          <div className="g-spotlight-copy">
+            <span className="g-overline"><i/> TONIGHT'S SPOTLIGHT</span>
+            <h2>{heroSlides[0]?.name||heroFallback.name}</h2>
+            <div className="g-spotlight-meta"><span><Star size={13} fill="currentColor"/> {heroSlides[0]?.rating||'—'}</span><span>{heroSlides[0]?.year||heroFallback.year}</span><span>{heroSlides[0]?.mediaType==='tv'?'Series':'Film'}</span><span>{(heroSlides[0]?.genres||[]).slice(0,2).join(' · ')}</span></div>
+            <p>{heroSlides[0]?.overview||heroFallback.overview}</p>
+            <div className="g-spotlight-actions"><button className="g-button-primary" onClick={()=>heroSlides[0]&&openTitle(heroSlides[0])}><Play size={15} fill="currentColor"/> Explore title</button>{heroSlides[0]&&<button className="g-button-quiet" onClick={()=>toggleSaved(heroSlides[0])}>{isTitleSaved(heroSlides[0],saved)?<Check size={15}/>:<Plus size={15}/>} Watchlist</button>}</div>
+          </div>
+          {heroSlides[0]?.poster&&<img className="g-spotlight-poster" src={heroSlides[0].poster} alt="" />}
+          <div className="g-spotlight-index"><b>01</b><span>/</span>{String(heroSlides.length||0).padStart(2,'0')}</div>
+        </section>
+        <div className="g-library-status">{catalogState==='loading'?<><LoaderCircle className="spin" size={14}/> Syncing your library…</>:catalogState==='offline'?'Offline library':catalogState==='cached'?'Cached library · refreshing':<><span className="g-status-dot"/> Library synced <span>·</span> {allTitles.filter(t=>t.mediaType==='movie').length.toLocaleString()} films <span>·</span> {allTitles.filter(t=>t.mediaType==='tv').length.toLocaleString()} series</>}</div>
+        <div className="g-shelves">
+          {recommendationState.loading&&!recommendationState.sections.length&&<div className="g-feedback"><LoaderCircle className="spin" size={15}/> Curating picks for this profile…</div>}
+          {recommendationState.error&&<div className="g-feedback" role="status"><span>{recommendationState.error}</span><button type="button" onClick={recommendationState.refresh}>Retry</button></div>}
+          {rows.map((row,i)=><Shelf key={row.title} row={row} onOpen={openTitle} saved={saved} onSave={toggleSaved} saveReady={watchlist.ready} onFeedback={recommendationState.feedback} index={i}/>)}
         </div>
       </>}
       {route.kind==='settings'&&<section className="q-results-page q-settings-page">

@@ -302,7 +302,6 @@ body::before {
 
 
 /* ───────────────── GRID / independent interface system ───────────────── */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;350;400;450;500;600&display=swap');
 :root {
   --g-bg:#080b10; --g-panel:#0e141d; --g-panel-2:#121b27; --g-line:rgba(156,178,205,.14);
   --g-text:#e8edf4; --g-muted:#8c9aaa; --g-dim:#5f6d7d; --g-accent:#9bc5ff; --g-accent-soft:rgba(117,174,244,.12);

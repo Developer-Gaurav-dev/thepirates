@@ -197,7 +197,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
   },[user,permissionRetry]);
   const [route,setRoute] = useState(()=>parseRoute(window.location.pathname, window.location.search));
   const [catalogPage,setCatalogPage] = useState(0);
-  const CATALOG_VIEW_SIZE = 24;
+  const CATALOG_VIEW_SIZE = CATALOGUE_PAGE_SIZE;
   const [movies,setMovies] = useState(INITIAL_MOVIES);
   const [shows,setShows] = useState(INITIAL_SHOWS);
   const [catalogState,setCatalogState] = useState('loading');

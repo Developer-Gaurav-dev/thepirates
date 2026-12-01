@@ -2,7 +2,7 @@ name: App checks
 on:
   pull_request:
   push:
-    branches: [main, 'codex/**', '2d']
+    branches: [main, 'codex/**', '2d', 'grid']
 permissions:
   contents: read
 concurrency:

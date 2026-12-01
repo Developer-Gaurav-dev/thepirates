@@ -18,6 +18,7 @@ import { canViewTitle } from './lib/permissions.js';
 import { loadCatalogPages } from './lib/catalog-loader.js';
 import { useWatchlist } from './lib/useWatchlist.js';
 import { useRecommendations } from './lib/useRecommendations.js';
+import { buildSpotlightSlides } from './lib/spotlight.js';
 import './recommendations.css';
 
 
@@ -217,6 +218,34 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
   const [query,setQuery] = useState('');
   const watchlist = useWatchlist(user.userId, profile.id, profile.accessToken, INITIAL_WATCHLIST);
   const recommendationState = useRecommendations({active:route.kind==='home',profileId:profile.id,profileAccessToken:profile.accessToken});
+  const [communityTitles,setCommunityTitles]=useState([]);
+  const [spotlightConfig,setSpotlightConfig]=useState({enabled:true,pinned_ids:[],excluded_ids:[],mood:'all'});
+  const [spotlightMood,setSpotlightMood]=useState(()=>readJsonStorage('grand-line-spotlight-mood-v1','all'));
+  useEffect(()=>{writeJsonStorage('grand-line-spotlight-mood-v1',spotlightMood);},[spotlightMood]);
+  useEffect(()=>{
+    let alive=true;
+    const load=async()=>{
+      try{
+        const [configResponse,communityResponse]=await Promise.all([
+          fetch('/api/spotlight-config',{credentials:'same-origin',cache:'no-store'}),
+          fetch('/api/community-spotlight',{credentials:'same-origin',cache:'no-store'})
+        ]);
+        const [configData,communityData]=await Promise.all([configResponse.json(),communityResponse.json()]);
+        if(!alive)return;
+        if(configResponse.ok&&configData.config){
+          setSpotlightConfig(configData.config);
+          if(configData.config.mood&&configData.config.mood!=='all'&&spotlightMood==='all')setSpotlightMood(configData.config.mood);
+        }
+        if(communityResponse.ok&&Array.isArray(communityData.items))setCommunityTitles(communityData.items);
+      }catch(error){console.warn('Spotlight extras unavailable',error);}
+    };
+    load();
+    const refresh=()=>{if(document.visibilityState==='visible')load();};
+    const timer=setInterval(refresh,120000);
+    window.addEventListener('focus',refresh);
+    return()=>{alive=false;clearInterval(timer);window.removeEventListener('focus',refresh);};
+  },[profile.id]);
+
   const { saved, savedSnapshots, toggleSaved } = watchlist;
   const [recentTitles,setRecentTitles] = useState(()=>readArrayStorage(`grand-line-recent:${profile.id}`).filter(entry=>entry&&entry.title&&typeof entry.title.name==='string'&&titleIdentity(entry.title)===entry.key));
   const [confirmHistoryDelete,setConfirmHistoryDelete] = useState(false);
@@ -268,6 +297,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
     window.addEventListener('focus',refreshDay);
     return ()=>{clearInterval(timer);window.removeEventListener('focus',refreshDay);};
   },[]);
+
   const featuredMovies = useMemo(()=>{
     const today=new Date();
     const recentCutoff=new Date(today);
@@ -280,9 +310,25 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
       for(let i=0;i<value.length;i++){hash^=value.charCodeAt(i);hash=Math.imul(hash,16777619);}
       return hash>>>0;
     };
-    return [...pool].sort((a,b)=>dailyHash(`${heroDay}:${a.tmdbId||a.id}`)-dailyHash(`${heroDay}:${b.tmdbId||b.id}`)).slice(0,12);
+    return [...pool].sort((a,b)=>dailyHash(heroDay+':'+(a.tmdbId||a.id))-dailyHash(heroDay+':'+(b.tmdbId||b.id))).slice(0,12);
   },[allTitles,heroDay]);
-  const heroSlides=featuredMovies;
+  const recommendationTitles=useMemo(()=>[
+    ...(recommendationState.sections||[]).flatMap(section=>section.items||[])
+  ],[recommendationState.sections]);
+  const heroSlides=useMemo(()=>{
+    if(spotlightConfig.enabled===false)return featuredMovies;
+    const catalogue=[...featuredMovies,...allTitles.filter(title=>title.mediaType==='tv'&&title.backdrop&&Number(title.rating)>=7&&Number(title.voteCount)>=30)];
+    return buildSpotlightSlides({
+      recommendations:recommendationTitles,
+      catalogue,
+      community:communityTitles,
+      pinned:spotlightConfig.pinned_ids||[],
+      excluded:spotlightConfig.excluded_ids||[],
+      watched:recentTitles.map(entry=>entry.key),
+      mood:spotlightMood,
+      limit:12
+    });
+  },[spotlightConfig,featuredMovies,allTitles,recommendationTitles,communityTitles,recentTitles,spotlightMood]);
   const heroFallback={name:catalogState==='loading'?'Finding your next watch…':'Your next story starts here',year:new Date().getFullYear(),mediaType:'movie',rating:'—',genres:[],overview:catalogState==='loading'?'We’re opening the catalogue. Your next favourite is on its way.':'Explore the catalogue to find a title included in your access.',backdrop:'',poster:''};
 
   // Warm the browser cache for all hero backdrops before the carousel advances.
@@ -731,7 +777,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
       </section>
     </main> : <main id="main-content" tabIndex={-1}>
       {route.kind==='home'&&<>
-        <div className="q-home-heading"><div><h1>Your next great watch.</h1><p>Find a new favourite. Save it for a night in.</p></div><button className="q-text-button" onClick={()=>navigate('/movies')}>Explore movies <ArrowRight size={16}/></button></div><HeroCarousel slides={heroSlides} fallback={heroFallback} onOpen={openTitle} onSave={toggleSaved} saved={saved} saveReady={watchlist.ready} onExplore={()=>navigate('/movies')} autoRotate={preferences.autoRotate} reduceMotion={preferences.reduceMotion||systemReducedMotion}/>
+        <div className="q-home-heading"><div><h1>Your next great watch.</h1><p>Find a new favourite. Save it for a night in.</p></div><button className="q-text-button" onClick={()=>navigate('/movies')}>Explore movies <ArrowRight size={16}/></button></div><HeroCarousel slides={heroSlides} fallback={heroFallback} onOpen={openTitle} onSave={toggleSaved} saved={saved} saveReady={watchlist.ready} onExplore={()=>navigate('/movies')} autoRotate={preferences.autoRotate} reduceMotion={preferences.reduceMotion||systemReducedMotion} mood={spotlightMood} onMoodChange={setSpotlightMood} onFeedback={recommendationState.feedback} communityCount={communityTitles.length}/>
         <div className="q-catalog-shell">
           <div className="q-statusline">{catalogState==='loading'?<><LoaderCircle className="spin" size={14}/> Loading movie and series catalogues…</>:catalogState==='offline'?'Showing saved titles. Catalogue source unavailable.':catalogState==='cached'?'Showing cached catalogue while refreshing…':`Catalogue updated · ${allTitles.filter(t=>t.mediaType==='movie').length.toLocaleString()} movies · ${allTitles.filter(t=>t.mediaType==='tv').length.toLocaleString()} series`}</div>
           {recommendationState.loading&&!recommendationState.sections.length&&<div className="q-recommendation-status"><LoaderCircle className="spin" size={15}/> Building recommendations for this profile…</div>}{recommendationState.error&&<div className="q-recommendation-status" role="status"><span>{recommendationState.error}</span><button type="button" onClick={recommendationState.refresh}>Retry</button></div>}{rows.map((row,i)=><Shelf key={row.title} row={row} onOpen={openTitle} saved={saved} onSave={toggleSaved} saveReady={watchlist.ready} onFeedback={recommendationState.feedback} index={i}/>) }

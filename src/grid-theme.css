@@ -181,3 +181,54 @@ a { color:inherit; }
  .q-auth-screen{padding:14px}.q-auth-art{display:none!important}.q-auth-form-panel{width:100%}.q-auth-card{width:min(100%,460px)}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* GRID polish pass — visible technical grid + lighter Render-like typography */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;350;400;450;500;550;600&display=swap');
+
+:root {
+  font-family: 'Inter', 'Geist', ui-sans-serif, system-ui, sans-serif;
+  font-weight: 350;
+  letter-spacing: -0.018em;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  --grid-line: rgba(190, 205, 225, .075);
+  --grid-blue: #9bbcff;
+}
+
+/* The previous negative stacking level hid the grid behind the body. */
+body { position: relative; background: #090a0c; }
+body::before {
+  z-index: 0;
+  opacity: 1;
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: linear-gradient(to bottom, #000 0%, rgba(0,0,0,.78) 68%, transparent 100%);
+}
+.q-app { position: relative; z-index: 1; isolation: isolate; }
+
+/* A quieter, thinner type scale — avoid heavy, shouty UI labels. */
+.q-brand-label { font-weight: 500; letter-spacing: .12em; }
+.q-brand-label>span { font-weight: 350; }
+.q-nav-label,.q-eyebrow,.q-feature-label,.q-shelf-kicker { font-weight: 450; letter-spacing: .12em; }
+.q-links>button { font-weight: 400; letter-spacing: -.01em; }
+.q-sidebar-account b,.q-breadcrumb b { font-weight: 450; }
+.q-home-heading h1,.q-results-heading h1 { font-weight: 350; letter-spacing: -.055em; }
+.q-shelf-head h2 { font-weight: 400; letter-spacing: -.035em; }
+.q-card-info b,.q-card-hover b { font-weight: 450; }
+.q-detail-content h1,.q-hero h2 { font-weight: 350; letter-spacing: -.055em; }
+.q-section-head h2,.q-settings-section-head h2 { font-weight: 400; }
+.q-primary,.q-secondary,.q-text-button,.q-back,.q-load-more { font-weight: 450; }
+.q-search input,.q-discovery-filters,.q-tv-toolbar,.q-server-picker { font-weight: 350; }
+
+/* Keep content surfaces translucent so the grid is present across the workspace. */
+.q-workspace>main { background: transparent; }
+.q-topbar { background: rgba(9,10,12,.72); }
+.q-nav { background: rgba(12,14,17,.86); }
+.q-hero,.q-detail-hero,.q-player-area,.q-settings-section,.q-discovery-filters {
+  border-color: rgba(150,165,185,.19);
+}
+.q-empty { background: rgba(16,19,23,.55); }

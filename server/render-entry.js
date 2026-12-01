@@ -14,6 +14,8 @@ export const API_ROUTES = Object.freeze({
   '/api/profiles': '../render-api/profiles.js',
   '/api/tmdb': '../render-api/tmdb.js',
   '/api/watch-history': '../render-api/watch-history.js',
+  '/api/spotlight-config': '../render-api/spotlight-config.js',
+  '/api/community-spotlight': '../render-api/community-spotlight.js',
   '/api/watch-progress': '../render-api/watch-progress.js',
   '/api/watchlist': '../render-api/watchlist.js'
 });

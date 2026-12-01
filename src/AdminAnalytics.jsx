@@ -56,10 +56,17 @@ export default function AdminAnalytics() {
       const response = await fetch('/api/admin/analytics', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(20000) });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || 'Could not load analytics.');
+      const rows = value => Array.isArray(value) ? value.filter(item => item && typeof item === 'object') : [];
+      const members = rows(payload.members).map(item => ({
+        ...item,
+        user_id: String(item.user_id || item.username || ''),
+        username: String(item.username || item.user_id || 'Unknown account')
+      }));
+      const profiles = rows(payload.profiles).map(item => ({ ...item, name: String(item.name || 'Profile') }));
       setData({
-        members: payload.members || [], logins: payload.logins || [], viewing: payload.viewing || [],
-        profiles: payload.profiles || [], watchlist: payload.watchlist || [], sessions: payload.sessions || [], generatedAt: payload.generatedAt,
-        limits: payload.limits || {}
+        members, logins: rows(payload.logins), viewing: rows(payload.viewing),
+        profiles, watchlist: rows(payload.watchlist), sessions: rows(payload.sessions), generatedAt: payload.generatedAt,
+        limits: payload.limits && typeof payload.limits === 'object' ? payload.limits : {}
       });
       setError('');
       setSelected(current => current || payload.members?.find(member => member.role !== 'admin')?.user_id || payload.members?.[0]?.user_id || '');

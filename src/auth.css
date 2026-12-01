@@ -479,3 +479,48 @@
 .q-maintenance-time span{display:block;font-size:9px;letter-spacing:.16em;color:#91a5c3;margin-top:5px}
 @keyframes q-hole-spin{to{transform:rotate(360deg)}}@keyframes q-hole-pulse{50%{filter:drop-shadow(0 0 42px rgba(255,170,100,.85))}}
 @media(max-width:700px){.q-blackhole-scene{width:125vw;right:-58%;top:20%;opacity:.45}.q-maintenance-content{margin:0}.q-maintenance-brand{margin-bottom:65px}.q-maintenance-countdown{gap:7px}.q-maintenance-time{min-width:0;flex:1;padding:12px 6px}}
+
+
+/* GRID auth / monochrome system */
+.q-auth-screen {
+  color: #f0f2f4;
+  background-color: #090a0c;
+  background-image:
+    linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+.q-auth-art {
+  background: #111317;
+  border: 1px solid #292e35;
+  border-radius: 14px;
+}
+.q-auth-art-shade {
+  background: linear-gradient(180deg, rgba(9,10,12,.28), rgba(9,10,12,.2) 28%, rgba(9,10,12,.82) 72%, rgba(9,10,12,.96));
+}
+.q-auth-brand, .q-auth-mobile-brand, .q-auth-art-copy h2 { color: #f3f4f6; }
+.q-auth-logo { background: #e5e7eb; color: #090a0c; border-radius: 8px; }
+.q-auth-art-label, .q-auth-art-copy p, .q-auth-film-credit { color: #c0c4cb; }
+.q-auth-form-panel { color: #eef0f3; }
+.q-auth-card {
+  color: #eef0f3; background: rgba(17,19,23,.96);
+  border: 1px solid #2b3037; border-radius: 14px;
+  box-shadow: 0 24px 70px rgba(0,0,0,.3);
+}
+.q-auth-intro h1 { color: #f3f4f6; }
+.q-auth-intro p, .q-auth-field label, .q-auth-access-note { color: #9ba2ad; }
+.q-auth-card input, .q-auth-card select {
+  color: #f0f2f4; background: #0c0e11; border-color: #343a43;
+}
+.q-auth-card input:focus { border-color: #858e9b; box-shadow: 0 0 0 3px rgba(190,198,210,.08); }
+.q-auth-submit { color: #090a0c; background: #e5e7eb; border-color: #e5e7eb; }
+.q-auth-submit:hover { background: #cbd0d8; border-color: #cbd0d8; }
+.q-auth-access-note { border-color: #2b3037; }
+.q-auth-bottom-note { color: #7f8792; }
+.q-auth-error, .q-session-error {
+  color: #e5b4b4; background: #211719; border-color: #503438;
+}
+.q-auth-error a { color: #f0c5c5; }
+.q-auth-screen button:focus-visible, .q-session-error button:focus-visible {
+  outline-color: #b8c0cb;
+}

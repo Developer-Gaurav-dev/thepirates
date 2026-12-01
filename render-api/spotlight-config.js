@@ -3,7 +3,7 @@ import { requireActive, requireAdmin, requireSameOrigin, send, supabase } from '
 const cleanIds=value=>{
   if(!Array.isArray(value)||value.length>100)throw new Error('Provide up to 100 TMDb title IDs.');
   const ids=[...new Set(value.map(item=>String(item)))];
-  if(ids.some(id=>! /^[1-9]\\d{0,11}$/.test(id)))throw new Error('Spotlight IDs must be numeric TMDb IDs.');
+  if(ids.some(id=>! /^[1-9]\d{0,11}$/.test(id)))throw new Error('Spotlight IDs must be numeric TMDb IDs.');
   return ids;
 };
 

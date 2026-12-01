@@ -43,6 +43,7 @@ For a fresh installation, run these SQL scripts in order:
 4. `supabase/watchlist.sql`: per-account saved titles.
 5. `supabase/netflix-profiles.sql`: Netflix-style profiles, separate watch histories, profile passwords, and Main Profile controls.
 6. `supabase/recommendations.sql`: profile-scoped recommendation feedback and cached recommendations.
+- `supabase/spotlight.sql`: global Spotlight pins, exclusions, mood default and scheduled enablement.
 
 Existing installations should run the new scripts in order before enabling profile features. The profile migration preserves account/member rows and existing watchlist data. Apply `recommendations.sql` after the profile migration before enabling the personalized homepage shelves. Login deliberately returns a retryable 503 if the shared throttle is missing. Run `supabase/verify-api-hardening.sql` to exercise synthetic throttle buckets and check grants; the verification rolls back its writes.
 

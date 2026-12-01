@@ -34,7 +34,7 @@ export default async function handler(req,res) {
       const token=process.env.TMDB_BEARER_TOKEN;
       if(!token)return send(res,503,{error:'Recommendations are temporarily unavailable. TMDb is not configured.'});
       const candidates=await fetchCandidates(token,history||[]);
-      const result=rankRecommendations(candidates,history||[],feedback||[],profileId);
+      const result={...rankRecommendations(candidates,history||[],feedback||[],profileId),excludedKeys:(feedback||[]).filter(row=>row.action==='dislike'||row.action==='not_interested').map(row=>row.title_key)};
       const {error:saveError}=await supabase.from('qwerty_recommendation_cache').upsert({
         user_id:userId,profile_id:profileId,recommendations:result,computed_at:new Date().toISOString()
       },{onConflict:'profile_id'});

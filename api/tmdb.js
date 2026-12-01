@@ -22,7 +22,7 @@ export default async function handler(req, res) {
       return send(res, 502, { error: 'The catalogue could not load. Try again shortly.' });
     }
     const payload = await upstream.json();
-    if (!payload || typeof payload !== 'object' || (/^(search|discover)\\//.test(path) && !Array.isArray(payload.results))) throw new Error('Invalid catalogue response');
+    if (!payload || typeof payload !== 'object' || (/^(search|discover)\//.test(path) && !Array.isArray(payload.results))) throw new Error('Invalid catalogue response');
     return send(res, 200, payload);
   } catch {
     return send(res, 502, { error: 'The catalogue could not be reached. Try again shortly.' });

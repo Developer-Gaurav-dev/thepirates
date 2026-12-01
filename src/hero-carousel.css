@@ -28,3 +28,119 @@
 @media (prefers-reduced-motion: reduce) {
   .q-hero-carousel .q-hero-slide { animation: none; transform: none; }
 }
+
+/* Netflix-inspired, edge-to-edge spotlight for the 2d branch */
+.q-app .q-hero.q-hero-carousel {
+  width: calc(100% + 76px);
+  height: clamp(560px, 72vh, 760px) !important;
+  min-height: 560px !important;
+  margin: 0 -38px;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: #08090c;
+}
+.q-app .q-hero-carousel .q-hero-slide { align-items: center; }
+.q-app .q-hero-carousel .q-hero-art {
+  background-size: cover;
+  background-position: center 30%;
+  transform: scale(1.015);
+}
+.q-app .q-hero-carousel .q-hero-shade {
+  background:
+    linear-gradient(90deg, rgba(5,6,9,.94) 0%, rgba(5,6,9,.76) 26%, rgba(5,6,9,.24) 62%, rgba(5,6,9,.04) 100%),
+    linear-gradient(0deg, #08090c 0%, rgba(8,9,12,.82) 9%, rgba(8,9,12,.12) 42%, rgba(8,9,12,.08) 100%) !important;
+}
+.q-app .q-hero-carousel .q-hero-copy {
+  width: min(56%, 760px);
+  max-width: 760px;
+  padding: 44px 0 92px 5.2%;
+}
+.q-app .q-hero-carousel .q-feature-label {
+  border: 0 !important;
+  border-radius: 3px !important;
+  background: rgba(255,255,255,.12) !important;
+  color: #fff !important;
+  padding: 7px 11px;
+  font: 600 11px/1.2 Inter, system-ui, sans-serif !important;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.q-app .q-hero-carousel h2 {
+  max-width: 13ch;
+  color: #fff !important;
+  font: 750 clamp(42px, 5.2vw, 76px)/.98 Inter, system-ui, sans-serif !important;
+  letter-spacing: -.055em !important;
+  text-shadow: 0 3px 24px rgba(0,0,0,.38) !important;
+  margin: 0 0 18px;
+}
+.q-app .q-hero-carousel .q-meta {
+  font: 500 13px/1.5 Inter, system-ui, sans-serif !important;
+  color: rgba(255,255,255,.88);
+}
+.q-app .q-hero-carousel .q-hero-desc {
+  max-width: 54ch;
+  color: rgba(255,255,255,.9) !important;
+  font: 400 15px/1.65 Inter, system-ui, sans-serif !important;
+  margin: 18px 0 24px;
+}
+.q-app .q-hero-carousel .q-detail-actions { gap: 12px; }
+.q-app .q-hero-carousel .q-detail-actions button {
+  min-height: 44px;
+  border: 0 !important;
+  border-radius: 4px !important;
+  box-shadow: none !important;
+  font: 650 13px/1 Inter, system-ui, sans-serif !important;
+  padding: 0 21px;
+}
+.q-app .q-hero-carousel .q-primary { background: #fff !important; color: #111 !important; }
+.q-app .q-hero-carousel .q-secondary { background: rgba(109,109,110,.72) !important; color: #fff !important; }
+.q-app .q-hero-carousel .q-hero-bottom {
+  left: 5.2%; right: 4.2%; bottom: 24px;
+  border: 0 !important; padding: 0;
+}
+.q-app .q-hero-carousel .q-hero-bottom > span {
+  color: rgba(255,255,255,.72) !important;
+  font: 500 11px/1.3 Inter, system-ui, sans-serif !important;
+}
+.q-app .q-hero-carousel .q-hero-controls button {
+  border: 1px solid rgba(255,255,255,.48) !important;
+  border-radius: 50% !important;
+  background: rgba(15,15,18,.45) !important;
+  box-shadow: none !important;
+}
+.q-app .q-hero-carousel .q-hero-dots button { border-radius: 20px !important; }
+@media (max-width: 760px) {
+  .q-app .q-hero.q-hero-carousel {
+    width: calc(100% + 34px);
+    height: clamp(540px, 78svh, 680px) !important;
+    min-height: 540px !important;
+    margin: 0 -17px;
+  }
+  .q-app .q-hero-carousel .q-hero-slide { align-items: flex-end; }
+  .q-app .q-hero-carousel .q-hero-art { background-position: 58% center; }
+  .q-app .q-hero-carousel .q-hero-shade {
+    background: linear-gradient(0deg, #08090c 0%, rgba(8,9,12,.96) 22%, rgba(8,9,12,.62) 48%, rgba(8,9,12,.06) 100%) !important;
+  }
+  .q-app .q-hero-carousel .q-hero-copy {
+    width: 100%; max-width: none;
+    padding: 24px 22px 88px;
+  }
+  .q-app .q-hero-carousel h2 {
+    max-width: 100%;
+    font-size: clamp(38px, 10vw, 58px) !important;
+    line-height: 1 !important;
+  }
+  .q-app .q-hero-carousel .q-hero-desc {
+    font-size: 13px !important;
+    line-height: 1.55 !important;
+    -webkit-line-clamp: 3;
+  }
+  .q-app .q-hero-carousel .q-hero-bottom { left: 22px; right: 18px; bottom: 18px; }
+}
+@media (max-width: 390px) {
+  .q-app .q-hero.q-hero-carousel { height: 560px !important; min-height: 560px !important; }
+  .q-app .q-hero-carousel .q-hero-copy { padding-inline: 16px; }
+  .q-app .q-hero-carousel .q-hero-bottom { left: 16px; right: 12px; }
+}
+

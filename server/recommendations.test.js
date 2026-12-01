@@ -90,9 +90,10 @@ test('strict quality threshold removes low-rated titles when enough good candida
 });
 
 test('recent releases receive a dedicated Fresh Finds shelf',()=>{
-  const recent={...candidate(450,'movie',['Adventure'],8.1,400),releaseDate:new Date().toISOString().slice(0,10)};
+  const established=Array.from({length:14},(_,index)=>candidate(index+460,'movie',['Drama'],8.5,700));
+  const recent={...candidate(450,'movie',['Adventure'],6.6,80),releaseDate:new Date().toISOString().slice(0,10)};
   const older={...candidate(451,'tv',['Drama'],8.2,500),releaseDate:'2012-01-01'};
-  const result=rankRecommendations([recent,older],[],[],'fresh-profile');
+  const result=rankRecommendations([...established,recent,older],[],[],'fresh-profile');
   const fresh=result.sections.find(section=>section.title==='Fresh Finds');
   assert.ok(fresh);
   assert.ok(fresh.items.some(item=>item.tmdbId==='450'));

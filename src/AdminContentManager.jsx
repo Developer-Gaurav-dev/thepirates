@@ -14,6 +14,9 @@ export default function AdminContentManager({username}) {
   const [error,setError]=useState(''),[message,setMessage]=useState('');
   const [type,setType]=useState('genre'),[value,setValue]=useState(''),[effect,setEffect]=useState('deny');
   const [preview,setPreview]=useState({name:'',tmdbId:'',mediaType:'movie',genres:'',language:'en',country:'in',certification:''});
+  const [spotlightDraft,setSpotlightDraft]=useState({enabled:true,pinned_ids:[],excluded_ids:[],starts_at:'',ends_at:'',mood:'all'});
+  const [spotlightSaving,setSpotlightSaving]=useState(false);
+  const [spotlightIds,setSpotlightIds]=useState({pinned:'',excluded:''});
 
   useEffect(()=>{
     if(!open)return;
@@ -36,6 +39,27 @@ export default function AdminContentManager({username}) {
       .catch(e=>{if(alive)setError(e.message);});
     return ()=>{alive=false;};
   },[open,tab]);
+
+  useEffect(()=>{
+    if(!open||tab!=='spotlight')return;
+    let alive=true;
+    fetch('/api/spotlight-config',{credentials:'same-origin',cache:'no-store'})
+      .then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not load Spotlight settings.');return data.config;})
+      .then(config=>{if(!alive||!config)return;setSpotlightDraft({...config,starts_at:config.starts_at?new Date(config.starts_at).toISOString().slice(0,16):'',ends_at:config.ends_at?new Date(config.ends_at).toISOString().slice(0,16):''});setSpotlightIds({pinned:(config.pinned_ids||[]).join(', '),excluded:(config.excluded_ids||[]).join(', ')});})
+      .catch(error=>{if(alive)setError(error.message);});
+    return()=>{alive=false;};
+  },[open,tab]);
+  const saveSpotlight=async()=>{
+    setSpotlightSaving(true);setError('');setMessage('');
+    try{
+      const parse=value=>value.split(',').map(item=>item.trim()).filter(Boolean);
+      const payload={...spotlightDraft,pinned_ids:parse(spotlightIds.pinned),excluded_ids:parse(spotlightIds.excluded),starts_at:spotlightDraft.starts_at?new Date(spotlightDraft.starts_at).toISOString():null,ends_at:spotlightDraft.ends_at?new Date(spotlightDraft.ends_at).toISOString():null};
+      const response=await fetch('/api/spotlight-config',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+      const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not save Spotlight settings.');
+      setSpotlightDraft({...data.config,starts_at:data.config.starts_at?new Date(data.config.starts_at).toISOString().slice(0,16):'',ends_at:data.config.ends_at?new Date(data.config.ends_at).toISOString().slice(0,16):''});
+      setMessage('Spotlight settings saved.');
+    }catch(error){setError(error.message);}finally{setSpotlightSaving(false);}
+  };
   const saveGlobal=async()=>{
     setSaving(true);setError('');setMessage('');
     try{const r=await fetch('/api/admin/content',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({rules:globalRules})});
@@ -106,7 +130,7 @@ export default function AdminContentManager({username}) {
     {open&&<section className="q-admin-content-editor" aria-label={'Content access for '+username}>
       <div className="q-admin-content-heading"><div><h4>CONTENT CONTROL · {username}</h4><p>Member-specific rules, restrictions and access preview. Block rules win.</p></div></div>
       <nav className="q-admin-content-tabs" aria-label="Content manager sections">
-        {['rules','restrictions','preview','global','audit','backup'].map(item=><button type="button" key={item} className={tab===item?'active':''} onClick={()=>setTab(item)}>{item}</button>)}
+        {['rules','restrictions','preview','spotlight','global','audit','backup'].map(item=><button type="button" key={item} className={tab===item?'active':''} onClick={()=>setTab(item)}>{item}</button>)}
       </nav>
       {loading?<p className="q-admin-content-status">Loading saved rules…</p>:<>
         {tab==='rules'&&<>
@@ -152,6 +176,17 @@ export default function AdminContentManager({username}) {
           <div className="q-admin-rule-builder"><input placeholder="Language code" value={preview.language} onChange={e=>setPreview(p=>({...p,language:e.target.value}))}/><input placeholder="Country code" value={preview.country} onChange={e=>setPreview(p=>({...p,country:e.target.value}))}/><input placeholder="Certification" value={preview.certification} onChange={e=>setPreview(p=>({...p,certification:e.target.value}))}/></div>
           <div className={previewResult.allowed?'q-admin-preview-result allowed':'q-admin-preview-result denied'}><b>{previewResult.allowed?'ALLOWED':'BLOCKED'}</b>{previewResult.reasons.map(reason=><span key={reason}>{reason}</span>)}</div>
         </div>}
+
+        {tab==='spotlight'&&<section className="q-admin-spotlight-settings">
+          <p className="q-admin-content-note">Control the global Netflix-style hero. Pinned IDs are shown first; excluded IDs never appear. Enter numeric TMDb IDs separated by commas.</p>
+          <label className="q-admin-spotlight-toggle"><input type="checkbox" checked={spotlightDraft.enabled!==false} onChange={event=>setSpotlightDraft(value=>({...value,enabled:event.target.checked}))}/> Enable Spotlight for members</label>
+          <label>Pinned titles (TMDb IDs)<input value={spotlightIds.pinned} onChange={event=>setSpotlightIds(value=>({...value,pinned:event.target.value}))} placeholder="e.g. 550, 693134, 94605"/></label>
+          <label>Excluded titles (TMDb IDs)<input value={spotlightIds.excluded} onChange={event=>setSpotlightIds(value=>({...value,excluded:event.target.value}))} placeholder="e.g. 299534"/></label>
+          <label>Default mood<select value={spotlightDraft.mood||'all'} onChange={event=>setSpotlightDraft(value=>({...value,mood:event.target.value}))}>{['all','action','comedy','romance','thriller','scifi','anime','family','chill'].map(value=><option key={value} value={value}>{value==='all'?'For You':value}</option>)}</select></label>
+          <div className="q-admin-spotlight-schedule"><label>Starts at<input type="datetime-local" value={spotlightDraft.starts_at||''} onChange={event=>setSpotlightDraft(value=>({...value,starts_at:event.target.value}))}/></label><label>Ends at<input type="datetime-local" value={spotlightDraft.ends_at||''} onChange={event=>setSpotlightDraft(value=>({...value,ends_at:event.target.value}))}/></label></div>
+          <p className="q-admin-content-hint">Leave schedule fields empty to run continuously. The schedule uses the server's local timestamp and is evaluated on every config fetch.</p>
+          <div className="q-admin-content-actions"><button type="button" onClick={saveSpotlight} disabled={spotlightSaving}>{spotlightSaving?'Saving…':'Save Spotlight settings'}</button></div>
+        </section>}
         {tab==='global'&&<>
           <p className="q-admin-content-note">Global rules affect every viewer. Any matching global Block overrides member allows. If global Allow rules exist, titles must match one.</p>
           <div className="q-admin-rule-builder">

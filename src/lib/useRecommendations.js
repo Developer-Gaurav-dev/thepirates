@@ -50,5 +50,5 @@ export function useRecommendations({active,profileId,profileAccessToken}) {
   },[profileId,profileAccessToken]);
 
   const current=data?._profileId===profileId?data:null;
-  return {sections:current?.sections||[],loading,error,coldStart:Boolean(current?.coldStart),refresh,feedback,excluded};
+  return {sections:current?.sections||[],loading,error,coldStart:Boolean(current?.coldStart),refresh,feedback,excluded:[...new Set([...(current?.excludedKeys||[]),...excluded])]};
 }

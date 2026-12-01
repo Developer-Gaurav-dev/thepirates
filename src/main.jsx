@@ -323,7 +323,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
       catalogue,
       community:communityTitles,
       pinned:spotlightConfig.pinned_ids||[],
-      excluded:spotlightConfig.excluded_ids||[],
+      excluded:[...(spotlightConfig.excluded_ids||[]),...(recommendationState.excluded||[])],
       watched:recentTitles.map(entry=>entry.key),
       mood:spotlightMood,
       limit:12

@@ -144,3 +144,76 @@
   .q-app .q-hero-carousel .q-hero-bottom { left: 16px; right: 12px; }
 }
 
+/* Final spotlight overrides: compact Netflix-style pagination and reliable motion */
+.q-app .q-hero.q-hero-carousel {
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  overflow: hidden !important;
+}
+.q-app .q-hero-carousel .q-hero-slide.q-hero-slide-in {
+  animation: q-hero-slide-in 620ms cubic-bezier(.2,.72,.2,1) both !important;
+}
+.q-app .q-hero-carousel .q-hero-slide.q-hero-slide-out {
+  animation: q-hero-slide-out 620ms cubic-bezier(.2,.72,.2,1) both !important;
+}
+.q-app .q-hero-carousel .q-hero-art {
+  transition: transform 7s ease-out;
+}
+.q-app .q-hero-carousel .q-hero-dots {
+  display: flex !important;
+  flex: 0 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 5px !important;
+  max-width: min(42vw, 360px);
+  overflow: visible;
+}
+.q-app .q-hero-carousel .q-hero-dots button,
+.q-app .q-hero-carousel .q-hero-dots button.active {
+  flex: 0 0 5px !important;
+  width: 5px !important;
+  min-width: 5px !important;
+  max-width: 5px !important;
+  height: 5px !important;
+  min-height: 5px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: rgba(255,255,255,.48) !important;
+  opacity: .85;
+  transition: width 180ms ease, flex-basis 180ms ease, background-color 180ms ease, opacity 180ms ease;
+}
+.q-app .q-hero-carousel .q-hero-dots button.active {
+  flex-basis: 18px !important;
+  width: 18px !important;
+  min-width: 18px !important;
+  max-width: 18px !important;
+  background: #fff !important;
+  opacity: 1;
+}
+.q-app .q-hero-carousel .q-hero-controls {
+  gap: 9px !important;
+}
+.q-app .q-hero-carousel .q-hero-controls .q-hero-arrow,
+.q-app .q-hero-carousel .q-hero-controls .q-hero-pause {
+  width: 32px !important;
+  height: 32px !important;
+  min-width: 32px !important;
+  border: 1px solid rgba(255,255,255,.28) !important;
+  border-radius: 50% !important;
+  background: rgba(20,20,20,.48) !important;
+  box-shadow: none !important;
+}
+@media (max-width: 760px) {
+  .q-app .q-hero-carousel .q-hero-dots { gap: 4px !important; max-width: 48vw; }
+  .q-app .q-hero-carousel .q-hero-dots button,
+  .q-app .q-hero-carousel .q-hero-dots button.active {
+    flex-basis: 4px !important; width: 4px !important; min-width: 4px !important; max-width: 4px !important;
+  }
+  .q-app .q-hero-carousel .q-hero-dots button.active {
+    flex-basis: 14px !important; width: 14px !important; min-width: 14px !important; max-width: 14px !important;
+  }
+}
+

@@ -1,7 +1,7 @@
 import React,{useEffect,useState} from 'react';
 import {LoaderCircle,Plus,Play,LogOut,Lock,KeyRound,Trash2,ShieldCheck,ArrowLeft} from 'lucide-react';
 
-const colors={blue:'#2856a6',purple:'#873b9c',green:'#267b69',orange:'#b66a2b',pink:'#b34f82',red:'#a63d42'};
+const colors={blue:'#343941',purple:'#42464e',green:'#3a403f',orange:'#49443d',pink:'#474047',red:'#493d40'};
 export default function ProfileGate({onChoose,onLogout}){
   const [profiles,setProfiles]=useState([]),[loading,setLoading]=useState(true),[name,setName]=useState(''),[error,setError]=useState('');
   const [unlockTarget,setUnlockTarget]=useState(null),[unlockPassword,setUnlockPassword]=useState('');

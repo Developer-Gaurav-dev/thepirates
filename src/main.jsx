@@ -328,7 +328,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
       mood:spotlightMood,
       limit:12
     });
-  },[spotlightConfig,featuredMovies,allTitles,recommendationTitles,communityTitles,recentTitles,spotlightMood]);
+  },[spotlightConfig,featuredMovies,allTitles,recommendationTitles,communityTitles,recentTitles,spotlightMood,recommendationState.excluded]);
   const heroFallback={name:catalogState==='loading'?'Finding your next watch…':'Your next story starts here',year:new Date().getFullYear(),mediaType:'movie',rating:'—',genres:[],overview:catalogState==='loading'?'We’re opening the catalogue. Your next favourite is on its way.':'Explore the catalogue to find a title included in your access.',backdrop:'',poster:''};
 
   // Warm the browser cache for all hero backdrops before the carousel advances.

@@ -1458,3 +1458,91 @@ input::placeholder, textarea::placeholder { color: #777e89; }
   .q-nav { background: rgba(12,13,16,.98); }
   .q-topbar { background: rgba(9,10,12,.94); }
 }
+
+
+/* GRID component polish */
+.q-workspace > main { max-width: 1600px; margin-inline: auto; }
+.q-home-heading, .q-results-heading { align-items: flex-end; margin-bottom: 24px; }
+.q-home-heading h1, .q-results-heading h1 { color: #f2f3f5; letter-spacing: -.055em; }
+.q-home-heading p, .q-results-heading p { color: #939aa4; }
+.q-hero { border: 1px solid #2b3037; border-radius: 12px; }
+.q-hero-shade {
+  background: linear-gradient(90deg, rgba(8,9,11,.96) 0%, rgba(8,9,11,.82) 31%, rgba(8,9,11,.35) 67%, rgba(8,9,11,.1) 100%),
+    linear-gradient(0deg, rgba(8,9,11,.7), transparent 48%);
+}
+.q-feature-label {
+  color: #e1e4e8; background: rgba(15,17,20,.72);
+  border-color: rgba(225,229,235,.28); border-radius: 5px;
+  letter-spacing: .13em; text-transform: uppercase;
+}
+.q-hero h2 { color: #f5f6f7; }
+.q-hero-desc { color: #c0c5cd; }
+.q-hero .q-meta { color: #c3c8d0; }
+.q-hero .q-secondary, .q-detail-hero .q-secondary {
+  background: rgba(17,19,23,.8); color: #f0f2f4;
+  border-color: rgba(230,234,240,.32); backdrop-filter: blur(10px);
+}
+.q-row-viewport { scrollbar-color: #3a4049 transparent; }
+.q-row-track { gap: 16px; }
+.q-card-poster {
+  background: #15181d; border: 1px solid #292e35;
+  border-radius: 8px; transition: border-color .18s ease, transform .18s ease;
+}
+.q-card-poster > img { filter: saturate(.88); transition: transform .35s ease, filter .25s ease; }
+.q-card-poster:hover, .q-card-poster:focus-visible {
+  border-color: #737c88; transform: translateY(-3px);
+}
+.q-card-poster:hover > img, .q-card-poster:focus-visible > img {
+  filter: saturate(1); transform: scale(1.035);
+}
+.q-card-hover { background: rgba(8,9,11,.66); backdrop-filter: blur(2px); }
+.q-card-play {
+  color: #090a0c; background: #e5e7eb; border: 1px solid #e5e7eb;
+  width: 44px; height: 44px;
+}
+.q-card-rating {
+  color: #f0f2f4; background: rgba(12,14,17,.88);
+  border: 1px solid rgba(230,234,240,.18); border-radius: 5px;
+}
+.q-card-rating svg { color: #c5cbd4; }
+.q-card-info b { color: #e8eaed; font-weight: 600; }
+.q-card-info small, .q-card-info > span { color: #8f97a2; }
+.q-results-grid { gap: 24px 16px; }
+.q-discovery-filters, .q-settings-section, .q-tv-browser, .q-watchlist-status {
+  background: rgba(17,19,23,.92); border-color: #2b3037; border-radius: 10px;
+}
+.q-settings-icon { background: #1b1f25; color: #c3c9d2; }
+.q-theme-options > button { background: #111317; border-color: #30353d; color: #e7e9ed; }
+.q-theme-options > button.selected { border-color: #9ba4b0; box-shadow: inset 0 0 0 1px #9ba4b0; }
+.q-theme-swatch { background: #090a0c; border-color: #343a43; }
+.q-theme-swatch:before { background: #15181d; border-color: #343a43; }
+.q-detail-hero {
+  border: 1px solid #2b3037; border-radius: 12px;
+  background: #111317;
+}
+.q-detail-hero:before {
+  background-image: linear-gradient(90deg, rgba(8,9,11,.97), rgba(8,9,11,.82) 58%, rgba(8,9,11,.38)), var(--detail-backdrop);
+}
+.q-detail-content .q-eyebrow { color: #aeb5bf; }
+.q-detail-content h1 { color: #f4f5f6; }
+.q-detail-content > p { color: #c0c5cd; }
+.q-detail-poster img { border: 1px solid #3a4049; border-radius: 8px; }
+.q-player-area { background: rgba(12,14,17,.88); border: 1px solid #2b3037; border-radius: 12px; padding: 22px; }
+.q-tv-browser { padding: 16px; }
+.q-tv-episode-row { border-color: #2b3037; }
+.q-tv-episode-row .q-tv-episode { border-radius: 8px; }
+.q-tv-episode-row .q-tv-episode:hover { border-color: #666f7c; background: #1a1e24; }
+.q-back { color: #c4cad2; }
+.q-back:hover { color: #fff; }
+.q-empty { background: rgba(17,19,23,.9); border: 1px solid #2b3037; border-radius: 12px; }
+@media (max-width: 900px) {
+  .q-topbar { padding-inline: 20px; }
+  .q-workspace > main { padding-inline: 20px; }
+}
+@media (max-width: 600px) {
+  .q-topbar { gap: 10px; padding-inline: 14px; }
+  .q-workspace > main { padding-inline: 14px; }
+  .q-home-heading, .q-results-heading { align-items: flex-start; }
+  .q-detail-hero { padding: 24px; }
+  .q-player-area { padding: 14px; }
+}

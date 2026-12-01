@@ -1,6 +1,7 @@
 const PATHS = [
   /^(search|discover)\/(movie|tv)$/,
   /^(movie|tv)\/[1-9]\d{0,11}(\/credits)?$/,
+  /^(movie|tv)\/[1-9]\d{0,11}\/videos$/,
   /^tv\/[1-9]\d{0,11}\/season\/\d{1,3}$/
 ];
 const SORTS = /^(popularity|vote_average|vote_count|primary_release_date|first_air_date|original_title|original_name|revenue)\.(asc|desc)$/;

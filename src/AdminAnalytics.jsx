@@ -42,7 +42,7 @@ function Breakdown({ title, icon: Icon, items, empty = 'No data recorded yet.' }
 }
 
 export default function AdminAnalytics() {
-  const [data, setData] = useState({ members: [], logins: [], viewing: [], profiles: [], watchlist: [], sessions: [] });
+  const [data, setData] = useState({ members: [], logins: [], viewing: [], profiles: [], watchlist: [], sessions: [], limits: {} });
   const [selected, setSelected] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -222,6 +222,6 @@ export default function AdminAnalytics() {
         </>}
       </div>
     </div>
-    <p className="q-admin-analytics-note">Data boundaries: location is approximate IP-based metadata, not GPS. IP addresses are masked before storage. Device and handset names are inferred from browser user-agent and may be generic or unavailable. Watch time is heartbeat-estimated active-player page time; an external player does not expose reliable play/pause state. Only events collected after telemetry deployment exist—older viewing and login history cannot be reconstructed. Current API caps: {data.limits.loginEvents||2000} login events, {data.limits.viewingEvents||5000} viewing events, {data.limits.profiles||2000} profiles and {data.limits.watchlist||5000} saved-title rows. Last refreshed {dateLabel(data.generatedAt)}.</p>
+    <p className="q-admin-analytics-note">Data boundaries: location is approximate IP-based metadata, not GPS. IP addresses are masked before storage. Device and handset names are inferred from browser user-agent and may be generic or unavailable. Watch time is heartbeat-estimated active-player page time; an external player does not expose reliable play/pause state. Only events collected after telemetry deployment exist—older viewing and login history cannot be reconstructed. Current API caps: {(data.limits?.loginEvents ?? 2000)} login events, {(data.limits?.viewingEvents ?? 5000)} viewing events, {(data.limits?.profiles ?? 2000)} profiles and {(data.limits?.watchlist ?? 5000)} saved-title rows. Last refreshed {dateLabel(data.generatedAt)}.</p>
   </section>;
 }

@@ -317,7 +317,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
   ],[recommendationState.sections]);
   const heroSlides=useMemo(()=>{
     if(spotlightConfig.enabled===false)return featuredMovies;
-    const catalogue=[...featuredMovies,...allTitles.filter(title=>title.mediaType==='tv'&&title.backdrop&&Number(title.rating)>=7&&Number(title.voteCount)>=30)];
+    const catalogue=[...featuredMovies,...allTitles.filter(title=>title.backdrop&&Number(title.rating)>=6.5)];
     return buildSpotlightSlides({
       recommendations:recommendationTitles,
       catalogue,

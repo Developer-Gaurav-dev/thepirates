@@ -196,6 +196,8 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
     return ()=>{cancelled=true;clearInterval(timer);window.removeEventListener('focus',visible);};
   },[user,permissionRetry]);
   const [route,setRoute] = useState(()=>parseRoute(window.location.pathname, window.location.search));
+  const [catalogPage,setCatalogPage] = useState(0);
+  const CATALOG_VIEW_SIZE = 24;
   const [movies,setMovies] = useState(INITIAL_MOVIES);
   const [shows,setShows] = useState(INITIAL_SHOWS);
   const [catalogState,setCatalogState] = useState('loading');
@@ -448,9 +450,11 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
       if(metas.length===0)setCatalogNotice(`The source returned no more ${isMovie?'movies':'series'}.`);
       else if(incoming.length===0)setCatalogNotice('This page contained no new valid titles. You can continue to the next page.');
       else setCatalogState('ready');
+      return metas.length > 0;
     }catch(error){
       console.warn('Could not load another catalogue page',error);
       setCatalogNotice(`Could not load more ${isMovie?'movies':'series'}. Check your connection and try again.`);
+      return false;
     }finally{
       pageRequests.current.delete(kind);
       setLoadingMore(previous=>({...previous,[kind]:false}));
@@ -589,6 +593,25 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
     if(route.kind==='catalog')return allTitles.filter(t=>route.section==='Anime'?t.type==='Anime':route.section==='TV Show'?t.mediaType==='tv'&&t.type!=='Anime':t.mediaType==='movie'&&t.type!=='Anime');
     return allTitles;
   },[allTitles,route,saved,savedSnapshots,tmdbResults,permissions,searchFilters]);
+
+  useEffect(()=>{setCatalogPage(0);},[route.kind,route.section]);
+  const visibleListForRoute = route.kind==='catalog'
+    ? listForRoute.slice(catalogPage*CATALOG_VIEW_SIZE,(catalogPage+1)*CATALOG_VIEW_SIZE)
+    : listForRoute;
+  const catalogHasMore = route.section==='TV Show' ? seriesHasMore : route.section==='Anime' ? (movieHasMore||seriesHasMore) : movieHasMore;
+  const goToNextCatalogPage = async()=>{
+    const nextStart=(catalogPage+1)*CATALOG_VIEW_SIZE;
+    if(nextStart>=listForRoute.length){
+      let loaded=false;
+      if(route.section==='Anime'){
+        const results=await Promise.all([movieHasMore?loadMore('movie'):Promise.resolve(false),seriesHasMore?loadMore('series'):Promise.resolve(false)]);
+        loaded=results.some(Boolean);
+      }else loaded=await loadMore(route.section==='TV Show'?'series':'movie');
+      if(!loaded)return;
+    }
+    setCatalogPage(page=>page+1);
+    window.scrollTo({top:0,behavior:'smooth'});
+  };
 
   const openTitle=(t)=>{
     const id=t.tmdbId||t.imdbId||t.id;
@@ -782,7 +805,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
           <p className="q-search-summary" role="status" aria-live="polite">{titleSearch.loading?'Searching… ':''}{listForRoute.length} matching {listForRoute.length===1?'title':'titles'} loaded.</p>
         </>}
         {route.kind==='watchlist'&&<div className="q-watchlist-status"><p role="status">{watchlist.status==='loading'?'Loading your watchlist…':watchlist.status==='saving'?'Saving your changes…':watchlist.status==='error'?'Some changes have not synced yet.':'Your watchlist syncs across your devices.'}</p>{watchlist.legacyCount>0&&<><p>{watchlist.legacyCount} saved titles from this browser can be added to your account.</p><button onClick={watchlist.importLegacy} disabled={!watchlist.ready||watchlist.importing}>{watchlist.importing?'Importing…':'Import browser list'}</button><button onClick={watchlist.dismissLegacy} disabled={watchlist.importing}>Skip import</button></>}</div>}
-        <div className="q-results-grid" aria-busy={route.kind==='search'&&titleSearch.loading}>{listForRoute.map(item=><PosterCard key={`${item.mediaType}-${item.tmdbId||item.imdbId||item.id}`} item={item} onOpen={openTitle} saved={saved} onSave={toggleSaved} saveReady={watchlist.ready}/>)}</div>
+        <div className="q-results-grid" aria-busy={route.kind==='search'&&titleSearch.loading}>{visibleListForRoute.map(item=><PosterCard key={`${item.mediaType}-${item.tmdbId||item.imdbId||item.id}`} item={item} onOpen={openTitle} saved={saved} onSave={toggleSaved} saveReady={watchlist.ready}/>)}</div>
         {!listForRoute.length&&<div className="q-empty">{route.kind==='search'?<><Compass size={28}/><h2>{titleSearch.loading?'Looking for titles…':route.query?.trim()?'No matching titles loaded':'What will you watch next?'}</h2><p>{route.query?.trim()?'Try another title, reset your filters, or load more search results below.':'Use the search field above to find movies and TV shows.'}</p></>:route.kind==='watchlist'?<><Bookmark size={30}/><h2>{watchlist.status==='loading'?'Gathering your watchlist…':'Make room for a good story.'}</h2><p>{watchlist.status==='loading'?'Your saved titles are on their way.':'Save a title while browsing and it will be waiting for you here.'}</p>{watchlist.status!=='loading'&&<button className="q-primary" onClick={()=>navigate('/movies')}>Discover movies <ArrowRight size={16}/></button>}</>:catalogState==='loading'?<><LoaderCircle className="spin"/><h2>Loading catalogue…</h2></>:<><Compass size={28}/><h2>No titles found</h2><p>Try another search or visit another section.</p></>}</div>}
         {route.kind==='search'&&route.query?.trim()&&<div className="q-search-pages">
           {titleSearch.kinds.map(kind=>{const stream=titleSearch.streams[kind];const label=kind==='movie'?'movies':'TV shows';return <div className="q-search-page" key={kind}>
@@ -790,10 +813,14 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
             {stream.nextPage!==null?<button type="button" className="q-load-more" disabled={stream.status==='loading'||stream.status==='idle'} onClick={()=>titleSearch.loadMore(kind)}>{stream.status==='loading'||stream.status==='idle'?<><LoaderCircle className="spin" size={15}/> Searching {label}…</>:stream.status==='error'?`Retry ${label}`:`Load more ${label}`}</button>:<p>All available {label} results loaded.</p>}
           </div>;})}
         </div>}
-        {route.kind==='catalog'&&<div className="q-load-more-wrap">
+        {route.kind==='catalog'&&<div className="q-catalog-pagination" aria-label="Catalogue pages">
+          <div className="q-pagination-meta"><span>PAGE <b>{catalogPage+1}</b></span><span>{Math.min((catalogPage+1)*CATALOG_VIEW_SIZE,listForRoute.length).toLocaleString()} <i>of</i> {listForRoute.length.toLocaleString()} loaded</span></div>
           {catalogNotice&&<p className="q-load-more-note" role="status">{catalogNotice}</p>}
-          {(route.section==='Movie'||route.section==='Anime')&&<button className="q-load-more" onClick={()=>loadMore('movie')} disabled={loadingMore.movie||!movieHasMore||!hasCatalogueCapacity(movies.length)}>{loadingMore.movie?<><LoaderCircle className="spin" size={15}/> Loading movies…</>:movieHasMore?`Load more movies · ${allTitles.filter(t=>t.mediaType==='movie').length.toLocaleString()} loaded`:'No more movies from this source'}</button>}
-          {(route.section==='TV Show'||route.section==='Anime')&&<button className="q-load-more secondary" onClick={()=>loadMore('series')} disabled={loadingMore.series||!seriesHasMore||!hasCatalogueCapacity(shows.length)}>{loadingMore.series?<><LoaderCircle className="spin" size={15}/> Loading series…</>:seriesHasMore?`Load more series · ${allTitles.filter(t=>t.mediaType==='tv').length.toLocaleString()} loaded`:'No more series from this source'}</button>}
+          <div className="q-pagination-actions">
+            <button type="button" className="q-page-button" onClick={()=>{setCatalogPage(page=>Math.max(0,page-1));window.scrollTo({top:0,behavior:'smooth'});}} disabled={catalogPage===0}><ChevronLeft size={15}/> Previous</button>
+            <button type="button" className="q-page-button q-page-next" onClick={goToNextCatalogPage} disabled={loadingMore.movie||loadingMore.series||((catalogPage+1)*CATALOG_VIEW_SIZE>=listForRoute.length&&!catalogHasMore)}>{loadingMore.movie||loadingMore.series?<><LoaderCircle className="spin" size={15}/> Loading next page</>:<>Next page <ChevronRight size={15}/></>}</button>
+          </div>
+          <span className="q-pagination-hint">{catalogHasMore?'More titles are fetched as you move forward.':'You’ve reached the end of this catalogue.'}</span>
         </div>}
       </section>}
     </main>}

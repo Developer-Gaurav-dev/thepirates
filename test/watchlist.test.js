@@ -9,17 +9,17 @@ const response = (data, ok = true) => ({ ok, json: async () => data });
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; };
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
-function endpoint(method, body, { account = 'user-a', session = true, rows = [], dbError = null } = {}) {
+function endpoint(method, body, { account = 'user-a', session = true, profileId = 'profile-a', rows = [], dbError = null } = {}) {
   const calls = [];
   const query = { then(resolve) { return Promise.resolve({ data: rows, error: dbError }).then(resolve); } };
-  for (const operation of ['select', 'eq', 'gt', 'order', 'limit', 'delete', 'upsert']) query[operation] = (...args) => { calls.push([operation, ...args]); return query; };
+  for (const operation of ['select', 'eq', 'gt', 'order', 'limit', 'delete', 'upsert']) query[operation] = (...args) => { calls.push([operation, ...args]); return query; };\n  query.maybeSingle = async () => ({ data: { id: profileId }, error: null });
   const res = {};
   const dependencies = {
-    requireActive: async () => session ? { user: { id: 'user-a' } } : null,
+    requireActive: async () => session ? { user: { id: 'user-a' } } : null,\n    requireProfileAccess: async () => true,
     send: (_res, status, result) => { res.status = status; res.body = result; },
     supabase: { from: table => { calls.push(['from', table]); return query; } },
   };
-  const req = { method, body, headers: { 'x-qwerty-account': account, 'content-type': 'application/json' }, query: {} };
+  const payload = body && typeof body === 'object' ? { ...body, profileId } : body;\n  const req = { method, body: payload, headers: { 'x-qwerty-account': account, 'content-type': 'application/json' }, query: { profileId } };
   return { req, res, calls, run: () => handleWatchlist(req, res, dependencies) };
 }
 
@@ -41,7 +41,7 @@ test('watchlist server uses session identity and never the supplied user ID', as
   assert.equal(request.res.status, 200);
   const upsert = request.calls.find(call => call[0] === 'upsert');
   assert.equal(upsert[1].user_id, 'user-a');
-  assert.equal(upsert[2].onConflict, 'user_id,title_key');
+  assert.equal(upsert[2].onConflict, 'user_id,profile_id,title_key');\n  assert.equal(upsert[1].profile_id, 'profile-a');
   assert.equal(upsert[1].title_key, key);
 });
 

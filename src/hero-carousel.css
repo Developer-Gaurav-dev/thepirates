@@ -28,3 +28,30 @@
 @media (prefers-reduced-motion: reduce) {
   .q-hero-carousel .q-hero-slide { animation: none; transform: none; }
 }
+
+
+/* GRID feature rail: cinematic imagery, restrained monochrome controls */
+.q-hero.q-hero-carousel {
+  border: 1px solid #2b3037;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #111317;
+  box-shadow: 0 22px 60px rgba(0,0,0,.28);
+}
+.q-hero-carousel::after {
+  background: linear-gradient(90deg, rgba(8,9,11,.94) 0%, rgba(8,9,11,.72) 42%, rgba(8,9,11,.12) 100%),
+    linear-gradient(0deg, rgba(8,9,11,.72), transparent 55%);
+}
+.q-hero-carousel .q-feature-label { color: #d2d6dc; letter-spacing: .16em; }
+.q-hero-carousel h2 { color: #f4f5f6; }
+.q-hero-carousel .q-hero-desc { color: #c0c5cd; }
+.q-hero-carousel .q-hero-arrow, .q-hero-carousel .q-hero-pause {
+  color: #e2e5e9; background: rgba(17,19,23,.76);
+  border: 1px solid rgba(230,234,240,.24);
+  backdrop-filter: blur(12px);
+}
+.q-hero-carousel .q-hero-arrow:hover, .q-hero-carousel .q-hero-pause:hover {
+  background: #e5e7eb; color: #090a0c;
+}
+.q-hero-carousel .q-hero-dots button { background: rgba(235,238,243,.38); }
+.q-hero-carousel .q-hero-dots button.active { background: #f1f3f5; }

@@ -840,6 +840,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
     </main>}
     <footer className="q-footer"><span>grand line <span>A little less searching. A little more cinema.</span></span><small>Metadata by TMDb &amp; Cinemeta</small></footer>
       </>}
+      </div>
     </div>
   </div>;
 }

@@ -72,3 +72,29 @@ test('a comedy-watching profile strongly prefers comedy over unrelated genres',(
   const result=rankRecommendations([candidate(91,'movie',['Drama'],10,1000),candidate(92,'movie',['Comedy'],7,50)],history,[],'comedy-profile');
   assert.equal(result.sections[0].items[0].tmdbId,'92');
 });
+
+
+test('recommendation shelves never repeat a title across sections',()=>{
+  const candidates=Array.from({length:50},(_,index)=>candidate(index+200,index%2?'tv':'movie',['Drama','Mystery'],7.8,120+index));
+  const result=rankRecommendations(candidates,[],[],'unique-profile');
+  const keys=result.sections.flatMap(section=>section.items.map(item=>titleKey(item.mediaType,item.tmdbId)));
+  assert.equal(keys.length,new Set(keys).size);
+});
+
+test('strict quality threshold removes low-rated titles when enough good candidates exist',()=>{
+  const good=Array.from({length:16},(_,index)=>candidate(index+300,'movie',['Drama'],7.2,180));
+  const bad=candidate(399,'tv',['Drama'],4.8,12);
+  const result=rankRecommendations([...good,bad],[],[],'quality-profile');
+  const keys=result.sections.flatMap(section=>section.items.map(item=>item.tmdbId));
+  assert.ok(!keys.includes('399'));
+});
+
+test('recent releases receive a dedicated Fresh Finds shelf',()=>{
+  const recent={...candidate(450,'movie',['Adventure'],8.1,400),releaseDate:new Date().toISOString().slice(0,10)};
+  const older={...candidate(451,'tv',['Drama'],8.2,500),releaseDate:'2012-01-01'};
+  const result=rankRecommendations([recent,older],[],[],'fresh-profile');
+  const fresh=result.sections.find(section=>section.title==='Fresh Finds');
+  assert.ok(fresh);
+  assert.ok(fresh.items.some(item=>item.tmdbId==='450'));
+  assert.ok(!fresh.items.some(item=>item.tmdbId==='451'));
+});

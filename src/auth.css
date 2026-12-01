@@ -524,3 +524,33 @@
 .q-auth-screen button:focus-visible, .q-session-error button:focus-visible {
   outline-color: #b8c0cb;
 }
+
+
+/* GRID admin content tools */
+.q-admin-content-manager, .q-admin-content-manager * { --q-content-bg: #111317; }
+.q-admin-content-manager, .q-admin-content-toggle, .q-admin-rule-builder,
+.q-admin-rule, .q-admin-content-editor, .q-admin-content-heading,
+.q-admin-content-note, .q-admin-content-status, .q-admin-content-empty,
+.q-admin-rule-list, .q-admin-restrictions, .q-admin-preview,
+.q-admin-preview-result, .q-admin-content-tabs, .q-admin-backup-actions,
+.q-admin-bulkbar, .q-admin-utility-row, .q-admin-details {
+  color: #e7e9ed;
+}
+.q-admin-content-toggle, .q-admin-rule-builder, .q-admin-rule,
+.q-admin-content-editor, .q-admin-content-heading, .q-admin-content-note,
+.q-admin-content-status, .q-admin-content-empty, .q-admin-rule-list,
+.q-admin-restrictions, .q-admin-preview, .q-admin-preview-result,
+.q-admin-content-tabs, .q-admin-backup-actions, .q-admin-bulkbar,
+.q-admin-utility-row, .q-admin-details {
+  background: #111317; border-color: #2b3037;
+}
+.q-admin-content-manager input, .q-admin-content-manager select,
+.q-admin-content-manager textarea {
+  background: #0c0e11; color: #eceef1; border-color: #343a43;
+}
+.q-admin-content-manager button { color: #dfe2e7; background: #171a1f; border-color: #343a43; }
+.q-admin-content-manager button:hover { background: #22262d; border-color: #646d79; }
+.q-admin-content-manager .q-primary { color: #090a0c; background: #e5e7eb; border-color: #e5e7eb; }
+.q-admin-content-manager .q-primary:hover { background: #cbd0d8; }
+.q-admin-content-manager .q-admin-content-error { color: #e5b4b4; background: #211719; border-color: #503438; }
+.q-admin-content-manager .q-admin-content-success { color: #c1d1c5; background: #18201b; border-color: #39483e; }

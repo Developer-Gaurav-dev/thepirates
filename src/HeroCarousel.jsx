@@ -113,7 +113,7 @@ export default function HeroCarousel({
   }
 
   function onKeyDown(event) {
-    if (event.target !== event.currentTarget && /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(event.target.tagName)) return;
+    if (event.target !== event.currentTarget && /^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName)) return;
     if (event.key === 'ArrowRight') { event.preventDefault(); step(1); }
     else if (event.key === 'ArrowLeft') { event.preventDefault(); step(-1); }
     else if (event.key === ' ' && event.target === event.currentTarget) { event.preventDefault(); setPaused(value => !value); }

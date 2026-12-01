@@ -5,6 +5,7 @@ export function useRecommendations({active,profileId,profileAccessToken}) {
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState('');
   const [retry,setRetry]=useState(0);
+  const [excluded,setExcluded]=useState([]);
 
   const refresh=useCallback(()=>setRetry(value=>value+1),[]);
 
@@ -40,6 +41,8 @@ export function useRecommendations({active,profileId,profileAccessToken}) {
     const payload=await response.json();
     if(!response.ok)throw new Error(payload.error||'Your feedback could not be saved.');
     if(value==='dislike'||value==='not_interested'){
+      const key=(item.mediaType==='tv'?'tv':'movie')+':tmdb:'+item.tmdbId;
+      setExcluded(previous=>previous.includes(key)?previous:[...previous,key]);
       setData(previous=>previous?{...previous,sections:(previous.sections||[]).map(section=>({...section,items:section.items.filter(candidate=>candidate.tmdbId!==item.tmdbId||candidate.mediaType!==item.mediaType)})).filter(section=>section.items.length)}:previous);
     }else{
       setRetry(value=>value+1);
@@ -47,5 +50,5 @@ export function useRecommendations({active,profileId,profileAccessToken}) {
   },[profileId,profileAccessToken]);
 
   const current=data?._profileId===profileId?data:null;
-  return {sections:current?.sections||[],loading,error,coldStart:Boolean(current?.coldStart),refresh,feedback};
+  return {sections:current?.sections||[],loading,error,coldStart:Boolean(current?.coldStart),refresh,feedback,excluded};
 }

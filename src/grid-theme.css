@@ -420,3 +420,29 @@ body::before {z-index:0!important;opacity:1!important;background-image:linear-gr
 @media(max-width:1100px){.g-header{grid-template-columns:180px 1fr auto;gap:15px;padding-inline:22px}.g-nav{gap:12px}.g-nav-link{font-size:10px}.g-user b{display:none}.g-workspace .q-results-grid{grid-template-columns:repeat(5,minmax(0,1fr));}}
 @media(max-width:820px){.g-header{grid-template-columns:1fr auto;height:68px}.g-nav{display:none;position:absolute;top:67px;left:12px;right:12px;flex-wrap:wrap;justify-content:flex-start;padding:14px;border:1px solid var(--g-line);border-radius:8px;background:#0d141e;box-shadow:0 18px 40px rgba(0,0,0,.4)}.g-nav.open{display:flex}.g-header-tools{gap:10px}.g-search{width:min(42vw,240px)}.g-mobile-menu{display:grid;place-items:center}.g-workspace{padding:26px 20px 18px!important}.g-workspace .q-results-grid{grid-template-columns:repeat(4,minmax(0,1fr));}.g-spotlight-poster{right:5%;width:115px;}}
 @media(max-width:560px){.g-header{padding-inline:14px}.g-brand{font-size:11px}.g-brand-mark{width:29px;height:29px}.g-search{width:38px;padding:0 10px}.g-search input,.g-search button{display:none}.g-user{display:none}.g-workspace{padding:23px 14px 15px!important}.g-welcome{align-items:flex-start;flex-direction:column;margin-bottom:20px}.g-welcome h1{font-size:36px}.g-welcome-actions{align-items:flex-start}.g-spotlight{min-height:380px}.g-spotlight-copy{width:100%;padding:30px 22px 55px}.g-spotlight-copy h2{max-width:85%;font-size:31px}.g-spotlight-poster{right:15px;top:auto;bottom:18px;width:72px;transform:none;opacity:.75}.g-spotlight-meta{gap:9px;font-size:9px}.g-spotlight-copy p{max-width:85%;font-size:11px}.g-library-status{flex-wrap:wrap;font-size:9px}.g-shelf-head h2{font-size:19px}.g-row-track{grid-auto-columns:125px;gap:11px}.g-workspace .q-results-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 12px!important}.g-workspace .q-results-heading{align-items:flex-start;flex-direction:column}.g-workspace .q-discovery-filters{display:grid;grid-template-columns:1fr 1fr}.g-workspace .q-discovery-filters label,.g-workspace .q-discovery-filters select,.g-workspace .q-discovery-filters input{min-width:0;width:100%}.g-spotlight-index{right:13px;bottom:15px}.g-footer{flex-direction:column;}}
+
+
+/* GRID VISIBILITY FIX — paint the grid on the actual app surface.
+   #root has its own opaque background, so body::before was hidden underneath it. */
+html, body, #root {
+  background-color: #080b10 !important;
+}
+.g-app {
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+  background-color: #080b10 !important;
+  background-image:
+    linear-gradient(rgba(156,178,205,.13) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(156,178,205,.13) 1px, transparent 1px),
+    radial-gradient(ellipse at 50% 0%, rgba(54,91,137,.16), transparent 68%) !important;
+  background-size: 40px 40px, 40px 40px, 100% 720px !important;
+  background-position: 0 0, 0 0, center top !important;
+  background-attachment: fixed, fixed, fixed !important;
+}
+.g-workspace {
+  background: transparent !important;
+}
+.g-header {
+  background: rgba(8,11,16,.78) !important;
+}

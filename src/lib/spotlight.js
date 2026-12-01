@@ -36,7 +36,7 @@ export function buildSpotlightSlides({ recommendations=[], catalogue=[], communi
   const genres = moodGenres[normal(mood)];
   if (genres) {
     const matching = items.filter(item => (item.genres||[]).some(genre=>genres.includes(normal(genre))) || (mood==='anime' && item.type==='Anime'));
-    if (matching.length) items = matching;
+    items = matching;
   }
   const fresh = items.filter(item=>!watchedSet.has(key(item)) && !watchedSet.has(String(item.tmdbId||item.id)));
   // Prefer unseen titles; retain a fallback so an established profile never gets an empty hero.

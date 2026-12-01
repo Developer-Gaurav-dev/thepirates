@@ -1546,3 +1546,42 @@ input::placeholder, textarea::placeholder { color: #777e89; }
   .q-detail-hero { padding: 24px; }
   .q-player-area { padding: 14px; }
 }
+
+
+/* GRID analytics and AI admin workspace */
+.q-admin-analytics, .q-admin-analytics-profile, .q-admin-analytics-section,
+.q-admin-analytics-chart, .q-admin-analytics-titles, .q-admin-analytics-logins,
+.q-ai-panel, .q-ai-panel-head, .q-ai-global-grid, .q-ai-workspace,
+.q-ai-account-list, .q-ai-detail, .q-ai-tabs, .q-ai-breakdown,
+.q-ai-table-wrap, .q-ai-login-list, .q-ai-profile-grid,
+.q-ai-access-grid, .q-ai-global-stats, .q-ai-ranking {
+  color: #e7e9ed;
+}
+.q-admin-analytics-profile, .q-admin-analytics-section,
+.q-admin-analytics-chart, .q-admin-analytics-titles, .q-admin-analytics-logins,
+.q-ai-panel, .q-ai-account-list, .q-ai-detail, .q-ai-tabs,
+.q-ai-breakdown, .q-ai-table-wrap, .q-ai-login-list,
+.q-ai-profile-grid, .q-ai-access-grid, .q-ai-global-stats > article,
+.q-ai-ranking {
+  background: #111317 !important; border-color: #2b3037 !important;
+}
+.q-admin-analytics-kicker, .q-admin-analytics-subhead, .q-admin-analytics-note,
+.q-ai-muted, .q-ai-panel-head p, .q-ai-account-list small,
+.q-ai-detail small { color: #969da7 !important; }
+.q-ai-table th, .q-ai-table td { border-color: #2b3037 !important; color: #dfe2e7; }
+.q-ai-search input, .q-ai-panel input, .q-ai-panel select,
+.q-ai-detail input, .q-ai-detail select {
+  background: #0c0e11 !important; color: #eceef1 !important; border-color: #343a43 !important;
+}
+.q-ai-panel button, .q-ai-detail button {
+  color: #dfe2e7; background: #171a1f; border-color: #343a43;
+}
+.q-ai-panel button:hover, .q-ai-detail button:hover {
+  background: #22262d; border-color: #646d79;
+}
+.q-ai-panel .q-primary, .q-ai-detail .q-primary {
+  color: #090a0c; background: #e5e7eb; border-color: #e5e7eb;
+}
+.q-ai-bars, .q-ai-bar { background: #282d35 !important; }
+.q-ai-bar { border-color: #69727f !important; }
+.q-admin-analytics-avatar, .q-ai-profile-avatar { background: #242830 !important; color: #eceef1 !important; }

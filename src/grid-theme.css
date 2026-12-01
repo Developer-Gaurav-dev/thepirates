@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;350;400;450;500;550;600&display=swap');
+
 /* GRAND LINE — GRID interface
    Presentation layer only. React state, API calls, routes and business logic stay untouched. */
 :root {
@@ -183,7 +185,7 @@ a { color:inherit; }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
 /* GRID polish pass — visible technical grid + lighter Render-like typography */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;350;400;450;500;550;600&display=swap');
+
 
 :root {
   font-family: 'Inter', 'Geist', ui-sans-serif, system-ui, sans-serif;
@@ -232,3 +234,68 @@ body::before {
   border-color: rgba(150,165,185,.19);
 }
 .q-empty { background: rgba(16,19,23,.55); }
+
+
+/* Typography: genuinely light weights, including controls and inherited headings. */
+:root,.q-app {
+  font-family: 'Inter', 'Geist', ui-sans-serif, system-ui, sans-serif !important;
+  font-weight: 300;
+  letter-spacing: -0.018em;
+}
+.q-app :where(h1,h2,h3,h4,p,span,label,small,strong,b,button,input,select,textarea) {
+  font-family: inherit;
+}
+.q-app :where(h1,h2,h3) { font-weight: 300 !important; }
+.q-app :where(p,span,label,small,input,select,textarea) { font-weight: 300; }
+.q-app :where(button,.q-card-info b,.q-sidebar-account b,.q-breadcrumb b) { font-weight: 350; }
+.q-app :where(.q-eyebrow,.q-feature-label,.q-shelf-kicker,.q-nav-label) { font-weight: 400; }
+.q-app :where(.q-primary,.q-secondary,.q-text-button,.q-back,.q-load-more,.q-page-button) { font-weight: 400; }
+
+/* Proper catalogue pagination instead of an oversized endless-load button. */
+.q-catalog-pagination {
+  display: grid;
+  justify-items: center;
+  gap: 13px;
+  margin: 42px 0 18px;
+  padding: 22px 18px 18px;
+  border-top: 1px solid rgba(160,175,195,.16);
+  border-bottom: 1px solid rgba(160,175,195,.10);
+  background: linear-gradient(180deg,rgba(17,21,27,.56),rgba(10,12,15,.22));
+}
+.q-pagination-meta {
+  width: min(100%,420px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #818b98;
+  font-size: 10px;
+  letter-spacing: .08em;
+}
+.q-pagination-meta b { margin-left: 5px; color: #e2e8f0; font-weight: 400; }
+.q-pagination-meta i { margin: 0 4px; color: #596473; font-style: normal; }
+.q-pagination-actions { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.q-page-button {
+  min-width: 118px;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 0 15px;
+  border: 1px solid rgba(150,165,185,.24);
+  border-radius: 6px;
+  background: rgba(18,22,28,.88);
+  color: #cbd4df;
+  font-size: 11px;
+  cursor: pointer;
+  transition: border-color .16s,background .16s,color .16s;
+}
+.q-page-button:hover:not(:disabled) { border-color: rgba(155,188,255,.6); background: rgba(32,43,58,.92); color: #f3f7fc; }
+.q-page-button:disabled { opacity: .32; cursor: not-allowed; }
+.q-page-next { border-color: rgba(155,188,255,.38); color: #d9e7fb; }
+.q-pagination-hint { color: #707b88; font-size: 10px; text-align: center; }
+.q-catalog-pagination .q-load-more-note { margin: 0; color: #aebbd0; font-size: 11px; text-align: center; }
+@media(max-width:600px) {
+  .q-catalog-pagination { margin-top: 30px; padding-inline: 10px; }
+  .q-page-button { min-width: 108px; }
+}

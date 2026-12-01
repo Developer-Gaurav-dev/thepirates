@@ -68,10 +68,14 @@ export default function HeroCarousel({ slides = [], fallback, onOpen, onSave, sa
   }, [view.sequence, Boolean(view.outgoing)]);
 
   useEffect(() => {
-    if (!autoRotate || paused || hovered || focused || reduceMotion || keys.length < 2) return;
-    const timer = setInterval(() => { if (document.visibilityState === 'visible') step(1); }, 8500);
-    return () => clearInterval(timer);
-  }, [autoRotate, paused, hovered, focused, reduceMotion, signature, view.activeKey]);
+    if (autoRotate === false || paused || reduceMotion || keys.length < 2) return;
+    // Advance on a one-shot timer so every slide gets a full dwell period.
+    // Hover and keyboard focus must not silently disable automatic rotation.
+    const timer = setTimeout(() => {
+      if (document.visibilityState === 'visible') step(1);
+    }, 7000);
+    return () => clearTimeout(timer);
+  }, [autoRotate, paused, reduceMotion, signature, view.activeKey]);
 
   function renderSlide(title, isActive) {
     if (!title) return null;

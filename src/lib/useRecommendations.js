@@ -9,6 +9,8 @@ export function useRecommendations({active,profileId,profileAccessToken}) {
 
   const refresh=useCallback(()=>setRetry(value=>value+1),[]);
 
+  useEffect(()=>{setExcluded([]);},[profileId]);
+
   useEffect(()=>{
     let cancelled=false;
     const run=async()=>{

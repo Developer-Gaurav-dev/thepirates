@@ -152,10 +152,10 @@
   overflow: hidden !important;
 }
 .q-app .q-hero-carousel .q-hero-slide.q-hero-slide-in {
-  animation: q-hero-slide-in 620ms cubic-bezier(.2,.72,.2,1) both !important;
+  animation: q-hero-slide-in 500ms cubic-bezier(.22,.68,.25,1) both !important;
 }
 .q-app .q-hero-carousel .q-hero-slide.q-hero-slide-out {
-  animation: q-hero-slide-out 620ms cubic-bezier(.2,.72,.2,1) both !important;
+  animation: q-hero-slide-out 500ms cubic-bezier(.22,.68,.25,1) both !important;
 }
 .q-app .q-hero-carousel .q-hero-art {
   transition: transform 7s ease-out;

@@ -17,6 +17,7 @@ export function buildSpotlightSlides({ recommendations=[], catalogue=[], communi
   const blocked = new Set(excluded.map(value=>String(value)));
   const watchedSet = new Set(watched.map(value=>String(value)));
   const pinnedSet = new Set(pinned.map(value=>String(value)));
+  const communityByKey = new Map(community.map(item=>[key(item),item]).filter(([identity])=>identity));
   const preferred = [
     ...pinned.map(value=>catalogue.find(item=>String(item.tmdbId||item.id)===String(value))).filter(Boolean),
     ...recommendations,
@@ -30,7 +31,8 @@ export function buildSpotlightSlides({ recommendations=[], catalogue=[], communi
     const id = String(item.tmdbId || item.id || '');
     if (blocked.has(id) || blocked.has(identity)) continue;
     if (Number(item.rating) > 0 && Number(item.rating) < 6.5) continue;
-    unique.set(identity, item);
+    const communityItem=communityByKey.get(identity);
+    unique.set(identity, communityItem ? {...item,communityUsers:communityItem.communityUsers,communityPlays:communityItem.communityPlays} : item);
   }
   let items = [...unique.values()];
   const genres = moodGenres[normal(mood)];

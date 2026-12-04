@@ -196,6 +196,8 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
     return ()=>{cancelled=true;clearInterval(timer);window.removeEventListener('focus',visible);};
   },[user,permissionRetry]);
   const [route,setRoute] = useState(()=>parseRoute(window.location.pathname, window.location.search));
+  const routeRef = useRef(route);
+  routeRef.current = route;
   const [movies,setMovies] = useState(INITIAL_MOVIES);
   const [shows,setShows] = useState(INITIAL_SHOWS);
   const [catalogState,setCatalogState] = useState('loading');
@@ -367,7 +369,27 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
   },[profile.id,profile.accessToken]);
 
   useEffect(()=>{
-    const onPop=()=>{setRoute(parseRoute(window.location.pathname, window.location.search));setMenuOpen(false);};
+    const onPop=()=>{
+      const current=routeRef.current;
+      const next=parseRoute(window.location.pathname, window.location.search);
+      const playerFrame=document.querySelector('.q-iframe-wrap iframe');
+      const playerFullscreen=Boolean(
+        document.fullscreenElement ||
+        document.webkitFullscreenElement ||
+        (playerFrame && typeof playerFrame.matches==='function' && playerFrame.matches(':fullscreen'))
+      );
+      // Mobile players can emit a history change while entering/exiting native
+      // fullscreen. Do not let that incidental event eject an active movie page.
+      if(current?.kind==='detail' && next.kind!=='detail' && playerFullscreen){
+        const currentPath=routeToPath(current.mediaType,current.id,current.season,current.episode);
+        if(currentPath){
+          window.history.pushState({grandLinePlaybackGuard:true},'',currentPath);
+          return;
+        }
+      }
+      setRoute(next);
+      setMenuOpen(false);
+    };
     window.addEventListener('popstate',onPop);
     return ()=>window.removeEventListener('popstate',onPop);
   },[]);

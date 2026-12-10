@@ -149,6 +149,7 @@ export default function AuthGate({App}){
   };
 
   if(checking)return <div className="q-auth-screen q-auth-checking"><div className="q-auth-loading" role="status"><span className="q-auth-logo"><Play size={22} fill="currentColor" aria-hidden="true"/></span><LoaderCircle className="spin" size={20} aria-hidden="true"/><p>Checking access…</p></div></div>;
+  if(!user)return <><App user={{id:'guest',userId:'guest',role:'guest'}} profile={{id:'guest',name:'Guest',accessToken:''}} onSwitchProfile={()=>{}} onLogout={()=>{}} /></>;
   if(!user)return <main className="q-auth-screen">
     <section className="q-auth-art" aria-label="Discover Grand Line">
       <img src="https://image.tmdb.org/t/p/w1280/eZ239CUp1d6OryZEBPnO2n87gMG.jpg" alt="" className="q-auth-backdrop"/>

@@ -178,7 +178,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
   const [permissionError,setPermissionError]=useState('');
   const [permissionRetry,setPermissionRetry]=useState(0);
   useEffect(()=>{
-    if(user.role==='admin'){setPermissions({unrestricted:true,rules:[]});setPermissionsReady(true);return;}
+    if(user.role==='admin'||user.role==='guest'){setPermissions({unrestricted:true,rules:[]});setPermissionsReady(true);return;}
     let cancelled=false, pending=false;
     const load=async()=>{
       if(pending)return;
@@ -255,11 +255,11 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
     const key=titleIdentity(title);if(!key)return;
     const snapshot=makeTitleSnapshot(title);
     setRecentTitles(previous=>{const prior=previous.find(entry=>entry.key===key&&Number(entry.season||1)===resumeSeason&&Number(entry.episode||1)===resumeEpisode);return [{key,title:snapshot,watchedAt:Date.now(),season:resumeSeason,episode:resumeEpisode,progressSeconds:prior?.progressSeconds||0,durationSeconds:prior?.durationSeconds||null},...previous.filter(entry=>entry.key!==key)].slice(0,30);});
-    fetch('/api/watch-progress',{method:'POST',headers:{'Content-Type':'application/json','X-Profile-Access':profile.accessToken},credentials:'same-origin',body:JSON.stringify({profileId:profile.id,key,title:snapshot,season:resumeSeason,episode:resumeEpisode})}).catch(()=>{});
+    if(user.role!=='guest')fetch('/api/watch-progress',{method:'POST',headers:{'Content-Type':'application/json','X-Profile-Access':profile.accessToken},credentials:'same-origin',body:JSON.stringify({profileId:profile.id,key,title:snapshot,season:resumeSeason,episode:resumeEpisode})}).catch(()=>{});
   };
   const clearWatchHistory=async()=>{
     writeJsonStorage(`grand-line-recent:${profile.id}`,[]);setRecentTitles([]);setConfirmHistoryDelete(false);
-    try{await fetch('/api/watch-progress',{method:'DELETE',headers:{'Content-Type':'application/json','X-Profile-Access':profile.accessToken},credentials:'same-origin',body:JSON.stringify({profileId:profile.id})});}catch{}
+    if(user.role!=='guest')try{await fetch('/api/watch-progress',{method:'DELETE',headers:{'Content-Type':'application/json','X-Profile-Access':profile.accessToken},credentials:'same-origin',body:JSON.stringify({profileId:profile.id})});}catch{}
   };
   const [menuOpen,setMenuOpen] = useState(false);
   useEffect(()=>{
@@ -352,6 +352,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
   useEffect(()=>{
     let cancelled=false;
     const loadCloudProgress=async()=>{
+      if(user.role==='guest')return;
       try{
         const response=await fetch(`/api/watch-progress?profileId=${encodeURIComponent(profile.id)}`,{credentials:'same-origin',cache:'no-store',headers:{'X-Profile-Access':profile.accessToken}});
         const data=await response.json();
@@ -366,7 +367,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
     const timer=setInterval(refreshWhenVisible,30000);
     window.addEventListener('focus',refreshWhenVisible);
     return()=>{cancelled=true;clearInterval(timer);window.removeEventListener('focus',refreshWhenVisible);};
-  },[profile.id,profile.accessToken]);
+  },[profile.id,profile.accessToken,user.role]);
 
   useEffect(()=>{
     const onPop=()=>{
@@ -604,6 +605,16 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
       const elapsed=lastTick?Math.floor((now-lastTick)/1000):30;
       lastTick=now;
       if(elapsed<1||elapsed>45)return;
+      if(user.role==='guest'){
+        setRecentTitles(previous=>{
+          const next=previous.map(entry=>entry.key===selectedHistoryKey&&Number(entry.season||1)===(selected.mediaType==='tv'?season:1)&&Number(entry.episode||1)===(selected.mediaType==='tv'?episode:1)
+            ?{...entry,progressSeconds:Math.max(0,Number(entry.progressSeconds)||0)+Math.min(45,elapsed),watchedAt:Date.now()}
+            :entry);
+          writeJsonStorage(`grand-line-recent:${profile.id}`,next.slice(0,30));
+          return next;
+        });
+        return;
+      }
       fetch('/api/watch-activity',{
         method:'POST',
         headers:{'Content-Type':'application/json','X-Profile-Access':profile.accessToken},
@@ -630,7 +641,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
       frame.removeEventListener('load',onLoad);
       if(timer)clearInterval(timer);
     };
-  },[route.kind,selectedHistoryKey,profile.id,profile.accessToken]);
+  },[route.kind,selectedHistoryKey,profile.id,profile.accessToken,user.role,selected?.mediaType,season,episode]);
   useEffect(()=>{
     if(route.kind!=='detail'||!selected||!selectedHistoryKey)return;
     // Keep the local Continue Watching list and the server-side profile history in sync.

@@ -218,8 +218,8 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
   const [tmdbSeasonState,setTmdbSeasonState] = useState('idle');
   const pageRequests = useRef(new Set());
   const [query,setQuery] = useState('');
-  const watchlist = useWatchlist(user.userId, profile.id, profile.accessToken, INITIAL_WATCHLIST);
-  const recommendationState = useRecommendations({active:route.kind==='home',profileId:profile.id,profileAccessToken:profile.accessToken});
+  const watchlist = useWatchlist(user.role==='guest'?null:user.userId, profile.id, profile.accessToken, INITIAL_WATCHLIST);
+  const recommendationState = useRecommendations({active:route.kind==='home'&&user.role!=='guest',profileId:profile.id,profileAccessToken:profile.accessToken});
   const [communityTitles,setCommunityTitles]=useState([]);
   const [spotlightConfig,setSpotlightConfig]=useState({enabled:true,pinned_ids:[],excluded_ids:[],mood:'all'});
   const [spotlightMood,setSpotlightMood]=useState(()=>readJsonStorage('grand-line-spotlight-mood-v1','all'));

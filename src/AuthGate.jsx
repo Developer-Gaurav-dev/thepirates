@@ -40,6 +40,7 @@ export default function AuthGate({App}){
   const [user,setUser]=useState(null),[checking,setChecking]=useState(true);
   const [id,setId]=useState(''),[password,setPassword]=useState(''),[showPassword,setShowPassword]=useState(false);
   const [error,setError]=useState(''),[busy,setBusy]=useState(false);
+  const [accountPanel,setAccountPanel]=useState(''),[signupPassword,setSignupPassword]=useState(''),[signupConfirm,setSignupConfirm]=useState('');
   const [sessionError,setSessionError]=useState('');
   const refreshing=useRef(false);
   const authVersion=useRef(0);
@@ -72,6 +73,21 @@ export default function AuthGate({App}){
     event.preventDefault();setBusy(true);setError('');
     try{const response=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({id,password})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Login failed.');authVersion.current++;setUser(data.user);setPassword('');setSessionError('');}
     catch(err){setError(err.message||'Unable to log in.');}finally{setBusy(false);}
+  };
+  const signup=async(event)=>{
+    event.preventDefault();setError('');
+    const username=id.trim().toLowerCase();
+    if(!/^[a-z0-9._-]{3,32}$/.test(username)){setError('Use 3–32 letters, numbers, dots, underscores or hyphens for your ID.');return;}
+    if(signupPassword.length<12){setError('Choose a password with at least 12 characters.');return;}
+    if(signupPassword!==signupConfirm){setError('The passwords do not match.');return;}
+    setBusy(true);
+    try{
+      const response=await fetch('/api/auth/signup',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({id:username,password:signupPassword})});
+      const data=await response.json();
+      if(!response.ok)throw new Error(data.error||'Could not create your account.');
+      authVersion.current++;setUser(data.user);setPassword('');setSignupPassword('');setSignupConfirm('');setAccountPanel('');setSessionError('');
+    }catch(err){setError(err.message||'Unable to create your account.');}
+    finally{setBusy(false);}
   };
   const logout=async()=>{setSelectedProfile(null);authVersion.current++;try{const response=await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin',signal:AbortSignal.timeout(12000)});if(!response.ok)throw new Error();setUser(null);setShowAdmin(false);setSessionError('');}catch{setSessionError('Could not log out. Check your connection and try again.');}};
   const loadMembers=async()=>{
@@ -149,7 +165,28 @@ export default function AuthGate({App}){
   };
 
   if(checking)return <div className="q-auth-screen q-auth-checking"><div className="q-auth-loading" role="status"><span className="q-auth-logo"><Play size={22} fill="currentColor" aria-hidden="true"/></span><LoaderCircle className="spin" size={20} aria-hidden="true"/><p>Checking access…</p></div></div>;
-  if(!user)return <><App user={{id:'guest',userId:'guest',role:'guest'}} profile={{id:'guest',name:'Guest',accessToken:''}} onSwitchProfile={()=>{}} onLogout={()=>{}} /></>;
+  if(!user)return <>
+    <App user={{id:'guest',userId:'guest',role:'guest'}} profile={{id:'guest',name:'Guest',accessToken:''}} onSwitchProfile={()=>{}} onLogout={()=>{}} />
+    <div className="q-guest-account-actions"><button type="button" onClick={()=>{setAccountPanel('signup');setError('');}}>Sign up</button><button type="button" onClick={()=>{setAccountPanel('login');setError('');}}>Log in</button></div>
+    {accountPanel&&<div className="q-account-overlay" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget){setAccountPanel('');setError('');}}}>
+      <section className="q-account-dialog" role="dialog" aria-modal="true" aria-labelledby="q-account-title">
+        <button className="q-account-close" type="button" aria-label="Close" onClick={()=>{setAccountPanel('');setError('');}}>×</button>
+        <span className="q-account-kicker">GRAND LINE ACCOUNT</span>
+        <h2 id="q-account-title">{accountPanel==='signup'?'Create your account':'Welcome back'}</h2>
+        <p>{accountPanel==='signup'?'Save your watchlist and access your account on other devices. Guest viewing stays available without an account.':'Log in to open your saved profiles and account data.'}</p>
+        <form onSubmit={accountPanel==='signup'?signup:login}>
+          <label htmlFor="q-account-id">Username</label>
+          <input id="q-account-id" value={id} onChange={event=>setId(event.target.value)} autoComplete="username" minLength={3} maxLength={32} required/>
+          <label htmlFor="q-account-password">Password</label>
+          <input id="q-account-password" type="password" value={accountPanel==='signup'?signupPassword:password} onChange={event=>accountPanel==='signup'?setSignupPassword(event.target.value):setPassword(event.target.value)} autoComplete={accountPanel==='signup'?'new-password':'current-password'} minLength={accountPanel==='signup'?12:1} maxLength={128} required/>
+          {accountPanel==='signup'&&<><label htmlFor="q-account-confirm">Confirm password</label><input id="q-account-confirm" type="password" value={signupConfirm} onChange={event=>setSignupConfirm(event.target.value)} autoComplete="new-password" minLength={12} maxLength={128} required/><small>Username: 3–32 characters. Password: at least 12 characters.</small></>}
+          {error&&<div className="q-auth-error" role="alert">{error}</div>}
+          <button className="q-primary q-account-submit" disabled={busy}>{busy?(accountPanel==='signup'?'Creating…':'Logging in…'):(accountPanel==='signup'?'Create account':'Log in')}</button>
+        </form>
+        <button className="q-account-switch" type="button" onClick={()=>{setAccountPanel(accountPanel==='signup'?'login':'signup');setError('');}}>{accountPanel==='signup'?'Already have an account? Log in':'New to Grand Line? Sign up'}</button>
+      </section>
+    </div>}
+  </>;
   if(!user)return <main className="q-auth-screen">
     <section className="q-auth-art" aria-label="Discover Grand Line">
       <img src="https://image.tmdb.org/t/p/w1280/eZ239CUp1d6OryZEBPnO2n87gMG.jpg" alt="" className="q-auth-backdrop"/>

@@ -479,3 +479,25 @@
 .q-maintenance-time span{display:block;font-size:9px;letter-spacing:.16em;color:#91a5c3;margin-top:5px}
 @keyframes q-hole-spin{to{transform:rotate(360deg)}}@keyframes q-hole-pulse{50%{filter:drop-shadow(0 0 42px rgba(255,170,100,.85))}}
 @media(max-width:700px){.q-blackhole-scene{width:125vw;right:-58%;top:20%;opacity:.45}.q-maintenance-content{margin:0}.q-maintenance-brand{margin-bottom:65px}.q-maintenance-countdown{gap:7px}.q-maintenance-time{min-width:0;flex:1;padding:12px 6px}}
+
+
+/* Optional account actions for guest browsing */
+.q-guest-account-actions{position:fixed;top:14px;right:16px;z-index:140;display:flex;gap:8px}
+.q-guest-account-actions button{min-height:38px;padding:8px 13px;border:1px solid #7184ad;border-radius:5px;background:#101a30eF;color:#fff0a8;font:600 13px 'DM Sans',sans-serif;box-shadow:3px 3px #050812;cursor:pointer;backdrop-filter:blur(12px)}
+.q-guest-account-actions button:first-child{border-color:#55f6d2;background:#55f6d2;color:#07121c}
+.q-guest-account-actions button:hover{transform:translateY(-1px);filter:brightness(1.08)}
+.q-account-overlay{position:fixed;inset:0;z-index:500;display:grid;place-items:center;padding:18px;background:#030712d9;backdrop-filter:blur(8px)}
+.q-account-dialog{position:relative;width:min(100%,440px);max-height:min(90svh,760px);overflow:auto;padding:30px;border:2px solid #52648c;border-radius:5px;background:linear-gradient(145deg,#172440,#10182b);color:#f8f2d8;box-shadow:8px 8px #050812}
+.q-account-close{position:absolute;top:12px;right:12px;width:34px;height:34px;border:1px solid #52648c;background:#080e1d;color:#fff0a8;font-size:23px;cursor:pointer}
+.q-account-kicker{display:block;margin-bottom:14px;color:#55f6d2;font:10px 'Press Start 2P',monospace;letter-spacing:.05em}
+.q-account-dialog h2{margin:0 38px 10px 0;color:#fff0a8;font:15px/1.8 'Press Start 2P',monospace}
+.q-account-dialog>p{margin:0 0 22px;color:#a9b8d2;font:18px 'VT323',monospace;line-height:1.5}
+.q-account-dialog form{display:grid;gap:9px}
+.q-account-dialog form label{margin-top:5px;color:#55f6d2;font:19px 'VT323',monospace}
+.q-account-dialog form input{width:100%;min-height:44px;padding:8px 11px;border:2px solid #52648c;background:#080e1d;color:#fff0a8;font:19px 'VT323',monospace;box-sizing:border-box}
+.q-account-dialog form input:focus{outline:2px solid #55f6d255;border-color:#55f6d2}
+.q-account-dialog form small{color:#a9b8d2;font:16px 'VT323',monospace}
+.q-account-submit{width:100%;margin-top:10px}
+.q-account-switch{width:100%;margin-top:17px;padding:10px;border:1px dashed #52648c;background:transparent;color:#55f6d2;font:17px 'VT323',monospace;cursor:pointer}
+.q-account-dialog .q-auth-error{margin:5px 0;padding:9px}
+@media(max-width:680px){.q-guest-account-actions{top:10px;right:10px}.q-guest-account-actions button{min-height:35px;padding:7px 10px;font-size:12px}.q-account-dialog{padding:24px 19px}.q-account-dialog h2{font-size:12px}}

@@ -2,6 +2,7 @@ import { createServer as createHttpServer } from 'node:http';
 
 export const API_ROUTES = Object.freeze({
   '/api/auth/login': '../render-api/auth/login.js',
+  '/api/auth/signup': '../render-api/auth/signup.js',
   '/api/auth/logout': '../render-api/auth/logout.js',
   '/api/auth/me': '../render-api/auth/me.js',
   '/api/auth/permissions': '../render-api/auth/permissions.js',

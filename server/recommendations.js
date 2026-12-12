@@ -222,7 +222,7 @@ export async function fetchCandidates(token,history=[]) {
       if(id)genreIds.add(id);
     }
   }
-  for(const id of [...genreIds].slice(0,3)){
+  for(const id of [...genreIds].slice(0,2)){
     jobs.push({mediaType:'movie',weight:.45,run:()=>tmdb('discover/movie?language=en-US&sort_by=popularity.desc&with_genres='+id,token)});
     jobs.push({mediaType:'tv',weight:.45,run:()=>tmdb('discover/tv?language=en-US&sort_by=popularity.desc&with_genres='+id,token)});
   }
@@ -238,14 +238,14 @@ export async function fetchCandidates(token,history=[]) {
     const key=titleKey(mediaType,id);
     if(!watched.has(key))watched.set(key,{id,mediaType,name:String(title.name||'')});
   }
-  for(const item of [...watched.values()].slice(0,5)){
+  for(const item of [...watched.values()].slice(0,3)){
     for(const relation of ['recommendations','similar']){
       const path=item.mediaType+'/'+item.id+'/'+relation+'?language=en-US&page=1';
       jobs.push({mediaType:item.mediaType,weight:relation==='recommendations'?.95:.72,sourceName:item.name,run:()=>tmdb(path,token)});
     }
   }
 
-  const pages=await runLimited(jobs,5);
+  const pages=await runLimited(jobs,8);
   const candidates=new Map();
   for(let i=0;i<pages.length;i++){
     const result=pages[i], job=jobs[i];

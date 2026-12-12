@@ -136,11 +136,11 @@ function recommendationReason(title,taste) {
   const overlap = (title.genres||[])
     .filter(value=>taste.genre.has(normalize(value)))
     .sort((a,b)=>(taste.genre.get(normalize(b))||0)-(taste.genre.get(normalize(a))||0));
+  if (Array.isArray(title._sourceNames) && title._sourceNames.length) return 'Because you watched ' + title._sourceNames[0];
   if (overlap.length) return 'Because you enjoy ' + overlap[0];
   const sharedTerms = tokenize([title.name,title.overview].join(' '))
     .filter(word=>taste.terms.has(word)).sort((a,b)=>(taste.terms.get(b)||0)-(taste.terms.get(a)||0));
   if (sharedTerms.length) return 'Matches themes in your viewing history';
-  if (Array.isArray(title._sourceNames) && title._sourceNames.length) return 'Similar to ' + title._sourceNames[0];
   return taste.historyCount ? 'Picked for your viewing taste' : 'Popular with viewers';
 }
 
@@ -241,7 +241,7 @@ export async function fetchCandidates(token,history=[]) {
   for(const item of [...watched.values()].slice(0,3)){
     for(const relation of ['recommendations','similar']){
       const path=item.mediaType+'/'+item.id+'/'+relation+'?language=en-US&page=1';
-      jobs.push({mediaType:item.mediaType,weight:relation==='recommendations'?.95:.72,sourceName:item.name,run:()=>tmdb(path,token)});
+      jobs.push({mediaType:item.mediaType,weight:relation==='recommendations'?.95:.72,sourceName:item.name||null,run:()=>tmdb(path,token)});
     }
   }
 

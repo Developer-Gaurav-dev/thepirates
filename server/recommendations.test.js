@@ -103,3 +103,16 @@ test('recommendation payload advertises the upgraded algorithm version',()=>{
   assert.equal(result.algorithmVersion,ALGORITHM_VERSION);
   assert.equal(result.algorithmVersion,3);
 });
+
+test('TMDb title-graph matches are labelled with the watched title',()=>{
+  const history=[{
+    title_key:'tv:tmdb:501',media_type:'tv',last_watched_at:new Date().toISOString(),
+    title:{tmdbId:'501',mediaType:'tv',name:'Tokyo Revengers',genres:['Action & Adventure'],language:'ja'}
+  }];
+  const result=rankRecommendations([
+    candidate(502,'tv',['Action & Adventure'],8,200,{_sourceWeight:.95,_sourceNames:['Tokyo Revengers']})
+  ],history,[],'graph-profile');
+  const becauseYouWatched=result.sections.find(section=>section.title==='Because You Watched');
+  assert.equal(becauseYouWatched.items[0].tmdbId,'502');
+  assert.equal(becauseYouWatched.items[0].recommendationReason,'Because you watched Tokyo Revengers');
+});

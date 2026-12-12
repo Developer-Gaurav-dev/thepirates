@@ -21,7 +21,7 @@ export function useRecommendations({active,profileId,profileAccessToken}) {
         const response=await fetch('/api/watch-history?action=recommendations&'+params.toString(),{
           credentials:'same-origin',cache:'no-store',
           headers:{'X-Profile-Access':profileAccessToken},
-          signal:AbortSignal.timeout(18000)
+          signal:AbortSignal.timeout(30000)
         });
         const payload=await response.json();
         if(!response.ok)throw new Error(payload.error||'Recommendations could not be loaded.');

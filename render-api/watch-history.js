@@ -1,6 +1,6 @@
 import { requireActive, requireSameOrigin, send, supabase, requireProfileAccess } from '../server/auth.js';
 import { makeTitleSnapshot, titleIdentity } from '../src/lib/identity.js';
-import { CACHE_TTL_MS, fetchCandidates, rankRecommendations } from '../server/recommendations.js';
+import { ALGORITHM_VERSION, CACHE_TTL_MS, fetchCandidates, rankRecommendations } from '../server/recommendations.js';
 
 const validKey = key => typeof key === 'string' && /^(movie|tv):(tmdb:[1-9]\d{0,11}|imdb:tt\d{6,12})$/.test(key);
 const validRecommendationKey = key => typeof key === 'string' && /^(movie|tv):tmdb:[1-9]\d{0,11}$/.test(key);
@@ -20,7 +20,7 @@ export default async function handler(req,res) {
       const {data:cached,error:cacheError}=await supabase.from('qwerty_recommendation_cache')
         .select('recommendations,computed_at').eq('user_id',userId).eq('profile_id',profileId).maybeSingle();
       if(cacheError)throw cacheError;
-      const fresh=cached?.computed_at && cached?.recommendations?.algorithmVersion===2 && Array.isArray(cached?.recommendations?.excludedKeys) && Date.now()-new Date(cached.computed_at).getTime()<CACHE_TTL_MS;
+      const fresh=cached?.computed_at && cached?.recommendations?.algorithmVersion===ALGORITHM_VERSION && Array.isArray(cached?.recommendations?.excludedKeys) && Date.now()-new Date(cached.computed_at).getTime()<CACHE_TTL_MS;
       if(fresh && cached.recommendations && typeof cached.recommendations==='object' && !Array.isArray(cached.recommendations))
         return send(res,200,{...cached.recommendations,cached:true});
       const [{data:history,error:historyError},{data:feedback,error:feedbackError}]=await Promise.all([
@@ -68,7 +68,9 @@ export default async function handler(req,res) {
         name:body.title.name.slice(0,180),
         mediaType:body.title.mediaType,
         genres:Array.isArray(body.title.genres)?body.title.genres.filter(value=>typeof value==='string').slice(0,12).map(value=>value.slice(0,48)):[],
-        language:typeof body.title.language==='string'?body.title.language.slice(0,8):''
+        language:typeof body.title.language==='string'?body.title.language.slice(0,8):'',
+        overview:typeof body.title.overview==='string'?body.title.overview.slice(0,1200):'',
+        tagline:typeof body.title.tagline==='string'?body.title.tagline.slice(0,240):''
       };
       const {error}=await supabase.from('qwerty_recommendation_feedback').upsert({
         user_id:userId,profile_id:body.profileId,title_key:body.titleKey,title,action:body.value,updated_at:new Date().toISOString()

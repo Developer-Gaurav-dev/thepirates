@@ -195,6 +195,8 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
     return ()=>{cancelled=true;clearInterval(timer);window.removeEventListener('focus',visible);};
   },[user,permissionRetry]);
   const [route,setRoute] = useState(()=>parseRoute(window.location.pathname, window.location.search));
+  const routeRef = useRef(route);
+  routeRef.current = route;
   const [movies,setMovies] = useState(INITIAL_MOVIES);
   const [shows,setShows] = useState(INITIAL_SHOWS);
   const [catalogState,setCatalogState] = useState('loading');
@@ -308,7 +310,27 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
   },[profile.id]);
 
   useEffect(()=>{
-    const onPop=()=>{setRoute(parseRoute(window.location.pathname, window.location.search));setMenuOpen(false);};
+    const onPop=()=>{
+      const current=routeRef.current;
+      const next=parseRoute(window.location.pathname, window.location.search);
+      const playerFrame=document.querySelector('.q-iframe-wrap iframe');
+      const playerFullscreen=Boolean(
+        document.fullscreenElement ||
+        document.webkitFullscreenElement ||
+        (playerFrame && typeof playerFrame.matches==='function' && playerFrame.matches(':fullscreen'))
+      );
+      // Some embedded players alter browser history while entering or leaving
+      // native fullscreen. Preserve the active title route for that transient event.
+      if(current?.kind==='detail' && next.kind!=='detail' && playerFullscreen){
+        const currentPath=routeToPath(current.mediaType,current.id,current.season,current.episode);
+        if(currentPath){
+          window.history.pushState({grandLinePlaybackGuard:true},'',currentPath);
+          return;
+        }
+      }
+      setRoute(next);
+      setMenuOpen(false);
+    };
     window.addEventListener('popstate',onPop);
     return ()=>window.removeEventListener('popstate',onPop);
   },[]);
@@ -500,7 +522,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
       .then(data=>{if(controller.signal.aborted)return;const title=normaliseTmdb(data,mediaType);setTmdbDetail(title);setTmdbDetailState(title?'ready':'error');})
       .catch(error=>{if(!controller.signal.aborted){console.error('GRAND LINE TMDb detail lookup failed:',error);setTmdbDetail(null);setTmdbDetailState('error');}});
     return ()=>controller.abort();
-  },[route.kind,route.id,route.mediaType,allTitles,detailRetry]);
+  },[route.kind,route.id,route.mediaType,detailRetry]);
 
   const requestedTitle=resolveTitle(route);
   const remoteDetailAllowed = Boolean(tmdbDetail && canViewTitle(tmdbDetail,permissions));

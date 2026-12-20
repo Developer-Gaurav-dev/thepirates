@@ -582,7 +582,7 @@ function QwertyApp({user,profile,onSwitchProfile,onLogout,onManageAccess,onClose
       .then(data=>{if(controller.signal.aborted)return;const title=normaliseTmdb(data,mediaType);setTmdbDetail(title);setTmdbDetailState(title?'ready':'error');})
       .catch(error=>{if(!controller.signal.aborted){console.error('GRAND LINE TMDb detail lookup failed:',error);setTmdbDetail(null);setTmdbDetailState('error');}});
     return ()=>controller.abort();
-  },[route.kind,route.id,route.mediaType,allTitles,detailRetry]);
+  },[route.kind,route.id,route.mediaType,detailRetry]);
 
   const requestedTitle=resolveTitle(route);
   const remoteDetailAllowed = Boolean(tmdbDetail && canViewTitle(tmdbDetail,permissions));

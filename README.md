@@ -1,83 +1,180 @@
 # GRAND LINE
 
-A private movie, TV and anime discovery app built with React and Vite. Vercel hosts the UI and proxies authenticated API requests to a Node.js backend on Render; Supabase stores accounts, access rules and watchlists. TMDb supplies search/details and Cinemeta supplements browse shelves.
+**A self-hosted-friendly movie, TV and anime discovery workspace.**
 
-## What it does
+GRAND LINE brings catalogue discovery, personal watchlists, profiles, viewing history and recommendations into one responsive interface. It is built as a full-stack web application with a React/Vite frontend, a Node.js API service, and Supabase-backed account and application data.
 
-- Invite-only sign-in and owner account management; no public signup.
-- Independent, paginated movie and TV search with partial-failure retries.
-- Type, genre, original-language, year and sorting controls for loaded search results.
-- Account watchlists shared across devices, with explicit import of existing browser saves.
-- Profile-specific hybrid recommendations for movies and TV, based on viewing history, genre/language taste, explicit feedback, ratings and popularity. Recommendation results are cached for four hours and invalidated by new viewing activity or feedback.
-- Direct movie/TV/episode routes, saved IMDb title navigation, episode guides and recently opened titles.
-- Mobile navigation, keyboard focus, reduced-motion support and artwork fallbacks.
-- Progressive catalogue loading with at most four concurrent initial requests.
-- Responsive SaaS-style workspace with Comic Neue headings, DM Sans controls, and Daylight, Midnight and High contrast themes.
-- Featured movies slide together with their artwork in either direction, including first/last wrap and queued navigation. Autoplay pauses on hover/focus; system and app reduced-motion settings switch slides instantly.
+> **Project status:** Actively developed. This repository contains the application source and automated checks. Production credentials, third-party provider availability and deployment configuration are environment-specific and are not included.
 
-The frontend uses one shared token system in `src/style.css`, with login/member styles in `src/auth.css`. `AuthGate.jsx` owns account state and passes authenticated controls into the app shell. Midnight is the default, including login/loading screens; `ocean` displays Daylight and `violet` displays Midnight. Preferences migrate to v2 once, switching the old automatic light theme to Midnight while preserving other settings and high contrast. Later explicit theme choices persist. Fonts load through Google Fonts with local fallbacks.
+[Live application](https://qwertycodex.vercel.app) · [Source code](https://github.com/Developer-Gaurav-dev/thepirates) · [Issues](https://github.com/Developer-Gaurav-dev/thepirates/issues) · [Contributors](https://github.com/Developer-Gaurav-dev/thepirates/graphs/contributors)
 
-## Local development
+## Why this project exists
 
-Use Node.js 22.12+ (Node 24 is used in CI) and npm.
+The goal is to make it easier to explore films and series, keep track of what matters to each viewer, and provide a coherent experience across devices. The project also serves as a practical learning and engineering effort around full-stack application architecture, authentication, data modeling, API integration, testing and deployment.
 
-```sh
-npm ci
-npm run dev
-npm run check
-npx playwright install chromium
-npm run test:browser
+## Features
+
+- **Discovery:** Search and browse movie and TV metadata, with genre, language, year and sorting controls.
+- **Profiles:** Multiple profiles under an account, with profile-specific viewing history and preferences.
+- **Watchlists:** Account-backed saved titles that synchronize across devices.
+- **Watch progress:** Persisted progress and episode-aware navigation where supported by the application and upstream metadata.
+- **Recommendations:** Profile-aware recommendations using viewing activity, genres, language preferences, ratings and explicit feedback.
+- **Spotlight:** Curated featured titles and configurable homepage presentation.
+- **Administration:** Owner/admin tools for member management, content controls and usage analytics.
+- **Responsive interface:** Mobile navigation, keyboard focus support, reduced-motion behavior, artwork fallbacks and selectable themes.
+- **Resilient data loading:** Paginated catalogue requests, bounded concurrency, retry handling and protection against stale search responses.
+
+Feature availability can depend on the configured Supabase schema and third-party metadata services. See [PROJECT_STATUS.md](./PROJECT_STATUS.md) for implementation notes and known limitations.
+
+## Screenshots
+
+Screenshots are not currently maintained in this repository. Contributions that add current, non-sensitive screenshots of the public interface are welcome.
+
+## Architecture
+
+```text
+Browser
+  |
+  v
+React 19 + Vite frontend
+  |
+  | same-origin /api/* requests
+  v
+Vercel rewrite / API proxy
+  |
+  v
+Render Node.js service
+  |-- render-api/       HTTP route handlers
+  |-- server/           shared server logic and Render entry point
+  |
+  | service-role access (server only)
+  v
+Supabase
+  |-- Auth / member records
+  |-- profiles, watchlists and viewing data
+  |-- recommendation and Spotlight data
+
+External metadata: TMDb and Cinemeta
 ```
 
-Vite alone serves the frontend. Run `npm start` with the backend environment variables to start the local Node API; Vercel production/preview proxies API requests to Render. The browser suite starts its own built-app preview on port 4178 and uses deterministic mocked APIs; it needs no production credentials.
+### Technology
 
-The browser suite also exercises responsive navigation, account management, theme persistence, movie/TV details, episode selection and retry states. Screenshots under `output/playwright/fixture-*.png` use explicitly labeled synthetic artwork; they are layout/flow checks, not live-account evidence.
+| Area | Technology |
+|---|---|
+| Frontend | React 19, Vite 8, JavaScript, CSS |
+| API runtime | Node.js, native HTTP server |
+| Authentication and database | Supabase |
+| Movie/TV metadata | TMDb; Cinemeta for supplementary catalogue data |
+| Frontend hosting and routing | Vercel |
+| API hosting | Render |
+| Automated tests | Node.js test runner, Playwright |
+| CI | GitHub Actions |
 
-## Database setup
+The browser communicates with the API through same-origin routes. The Vercel rewrite forwards `/api/*` requests to the Render service. Supabase service-role credentials and metadata API tokens must remain on the server and must never be exposed through Vite client-side variables.
 
-For a fresh installation, run these SQL scripts in order:
+## Getting started
 
-1. `supabase/schema.sql`: private member table and owner-bootstrap instructions.
-2. `supabase/online-status.sql`: member presence timestamp.
-3. `supabase/api-hardening.sql`: shared login throttle and atomic permission replacement.
-4. `supabase/watchlist.sql`: per-account saved titles.
-5. `supabase/netflix-profiles.sql`: Netflix-style profiles, separate watch histories, profile passwords, and Main Profile controls.
-6. `supabase/recommendations.sql`: profile-scoped recommendation feedback and cached recommendations.
-- `supabase/spotlight.sql`: global Spotlight pins, exclusions, mood default and scheduled enablement.
+### Requirements
 
-Existing installations should run the new scripts in order before enabling profile features. The profile migration preserves account/member rows and existing watchlist data. Apply `recommendations.sql` after the profile migration before enabling the personalized homepage shelves. Login deliberately returns a retryable 503 if the shared throttle is missing. Run `supabase/verify-api-hardening.sql` to exercise synthetic throttle buckets and check grants; the verification rolls back its writes.
+- Node.js **22.12 or newer** (the package also declares supported Node 20.19+ releases).
+- npm.
+- A Supabase project for authenticated application features.
+- A TMDb API bearer token for live metadata requests.
 
-Create the owner in Supabase Auth with a confirmed email of `yourid@login.qwerty.invalid`, then follow the explicit bootstrap SQL in `schema.sql`. The member role is authoritative; editable user metadata is never used for authorization.
+### Install and run
 
-## Hosting setup
+```bash
+git clone https://github.com/Developer-Gaurav-dev/thepirates.git
+cd thepirates
+npm ci
+npm run dev
+```
 
-Vercel serves the Vite frontend. Render runs the Node.js API service from branch `2d` and exposes the same `/api/*` routes. Vercel proxies those requests to Render so browser requests remain same-origin and the HttpOnly, Secure, SameSite=Strict session cookies continue to work.
+Vite starts the frontend development server. To run the Node API locally, configure the server environment variables below and run:
 
-Set these server-only environment variables on the Render service:
+```bash
+npm start
+```
 
-- `SUPABASE_URL`
-- `SUPABASE_SERVICE_ROLE_KEY`
-- `TMDB_BEARER_TOKEN`
-- `FRONTEND_ORIGINS` (comma-separated exact Vercel origins, including the production domain)
+### Environment variables
 
-Never prefix secrets with `VITE_` or commit their values. Public API handlers live under `api/`; shared server code lives under `server/`. The Render entry point is `server/render-entry.js`; the Vercel build is configured as a static frontend build with an API proxy and SPA fallback.
+Copy `.env.example` as a reference and configure these values in the server environment (for example, Render's environment settings):
 
-Work is reviewed on `codex/grand-line-upgrade`. Pushes and pull requests run unit/API tests, a production build, and browser checks. A preview uses its configured Supabase project; a preview connected to the production database shares accounts and saved data.
+| Variable | Purpose |
+|---|---|
+| `SUPABASE_URL` | Supabase project URL |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only Supabase service-role key |
+| `TMDB_BEARER_TOKEN` | Server-side TMDb API token |
+| `FRONTEND_ORIGINS` | Comma-separated exact frontend origins allowed by the API |
 
-## Accounts and saved titles
+Use your own project values. Do not commit secrets, paste them into issues, or prefix server secrets with `VITE_`. The service-role key bypasses normal row-level security protections and must never reach the browser.
 
-Owner-created/reset passwords must contain 12–128 characters. Existing passwords are not changed. Login attempts, including successful ones, count toward a fixed 15-minute window: 30 per IP and 8 per account. Bucket identifiers are HMAC hashes; usernames/IPs are not stored in the throttle table. Session cookies are HttpOnly, Secure and SameSite=Strict. Expired access cookies can be restored through a valid refresh cookie.
+### Database setup
 
-Each account has one protected Main Profile and up to four secondary profiles. Only the unlocked Main Profile can add profiles, set or change secondary-profile passwords, or delete secondary profiles. Profile passwords are stored as scrypt hashes; unlocked profiles receive short-lived, signed access proofs. Deleting a secondary profile also deletes its profile-specific watch history and watchlist. Run `supabase/netflix-profiles.sql` in the Supabase SQL editor before using profiles.
+SQL setup and incremental migrations are in [supabase/](./supabase/). Review the scripts and apply the required schema to your own Supabase project before enabling the corresponding features. The repository includes schema files for accounts, watchlists, profiles, recommendations, Spotlight, watch progress, content controls and related hardening.
 
-Watchlist writes always use the authenticated UUID. A browser account hint rejects stale requests after account changes; it is never accepted as identity. Each title is saved/deleted independently so one device does not replace another device's whole list. Sync refreshes on focus and every 30 seconds while visible. Failed writes retain the desired state with a Retry control.
+Database changes are not automatically applied by the frontend. Back up important data, review each SQL script, and test migrations against a non-production project before applying them to production. See [PROJECT_STATUS.md](./PROJECT_STATUS.md) for additional rollout context.
 
-The old browser watchlist is offered for explicit import once on that device. Original keys remain untouched. Legacy entries without enough metadata are retained and become resolvable when their title appears. Recently opened titles are account-scoped local history; they do not claim elapsed playback/resume support.
+## Development and validation
 
-## Limits
+Useful scripts from `package.json`:
 
-Search filters and sorting apply to loaded titles, not the entire remote catalogue. TMDb pages are capped at the upstream limit of 500. The 999,999-entry catalogue target is a ceiling, not a claimed title count; browser storage is still finite.
+```bash
+npm test             # Node.js unit and API tests
+npm run build        # Production frontend build
+npm run check        # Unit/API tests followed by production build
+npx playwright install chromium
+npm run test:browser # Browser smoke tests
+```
 
-The login gate and owner APIs enforce account access server-side. Per-title content rules filter the client interface and are not a secrecy boundary for public metadata or third-party player URLs. Nxsha is an external iframe provider; playback availability, player behavior and rights are controlled upstream. Only use content you are authorized to access or distribute. TMDb usage must comply with its API terms.
+The Playwright suite uses controlled test fixtures and mocked APIs for repeatable UI-flow checks. A passing mocked test does not establish that production credentials, external metadata providers, third-party embeds or a live deployment are working.
 
-See `PROJECT_STATUS.md` for validation and rollout details.
+GitHub Actions runs the repository's configured checks on pushes and pull requests. See [the workflow](./.github/workflows/check.yml) for the exact commands.
+
+## Contributing
+
+Contributions are welcome, especially focused bug fixes, accessibility improvements, test coverage, documentation and maintainability work.
+
+1. Check existing [issues](https://github.com/Developer-Gaurav-dev/thepirates/issues) before starting substantial work.
+2. For larger changes, open an issue first to discuss the proposed approach.
+3. Fork the repository and create a descriptive feature branch.
+4. Keep changes scoped and avoid committing credentials, personal data, generated build output or unrelated formatting changes.
+5. Add or update tests for behavior changes.
+6. Run `npm run check` and, where relevant, `npm run test:browser`.
+7. Open a pull request describing the problem, the implementation, test results and any database/environment changes.
+
+Please include reproduction steps for bug reports. Never include passwords, access tokens, service-role keys, private user information or production database exports in issues or pull requests.
+
+A dedicated `CONTRIBUTING.md` and issue templates have not yet been added; until then, use the workflow above and the GitHub issue tracker.
+
+## Security
+
+Please do not report exploitable vulnerabilities in public issues. Contact the repository owner privately through the contact method listed on the GitHub profile. Include a clear description and reproduction steps, and avoid accessing or modifying other people's data.
+
+Security-sensitive configuration must remain server-side. Authentication, authorization and data access should be enforced by API handlers and database policies, not by hiding frontend controls. The project has security-related checks and SQL hardening scripts, but these do not constitute a third-party security audit.
+
+## Known limitations
+
+- Catalogue coverage, metadata quality and availability depend on external providers and their terms.
+- Search filters and sorting may apply to the titles currently loaded rather than the complete upstream catalogue.
+- Third-party embedded players are outside this project's control. Their uptime, behavior, availability and rights are determined by their respective providers.
+- Browser storage and cached data are subject to browser limits and device behavior.
+- Automated tests use fixtures for many external integrations; live provider and production deployment checks must be performed separately.
+
+GRAND LINE does not host or distribute movie or television files. Users and operators are responsible for ensuring that their use of external services and any content they access complies with applicable laws and provider terms.
+
+## Acknowledgements
+
+- [TMDb](https://www.themoviedb.org/) for movie and television metadata. This product uses the TMDb API but is not endorsed or certified by TMDb.
+- [Supabase](https://supabase.com/) for authentication and database infrastructure.
+- [Vite](https://vite.dev/), [React](https://react.dev/) and the open-source ecosystem used by this project.
+
+## Contributors
+
+Thanks to everyone who contributes code, documentation, testing, bug reports and feedback.
+
+See the automatically maintained [GitHub contributors graph](https://github.com/Developer-Gaurav-dev/thepirates/graphs/contributors) for contribution history. This section intentionally does not list people manually or claim contributions that are not reflected in the repository.
+
+## License
+
+**No open-source license is currently included in this repository.** Until a license is added by the project owner, the source is publicly visible but should not be assumed to be available for reuse, modification or redistribution. If the project is intended to accept open-source contributions and external reuse, the owner should choose and add an appropriate license after considering the project's dependencies, assets and intended terms.

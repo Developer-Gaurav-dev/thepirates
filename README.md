@@ -1,79 +1,128 @@
 # GRAND LINE
 
-A private movie, TV and anime discovery app built with React and Vite. Vercel hosts the UI and authenticated APIs; Supabase stores accounts, access rules and watchlists. TMDb supplies search/details and Cinemeta supplements browse shelves.
+A cinematic movie, TV, and anime discovery workspace.
 
-## What it does
+Grand Line brings discovery, personalized recommendations, profiles, and cross-device watchlists together in one responsive experience. It is built with React and Vite, uses Supabase for account and saved-data services, and integrates TMDb for catalogue metadata with Cinemeta as an additional browse source.
 
-- Invite-only sign-in and owner account management; no public signup.
-- Independent, paginated movie and TV search with partial-failure retries.
-- Type, genre, original-language, year and sorting controls for loaded search results.
-- Account watchlists shared across devices, with explicit import of existing browser saves.
-- Profile-specific hybrid recommendations for movies and TV, based on viewing history, genre/language taste, explicit feedback, ratings and popularity. Recommendation results are cached for four hours and invalidated by new viewing activity or feedback.
-- Direct movie/TV/episode routes, saved IMDb title navigation, episode guides and recently opened titles.
-- Mobile navigation, keyboard focus, reduced-motion support and artwork fallbacks.
-- Progressive catalogue loading with at most four concurrent initial requests.
-- Responsive SaaS-style workspace with Comic Neue headings, DM Sans controls, and Daylight, Midnight and High contrast themes.
-- Featured movies slide together with their artwork in either direction, including first/last wrap and queued navigation. Autoplay pauses on hover/focus; system and app reduced-motion settings switch slides instantly.
+> **Project status:** Active development. Some integrations depend on external services and configured credentials. Third-party playback availability is not guaranteed.
 
-The frontend uses one shared token system in `src/style.css`, with login/member styles in `src/auth.css`. `AuthGate.jsx` owns account state and passes authenticated controls into the app shell. Midnight is the default, including login/loading screens; `ocean` displays Daylight and `violet` displays Midnight. Preferences migrate to v2 once, switching the old automatic light theme to Midnight while preserving other settings and high contrast. Later explicit theme choices persist. Fonts load through Google Fonts with local fallbacks.
+## Features
 
-## Local development
+- **Movie and TV discovery** — Search independently across movie and television catalogues, with pagination, genre, language, year, and sorting controls.
+- **Personalized recommendations** — Profile-specific recommendations informed by viewing history, genre and language preferences, ratings, popularity, and explicit feedback.
+- **Profiles** — A protected Main Profile and secondary profiles with separate viewing histories and profile-level controls.
+- **Synced watchlists** — Save titles to an account and access them across devices, with explicit import of legacy browser saves.
+- **Title and episode navigation** — Direct movie, show, and episode routes, episode guides, saved IMDb navigation, and recently opened titles.
+- **Responsive experience** — Mobile navigation, keyboard focus support, reduced-motion behavior, theme preferences, and artwork fallbacks.
+- **Resilient catalogue loading** — Progressive loading, bounded concurrency, per-source retry behavior, and stale-response cancellation.
+- **Automated checks** — Unit/API tests, production-build checks, and browser tests using deterministic mocked APIs.
 
-Use Node.js 22.12+ (Node 24 is used in CI) and npm.
+## Technology
 
-```sh
+| Area | Technology |
+| --- | --- |
+| Frontend | React 19, Vite 8 |
+| Styling and icons | CSS, Lucide |
+| Authentication and data | Supabase |
+| Catalogue metadata | TMDb, Cinemeta |
+| Hosting and server APIs | Vercel |
+| Testing | Node.js test runner, Playwright |
+
+## Architecture at a glance
+
+- `src/` contains the React application, UI, styles, and client-side application logic.
+- `api/` contains server-side API handlers.
+- `server/` contains shared server-side logic used by API handlers.
+- `supabase/` contains database schema, migrations, and verification SQL.
+- `test/` contains unit and API tests.
+- `e2e/` contains browser smoke tests.
+- `.github/` contains repository automation and CI workflows.
+
+The frontend is a Vite single-page application. Vercel serves the frontend and server-side API routes. Supabase stores account-related data, access rules, profiles, watchlists, and recommendation data. Keep privileged credentials on the server; never expose service-role keys or provider tokens through client-side variables.
+
+## Getting started
+
+### Requirements
+
+- Node.js **22.12 or newer** (Node 24 is used in CI).
+- npm.
+- A Supabase project and the required server-side provider credentials for a fully configured deployment.
+
+### Install and run the frontend
+
+```bash
+git clone https://github.com/Developer-Gaurav-dev/QWERTY.git
+cd QWERTY
 npm ci
 npm run dev
+```
+
+Vite serves the frontend locally. The app's real authentication and provider-backed API flows require the server routes and their configured environment. For those flows, use a Vercel development or preview environment configured with the required services.
+
+### Environment configuration
+
+Configure these **server-side** environment variables in the relevant Vercel environments:
+
+| Variable | Purpose |
+| --- | --- |
+| `SUPABASE_URL` | Supabase project URL |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only Supabase service-role credential |
+| `TMDB_BEARER_TOKEN` | Server-side TMDb API credential |
+
+Never add real credentials to source control. Do not prefix privileged values with `VITE_`: Vite-prefixed variables are exposed to browser code. The committed `.env.example` contains placeholders only.
+
+### Database setup
+
+For a fresh Supabase installation, apply the SQL files in this order:
+
+1. `supabase/schema.sql` — member table and owner-bootstrap guidance.
+2. `supabase/online-status.sql` — member presence timestamp.
+3. `supabase/api-hardening.sql` — shared login throttling and atomic permission replacement.
+4. `supabase/watchlist.sql` — account watchlists.
+5. `supabase/netflix-profiles.sql` — profiles and profile-scoped history.
+6. `supabase/recommendations.sql` — recommendation feedback and cached recommendations.
+
+For an existing installation, review each migration and the accompanying SQL comments before applying it. Apply the profile migration before the recommendations migration. The project uses an owner-managed, invite-only account model; it does not provide public self-service signup. Follow the owner-bootstrap instructions in the schema rather than copying production account data into a development environment.
+
+## Development and tests
+
+```bash
+npm run dev
+npm test
+npm run build
 npm run check
 npx playwright install chromium
 npm run test:browser
 ```
 
-Vite alone serves the frontend. Use Vercel development/preview for real API and authentication flows. The browser suite starts its own built-app preview on port 4178 and uses deterministic mocked APIs; it needs no production credentials.
+The browser suite starts a built-app preview and uses deterministic mocked APIs. It covers key navigation, authentication states, search, watchlists, profile and settings flows, responsive behavior, and retry states. Mocked tests do not represent live provider availability or production-account behavior.
 
-The browser suite also exercises responsive navigation, account management, theme persistence, movie/TV details, episode selection and retry states. Screenshots under `output/playwright/fixture-*.png` use explicitly labeled synthetic artwork; they are layout/flow checks, not live-account evidence.
+## Security notes
 
-## Database setup
+- Keep Supabase service-role credentials and provider tokens in server-side environment configuration only.
+- The server enforces account access for protected APIs. Client-side content filters are a presentation feature, not a security boundary for public metadata or third-party URLs.
+- Authentication, session, and request protections are implemented in the server/API layer; review the current SQL and API code before deploying your own instance.
+- Use separate development and production Supabase projects. A preview connected to production can share account and saved data.
+- Do not commit real user data, credentials, session cookies, or production exports. Report suspected vulnerabilities privately to the repository owner rather than publishing exploit details.
 
-For a fresh installation, run these SQL scripts in order:
+## Content, providers, and rights
 
-1. `supabase/schema.sql`: private member table and owner-bootstrap instructions.
-2. `supabase/online-status.sql`: member presence timestamp.
-3. `supabase/api-hardening.sql`: shared login throttle and atomic permission replacement.
-4. `supabase/watchlist.sql`: per-account saved titles.
-5. `supabase/netflix-profiles.sql`: Netflix-style profiles, separate watch histories, profile passwords, and Main Profile controls.
-6. `supabase/recommendations.sql`: profile-scoped recommendation feedback and cached recommendations.
+Grand Line is a discovery interface, not a distributor or host of third-party media. Catalogue metadata and artwork are provided by external services and remain subject to their respective terms. Playback integrations, where present, are external and may be unavailable or change without notice.
 
-Existing installations should run the new scripts in order before enabling profile features. The profile migration preserves account/member rows and existing watchlist data. Apply `recommendations.sql` after the profile migration before enabling the personalized homepage shelves. Login deliberately returns a retryable 503 if the shared throttle is missing. Run `supabase/verify-api-hardening.sql` to exercise synthetic throttle buckets and check grants; the verification rolls back its writes.
+Only access, link to, or distribute media that you are authorized to use. Users are responsible for complying with applicable laws, provider terms, and rights-holder requirements. Grand Line does not claim ownership of third-party titles, artwork, metadata, or player services.
 
-Create the owner in Supabase Auth with a confirmed email of `yourid@login.qwerty.invalid`, then follow the explicit bootstrap SQL in `schema.sql`. The member role is authoritative; editable user metadata is never used for authorization.
+## Contributing
 
-## Vercel setup
+Bug reports, reproducible issue reports, documentation improvements, and thoughtful feature proposals are welcome. Before opening a pull request:
 
-Set these server-only environment variables for each required environment (Production and Preview):
+1. Check existing issues to avoid duplicate work.
+2. Describe the problem and the expected behavior.
+3. Include clear reproduction steps and relevant screenshots or logs, with secrets and personal data removed.
+4. Run `npm run check` and, where relevant, `npm run test:browser`.
+5. Keep changes focused and explain any database or environment-variable changes.
 
-- `SUPABASE_URL`
-- `SUPABASE_SERVICE_ROLE_KEY`
-- `TMDB_BEARER_TOKEN`
+**License status:** This repository does not currently contain a `LICENSE` file or declare an open-source license. Until the owner adds one, do not assume that public visibility grants permission to reuse, redistribute, or publish modified copies of the code. A license should be chosen and added before the project is presented as open source or accepts contributions intended for redistribution.
 
-Never prefix these with `VITE_` or commit their values. Public API handlers live under `api/`; shared server code lives under `server/`. The existing SPA rewrite supports direct title URLs.
+## Project notes
 
-Work is reviewed on `codex/grand-line-upgrade`. Pushes and pull requests run unit/API tests, a production build, and browser checks. A preview uses its configured Supabase project; a preview connected to the production database shares accounts and saved data.
-
-## Accounts and saved titles
-
-Owner-created/reset passwords must contain 12–128 characters. Existing passwords are not changed. Login attempts, including successful ones, count toward a fixed 15-minute window: 30 per IP and 8 per account. Bucket identifiers are HMAC hashes; usernames/IPs are not stored in the throttle table. Session cookies are HttpOnly, Secure and SameSite=Strict. Expired access cookies can be restored through a valid refresh cookie.
-
-Each account has one protected Main Profile and up to four secondary profiles. Only the unlocked Main Profile can add profiles, set or change secondary-profile passwords, or delete secondary profiles. Profile passwords are stored as scrypt hashes; unlocked profiles receive short-lived, signed access proofs. Deleting a secondary profile also deletes its profile-specific watch history and watchlist. Run `supabase/netflix-profiles.sql` in the Supabase SQL editor before using profiles.
-
-Watchlist writes always use the authenticated UUID. A browser account hint rejects stale requests after account changes; it is never accepted as identity. Each title is saved/deleted independently so one device does not replace another device's whole list. Sync refreshes on focus and every 30 seconds while visible. Failed writes retain the desired state with a Retry control.
-
-The old browser watchlist is offered for explicit import once on that device. Original keys remain untouched. Legacy entries without enough metadata are retained and become resolvable when their title appears. Recently opened titles are account-scoped local history; they do not claim elapsed playback/resume support.
-
-## Limits
-
-Search filters and sorting apply to loaded titles, not the entire remote catalogue. TMDb pages are capped at the upstream limit of 500. The 999,999-entry catalogue target is a ceiling, not a claimed title count; browser storage is still finite.
-
-The login gate and owner APIs enforce account access server-side. Per-title content rules filter the client interface and are not a secrecy boundary for public metadata or third-party player URLs. Nxsha is an external iframe provider; playback availability, player behavior and rights are controlled upstream. Only use content you are authorized to access or distribute. TMDb usage must comply with its API terms.
-
-See `PROJECT_STATUS.md` for validation and rollout details.
+See [CHANGELOG.md](CHANGELOG.md) for recorded changes and [PROJECT_STATUS.md](PROJECT_STATUS.md) for implementation and validation notes.
